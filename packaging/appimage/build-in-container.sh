@@ -25,7 +25,9 @@ echo "Preparing packaging workspace..."
 echo "---------------------------------------------------------------"
 cp -a /src/packaging/appimage/. /work/
 cd /work
-wget -q https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh -O quick-sharun
+# Pin the quick-sharun revision used for the release build.
+QUICK_SHARUN_URL=${QUICK_SHARUN_URL:-https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/4cbda322b77d72afc750c36b0bdab123a5dda071/useful-tools/quick-sharun.sh}
+wget -q "$QUICK_SHARUN_URL" -O quick-sharun
 chmod +x quick-sharun
 
 sh ./make-appimage.sh
