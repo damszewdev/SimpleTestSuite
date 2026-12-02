@@ -9,8 +9,12 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.3 alpha**. Linux only. Local builds only. The core workflow works
-> end to end; accounts, migrations and Windows/macOS packaging are not there yet.
+> Status: **0.3 alpha**. Linux only. Local Python builds and a portable AppImage.
+> The core workflow works end to end; accounts, migrations and Windows/macOS
+> packaging are not there yet.
+
+**[Download the latest AppImage](https://github.com/damszewdev/SimpleTestSuite/releases/latest)**
+· [`docs/APPIMAGE.md`](docs/APPIMAGE.md)
 
 ## What works
 
@@ -214,9 +218,9 @@ the built-in templates.
 
 The full verification runs `init`, `demo`, PDF build, a synthetic scan, grading,
 the web UI, the review page, a manual correction and CSV export against the
-AppImage itself. The current x86_64 image is about 98 MiB and needs no FUSE
-(`APPIMAGE_EXTRACT_AND_RUN=1` is supported). See
-[`docs/APPIMAGE.md`](docs/APPIMAGE.md).
+AppImage itself. A successful run ends with `APPIMAGE E2E PASSED`. The current
+x86_64 image is about 98 MiB and needs no FUSE (`APPIMAGE_EXTRACT_AND_RUN=1` is
+supported). See [`docs/APPIMAGE.md`](docs/APPIMAGE.md).
 
 ## Linux builds
 

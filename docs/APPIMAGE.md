@@ -23,7 +23,8 @@ inside the container (required by quick-sharun), deploys it with
 dist-appimage/SimpleTestSuite-x86_64.AppImage
 ```
 
-The current x86_64 build is about 98 MiB.  Only the packaging files are copied into the build workspace; application code is
+The current x86_64 build is about 98 MiB.  The release asset is available at
+<https://github.com/damszewdev/SimpleTestSuite/releases/latest>.  Only the packaging files are copied into the build workspace; application code is
 installed from the repository as a wheel.  The AppImage build does not modify
 the source tree.
 
