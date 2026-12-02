@@ -15,6 +15,9 @@ from sqlalchemy.orm import Session
 
 from ...models import Scan
 from ...services.exams import list_exams
+from ...services.open import open_path
+from ...typst.render import render_question_cards
+from ...services.templates import layout_for_template
 from ...services.retake import duplicate_session
 from ...services.review import (
     latest_scan,
@@ -124,7 +127,62 @@ def session_build(session_id: int, request: Request, db: Session = Depends(get_d
     except (ValueError, RuntimeError) as exc:
         db.rollback()
         return flash_redirect(f"/sessions/{session_id}", f"Nie udało się zrobić PDF: {friendly_error(exc)}", "bad")
+    if request.app.state.settings.open_pdf:
+        try:
+            open_path(pdf)
+        except (OSError, RuntimeError):
+            pass
     return flash_redirect(f"/sessions/{session_id}", f"PDF zrobiony: {pdf.name}")
+
+
+@router.get("/{session_id}/open-pdf")
+def session_open_pdf(session_id: int, db: Session = Depends(get_db)):
+    exam_session = get_session(db, session_id)
+    if exam_session is None or not exam_session.copies:
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
+    path = exam_session.copies[0].pdf_path
+    if not path or not Path(path).exists():
+        return flash_redirect(f"/sessions/{session_id}", "Najpierw zrób PDF.", "bad")
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect(f"/sessions/{session_id}", f"Nie udało się otworzyć PDF: {exc}", "bad")
+    return flash_redirect(f"/sessions/{session_id}", "PDF otwarty w systemowej przeglądarce.")
+
+
+def _question_cards_path(request: Request, session_id: int) -> Path:
+    return request.app.state.settings.builds_dir / f"session-{session_id}-question-cards.pdf"
+
+
+@router.get("/{session_id}/question-cards.pdf")
+def session_question_cards(
+    session_id: int, request: Request, db: Session = Depends(get_db)
+):
+    exam_session = get_session(db, session_id)
+    if exam_session is None:
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
+    path = _question_cards_path(request, session_id)
+    if not path.exists():
+        layout = layout_for_template(exam_session.exam.template)
+        render_question_cards(
+            exam_session.exam, exam_session, layout,
+            request.app.state.settings.builds_dir,
+        )
+    return FileResponse(path, media_type="application/pdf", filename=path.name)
+
+
+@router.get("/{session_id}/open-question-cards")
+def session_open_question_cards(
+    session_id: int, request: Request, db: Session = Depends(get_db)
+):
+    path = _question_cards_path(request, session_id)
+    if not path.exists():
+        return flash_redirect(f"/sessions/{session_id}", "Najpierw zrób karty pytań.", "bad")
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect(f"/sessions/{session_id}", f"Nie udało się otworzyć kart: {exc}", "bad")
+    return flash_redirect(f"/sessions/{session_id}", "Karty pytań otwarte.")
 
 
 @router.get("/{session_id}/pdf")

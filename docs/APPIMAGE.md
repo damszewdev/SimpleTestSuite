@@ -1,6 +1,21 @@
 # AppImage
 
-SimpleTestSuite ships as a portable AppImage built with
+SimpleTestSuite ships two Linux images:
+
+- **Tauri desktop AppImage** (`dist-tauri/`): native WebKit window, bundled
+  Python backend, xdg-open PDFs, native file pickers.  Built with
+  [`packaging/tauri`](../packaging/tauri) and quick-sharun; requires WebKitGTK
+  4.1 at build time, but not on the target machine.
+- **Python web AppImage** (`dist-appimage/`): lightweight local-web build for a
+  browser at `127.0.0.1:8766`.
+
+The rest of this document describes the Python web image; the Tauri image uses
+the same backend and the same verification steps, with the Tauri window as the
+frontend.
+
+## Python AppImage
+
+The portable Linux build uses
 [quick-sharun](https://github.com/pkgforge-dev/Anylinux-AppImages).  The image
 bundles Python, every Python dependency, the Typst compiler, OpenCV, the web
 assets and the built-in templates, so the target machine does not need Python or

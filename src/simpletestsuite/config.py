@@ -29,6 +29,7 @@ class Settings:
     port: int = field(default_factory=lambda: int(os.environ.get("STS_PORT", "8766")))
     default_locale: str = field(default_factory=lambda: os.environ.get("STS_LOCALE", "pl"))
     omr_dpi: int = field(default_factory=lambda: int(os.environ.get("STS_OMR_DPI", "200")))
+    open_pdf: bool = field(default_factory=lambda: os.environ.get("STS_OPEN_PDF") == "1")
 
     @property
     def db_path(self) -> Path:

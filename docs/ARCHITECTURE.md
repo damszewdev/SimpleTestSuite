@@ -10,6 +10,7 @@ and grades scanned answer sheets with optical mark recognition (OMR).
 - Storage: one SQLite file under `STS_DATA_DIR`
 - Rendering: the `typst` Python wheel compiles in-process
 - UI: FastAPI + Jinja + a small vanilla-JS layer, bound to loopback
+- Desktop shell: Tauri v2 (WebKitGTK) launching the Python backend as a child
 
 ## Runtime topology
 
@@ -71,7 +72,9 @@ src/simpletestsuite/
   builtin_templates/default.json
 tests/               pytest suite
 android/             Compose prototype
-packaging/appimage/  Arch container + quick-sharun build scripts
+desktop/            Tauri v2 shell (Rust) + WebKit window
+packaging/appimage/  Arch container + quick-sharun Python build scripts
+packaging/tauri/     Arch container + quick-sharun Tauri build scripts
 scripts/             host AppImage build, smoke and full verification
 docs/                architecture, template format, OMR, review, AppImage, roadmap
 ```
@@ -99,7 +102,7 @@ Student 1---* Copy (student_id nullable, ON DELETE SET NULL)
 | `Answer` | Option | `text`, `is_correct`, `position`; unique `(question_id, position)` |
 | `Student` | Roster entry | names, `external_id`, `group_name`, `active` |
 | `Template` | Named layout | `layout` JSON, optional raw `typst_override`, `builtin` |
-| `Exam` | Ordered question set | shuffle flags, `variants`, `negative_points` |
+| `Exam` | Ordered question set | shuffle flags, `variants`, `negative_points`, `variant_mode`, `group_variants`, `separate_answer_sheet` |
 | `ExamQuestion` | Join row | `position`, optional `points` override |
 | `Session` | One administration | `session_date`, `group_name`, `status`, `notes` |
 | `Copy` | One printed booklet | unique `code`, `seed`, `variant`, `key_data` JSON, `status`, `pdf_path` |
@@ -159,7 +162,10 @@ Template (layout JSON) ----+          shuffle flags, variants)
                    services/retake.py -> fresh session, codes and seeds
 ```
 
-`render_session` persists the returned key into `Copy.key_data` and the PDF path
+Group mode assigns one variant per student group (round-robin and stable),
+so a whole group has the same answer order.  `separate_answer_sheet` renders
+anonymous question cards for every variant plus named answer sheets for every
+student.  `render_session` persists the returned key into `Copy.key_data` and the PDF path
 into `Copy.pdf_path`. `scan_document` matches the QR code to a copy in the
 session, stores the warped page name in `Scan.image_path`, stores the reading in
 `Result.answers`, and grades immediately when the copy already has a key.

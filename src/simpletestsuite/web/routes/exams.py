@@ -56,6 +56,8 @@ async def exam_create(request: Request, db: Session = Depends(get_db)):
             shuffle_answers=form.get("shuffle_answers", "on") == "on",
             variants=int(form.get("variants", 1) or 1),
             negative_points=float(form.get("negative_points", 0) or 0),
+            variant_mode="group" if form.get("variants_by_group") == "on" else "student",
+            separate_answer_sheet=form.get("separate_answer_sheet") == "on",
         )
         db.commit()
     except (ValueError, TypeError) as exc:
@@ -107,6 +109,8 @@ async def exam_update(exam_id: int, request: Request, db: Session = Depends(get_
             shuffle_answers=form.get("shuffle_answers", "on") == "on",
             variants=int(form.get("variants", 1) or 1),
             negative_points=float(form.get("negative_points", 0) or 0),
+            variant_mode="group" if form.get("variants_by_group") == "on" else "student",
+            separate_answer_sheet=form.get("separate_answer_sheet") == "on",
         )
         db.commit()
     except (ValueError, TypeError) as exc:

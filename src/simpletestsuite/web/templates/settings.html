@@ -30,6 +30,7 @@
   <div class="card">
     <div class="card-head"><h2>Kopia SQLite</h2></div>
     <p class="muted">Pobierz kopię bazy albo wczytaj starą. Przed wczytaniem program zapisze bezpieczną kopię.</p>
+    <a class="btn" href="/settings/open-data">Otwórz folder danych</a>
     <a class="btn primary" href="/settings/backup">Pobierz kopię</a>
     <form method="post" action="/settings/restore" enctype="multipart/form-data" class="form" data-confirm="Zastąpić obecną bazę tym plikiem?">
       <div class="field">
@@ -52,7 +53,7 @@
 
 <div class="card">
   <div class="card-head"><h2>O programie</h2></div>
-  <p class="muted">SimpleTestSuite 0.4.0 · GPL-3.0-or-later · lokalny interfejs na 127.0.0.1.</p>
+  <p class="muted">SimpleTestSuite 0.5.0 · GPL-3.0-or-later · lokalny interfejs na 127.0.0.1.</p>
   <p class="muted small-text">Prototyp Android jest w folderze <code>android/</code> i korzysta z <code>/api/health</code> oraz <code>/api/sessions/{id}/scan</code>.</p>
 </div>
 {% endblock %}

@@ -57,7 +57,16 @@
         <div class="field"><label for="font_size_pt">Rozmiar pisma (pt)</label><input id="font_size_pt" type="number" step="0.5" name="font_size_pt" value="{{ val('font_size_pt', 10) }}"></div>
         <div class="field"><label for="accent">Kolor</label><input id="accent" type="color" name="accent" value="{{ val('accent', '#1f4e79') }}"></div>
       </div>
-      <div class="field"><label for="font">Font</label><input id="font" name="font" value="{{ val('font', 'Libertinus Serif') }}"></div>
+      <div class="field">
+        <label for="font">Font</label>
+        {% set current_font = val('font', 'Libertinus Serif') %}
+        <select id="font" name="font">
+          {% for font_name in fonts %}
+          <option value="{{ font_name }}" {{ 'selected' if font_name == current_font else '' }}>{{ font_name }}</option>
+          {% endfor %}
+          {% if current_font not in fonts %}<option value="{{ current_font }}" selected>{{ current_font }}</option>{% endif %}
+        </select>
+      </div>
     </div>
 
     <div class="card">
@@ -83,7 +92,7 @@
       <div class="field">
         <label>Pola</label>
         <div class="check-row">
-          {% for field in ['name', 'group', 'code', 'date', 'signature'] %}
+          {% for field in ['name', 'group', 'student_id', 'code', 'date', 'signature'] %}
           <label class="check"><input type="checkbox" name="student_field_{{ field }}" {{ 'checked' if field in sf else '' }}> {{ field_label(field) }}</label>
           {% endfor %}
         </div>
@@ -139,6 +148,33 @@
       <div class="card-head"><h2>Stopka</h2></div>
       <div class="field"><label for="footer_text">Tekst</label><input id="footer_text" name="footer_text" value="{{ val('footer_text', '{exam_title} · strona {page}') }}"></div>
       <p class="hint">Użyj <code>{page}</code>, aby wstawić numer strony.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Dostępne zmienne</h2><span class="muted small-text">kliknij, aby wstawić</span></div>
+      <p class="hint">Kliknij zmienną, a wstawi się do ostatniego klikniętego pola.</p>
+      <div class="variable-grid">
+        <button type="button" class="pill variable" data-variable="{exam_title}">{exam_title}</button>
+        <button type="button" class="pill variable" data-variable="{session_name}">{session_name}</button>
+        <button type="button" class="pill variable" data-variable="{date}">{date}</button>
+        <button type="button" class="pill variable" data-variable="{page}">{page}</button>
+      </div>
+      <p class="hint">W pytaniach i odpowiedziach:</p>
+      <div class="variable-grid">
+        <button type="button" class="pill variable" data-variable="q.text">q.text</button>
+        <button type="button" class="pill variable" data-variable="q.options">q.options</button>
+        <button type="button" class="pill variable" data-variable="o.letter">o.letter</button>
+        <button type="button" class="pill variable" data-variable="o.text">o.text</button>
+      </div>
+      <p class="hint">W własnym pliku Typst:</p>
+      <div class="variable-grid">
+        <button type="button" class="pill variable" data-variable="c.code">c.code</button>
+        <button type="button" class="pill variable" data-variable="c.student_name">c.student_name</button>
+        <button type="button" class="pill variable" data-variable="c.student_id">c.student_id</button>
+        <button type="button" class="pill variable" data-variable="c.group">c.group</button>
+        <button type="button" class="pill variable" data-variable="c.variant">c.variant</button>
+        <button type="button" class="pill variable" data-variable="q.points">q.points</button>
+      </div>
     </div>
 
     <div class="card">

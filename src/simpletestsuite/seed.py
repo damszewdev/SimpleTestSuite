@@ -69,7 +69,7 @@ QUESTION_SPECS: list[tuple[str, str, list[str], int, float, int, list[str], str]
         1.0,
         1,
         ["potęgi"],
-        "$2^4$ means $2 times 2 times 2 times 2$, which equals 16.",
+        "$2^4$ to $2 times 2 times 2 times 2$, czyli 16.",
     ),
     (
         "Pole koła o promieniu $r$ to:",
@@ -353,6 +353,14 @@ def _demo_scan_filename(
 
     if str(db.path) == ":memory:":
         return None
+    try:
+        return _draw_demo_scan(db, session, copy, key)
+    except Exception:
+        # A demo must never prevent the app from starting.
+        return None
+
+
+def _draw_demo_scan(db: Database, session: Session, copy: Copy, key: dict) -> str | None:
     data_dir = Path(db.path).parent
     target = data_dir / "uploads" / "scans" / f"session-{session.id}"
     target.mkdir(parents=True, exist_ok=True)

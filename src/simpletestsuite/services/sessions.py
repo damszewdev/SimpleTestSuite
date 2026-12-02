@@ -20,7 +20,7 @@ from ..models import (
     utcnow,
 )
 from ..typst.layout import answer_sheet_geometry
-from ..typst.render import render_exam
+from ..typst.render import render_exam, render_question_cards
 from .exams import get_exam
 from .templates import layout_for_template
 
@@ -81,6 +81,19 @@ def create_session(
         students = [session.get(Student, sid) for sid in student_ids]
         students = [s for s in students if s is not None]
 
+    if exam.variant_mode == "group":
+        groups = sorted(
+            {
+                (student.group_name or "wszyscy")
+                for student in students
+            }
+            or {"wszyscy"}
+        )
+        mapping = dict(exam.group_variants or {})
+        for position, group in enumerate(groups):
+            mapping.setdefault(group, position % max(1, exam.variants))
+        exam.group_variants = mapping
+
     exam_session = ExamSession(
         exam_id=exam.id,
         name=name.strip(),
@@ -97,24 +110,32 @@ def create_session(
         count = max(1, anonymous_count if anonymous_count is not None else exam.variants)
         for index in range(count):
             code = f"STS-{exam_session.id:04d}-{index + 1:04d}"
+            variant = index % max(1, exam.variants)
             session.add(
                 Copy(
                     session_id=exam_session.id,
                     student_id=None,
-                    variant=index % max(1, exam.variants),
-                    seed=_seed(exam_session.id, None, index),
+                    variant=variant,
+                    seed=_seed(exam_session.id, None, variant if exam.variant_mode == "group" else index),
                     code=code,
                 )
             )
     else:
         for index, student in enumerate(students):
             code = f"STS-{exam_session.id:04d}-{index + 1:04d}"
+            if exam.variant_mode == "group":
+                key = student.group_name or "wszyscy"
+                variant = int((exam.group_variants or {}).get(key, 0)) % max(1, exam.variants)
+                seed = _seed(exam_session.id, None, variant)
+            else:
+                variant = index % max(1, exam.variants)
+                seed = _seed(exam_session.id, student.id, index)
             session.add(
                 Copy(
                     session_id=exam_session.id,
                     student_id=student.id,
-                    variant=index % max(1, exam.variants),
-                    seed=_seed(exam_session.id, student.id, index),
+                    variant=variant,
+                    seed=seed,
                     code=code,
                 )
             )
@@ -131,14 +152,27 @@ def render_session(session: Session, session_id: int, output_dir: str | Path) ->
         raise ValueError("session has no copies")
     template = exam_session.exam.template
     layout = layout_for_template(template)
-    result = render_exam(
-        exam_session.exam,
-        exam_session,
-        list(exam_session.copies),
-        layout,
-        output_dir,
-        typst_override=template.typst_override if template else None,
-    )
+    if exam_session.exam.separate_answer_sheet:
+        result = render_exam(
+            exam_session.exam,
+            exam_session,
+            list(exam_session.copies),
+            layout,
+            output_dir,
+            typst_override=template.typst_override if template else None,
+            pdf_name=f"session-{exam_session.id}-answer-sheets.pdf",
+            answer_sheets_only=True,
+        )
+        render_question_cards(exam_session.exam, exam_session, layout, output_dir)
+    else:
+        result = render_exam(
+            exam_session.exam,
+            exam_session,
+            list(exam_session.copies),
+            layout,
+            output_dir,
+            typst_override=template.typst_override if template else None,
+        )
     for copy in exam_session.copies:
         copy.key_data = result.keys.get(copy.code, {})
         copy.pdf_path = str(result.pdf_path)

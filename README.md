@@ -9,7 +9,7 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.4 alpha**. Linux only. Polish web UI. Local Python builds and a portable AppImage.
+> Status: **0.5 alpha**. Linux only. Polish web UI. Local Python builds and a portable AppImage.
 > The core workflow works end to end; accounts, migrations and Windows/macOS
 > packaging are not there yet.
 
@@ -31,12 +31,16 @@ the sheets it prints.
 - **OMR** — reads PDFs or phone photos, corrects perspective with the ArUco
   markers, decodes the copy QR, samples the bubbles, and grades against the
   per-copy answer key.
+- **Group sets** — one answer order per class group, evenly assigned variants,
+  anonymous question cards and named answer sheets with student ID and group.
 - **Scan review** — every answer-sheet page that was read is stored as a warped
   image beside its detected answers; a teacher can correct marks manually and
   the correction is audited.
 - **Results** — per-question breakdown, CSV export, re-grading, and retakes with
   fresh copy codes.
 - **Local data** — one SQLite file, backup and restore from the UI or CLI.
+- **Tauri desktop app** — a native window around the local UI, with a bundled
+  Python backend, native file pickers and xdg-open for PDFs.
 - **Portable AppImage** — Python, Typst, OpenCV, templates and web assets in one
   file, built with quick-sharun/Anylinux-AppImages.
 - **Android prototype** — a small Jetpack Compose app in [`android/`](android/)
@@ -78,7 +82,8 @@ The server binds to loopback by default. All state lives under
 2. **Students** → add a group, or import `external_id,first_name,last_name,email,group`.
 3. **Exams** → choose questions, a template, variants and shuffle settings.
 4. **Sessions** → create a session for a group; one copy per active student.
-5. **Build PDF** → download `session-<id>.pdf` and print it.
+5. **Build PDF** → download `session-<id>.pdf` and print it.  In group mode,
+   `Karty pytań` are anonymous and `Arkusze odpowiedzi` are named.
 6. **Scan** → upload a PDF or a photo of each answer sheet.
 7. **Results** → review scores and per-question marks, open a copy to inspect the
    warped scan and correct marks, then export CSV.
@@ -207,9 +212,25 @@ android/
 docs/
 ```
 
-## AppImage
+## Tauri desktop
 
-The portable Linux build uses
+The primary desktop build is a Tauri v2 shell.  It starts the bundled Python
+backend on a free loopback port, opens the existing Polish web UI in a native
+window, and stops the backend when the window closes.  PDF buttons use
+`xdg-open`, so the system PDF viewer opens immediately.
+
+```sh
+./scripts/build-tauri-appimage.sh
+./scripts/smoke-test-tauri-appimage.sh dist-tauri/SimpleTestSuite-Tauri-x86_64.AppImage
+```
+
+The Tauri AppImage is built in an Arch container with WebKitGTK 4.1 and
+quick-sharun; it bundles WebKit, GTK, Python and the application.  It is larger
+than the pure-Python AppImage (about 186 MiB) but needs no WebKit on the host.
+
+## Python AppImage
+
+The lightweight local-web build uses
 [quick-sharun](https://github.com/pkgforge-dev/Anylinux-AppImages) inside an Arch
 container. It bundles Python, FastAPI, Typst, OpenCV, SQLite, the web assets and
 the built-in templates.

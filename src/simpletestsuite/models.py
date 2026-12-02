@@ -128,6 +128,9 @@ class Exam(Base):
     shuffle_answers: Mapped[bool] = mapped_column(Boolean, default=True)
     variants: Mapped[int] = mapped_column(Integer, default=1)
     negative_points: Mapped[float] = mapped_column(Float, default=0.0)
+    variant_mode: Mapped[str] = mapped_column(String(16), default="student")
+    group_variants: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
+    separate_answer_sheet: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow

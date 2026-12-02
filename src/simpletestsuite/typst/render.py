@@ -42,6 +42,7 @@ class CopySpec:
     group: str
     variant: int
     questions: list[dict[str, Any]]
+    student_id: str = ""
     key: dict[str, Any] = field(default_factory=dict)
 
 
@@ -86,6 +87,7 @@ def _student_block(block: StudentInfoBlock, meta: dict[str, str]) -> str:
     fields = {
         "name": ("Imię i nazwisko", "#eval(c.student_name, mode: \"markup\")"),
         "group": ("Grupa", "#eval(c.group, mode: \"markup\")"),
+        "student_id": ("ID studenta", "#eval(c.student_id, mode: \"markup\")"),
         "code": ("Kod", "#c.code"),
         "date": ("Data", _markup(meta.get("date", ""))),
         "signature": ("Podpis", ""),
@@ -185,7 +187,9 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
         f"#text(size: 12pt, weight: \"bold\")[{_markup(block.title)}]"
         "#linebreak()#text(size: 8pt, fill: luma(80))["
         "#eval(c.student_name, mode: \"markup\")"
-        " #if c.group != \"\" [· #eval(c.group, mode: \"markup\")]"
+        " #if c.group != \"\" [· grupa #eval(c.group, mode: \"markup\")]"
+        " #if c.student_id != \"\" [· ID: #eval(c.student_id, mode: \"markup\")]"
+        " · wersja #(c.variant + 1)"
         " #if c.code != \"\" [· #c.code]"
         "]]"
     )
@@ -271,6 +275,7 @@ def build_copy_specs(exam, session, copies: Iterable) -> tuple[list[CopySpec], i
                 code=copy.code,
                 student_name=copy.student.full_name if copy.student else "",
                 group=(copy.student.group_name or "") if copy.student else "",
+                student_id=(copy.student.external_id or "") if copy.student else "",
                 variant=copy.variant,
                 questions=questions,
                 key={
@@ -297,7 +302,15 @@ def _write_assets(workdir: Path, specs: list[CopySpec]) -> None:
         )
 
 
-def _render_source(layout: Layout, meta: dict[str, str], geometry: dict[str, Any]) -> str:
+def _render_source(
+    layout: Layout,
+    meta: dict[str, str],
+    geometry: dict[str, Any],
+    *,
+    include_answer_sheet: bool = True,
+    answer_sheets_only: bool = False,
+    omit_student_block: bool = False,
+) -> str:
     width, height = layout.page.size_mm()
     accent = layout.theme.accent
     footer = layout.block("footer")
@@ -312,24 +325,32 @@ def _render_source(layout: Layout, meta: dict[str, str], geometry: dict[str, Any
         f"#set page({page_args})",
         f"#set text(font: {_lit(layout.theme.font)}, size: {layout.theme.font_size_pt:.2f}pt)",
         "#set par(justify: false, leading: 0.62em)",
-        "#for c in spec.copies [",
+        "#for (i, c) in spec.copies.enumerate() [",
     ]
+    if not include_answer_sheet and not answer_sheets_only:
+        lines.append("#if i > 0 [#pagebreak()]")
     sheet: AnswerSheetBlock | None = None
     for block in layout.blocks:
+        if answer_sheets_only and not isinstance(block, AnswerSheetBlock):
+            continue
         if isinstance(block, HeaderBlock):
             lines.append(_header_block(block, meta, accent) + "#v(5pt)")
         elif isinstance(block, StudentInfoBlock):
-            lines.append(_student_block(block, meta) + "#v(5pt)")
+            if not omit_student_block:
+                lines.append(_student_block(block, meta) + "#v(5pt)")
         elif isinstance(block, InstructionsBlock):
             lines.append(_instructions_block(block) + "#v(6pt)")
         elif isinstance(block, QuestionsBlock):
             lines.append(_questions_block(block) + "#v(4pt)")
         elif isinstance(block, AnswerSheetBlock):
-            sheet = block
+            if include_answer_sheet:
+                sheet = block
         elif block.type == "page_break":
+            if not answer_sheets_only and include_answer_sheet:
+                lines.append("#pagebreak()")
+    if sheet is not None and include_answer_sheet:
+        if not answer_sheets_only:
             lines.append("#pagebreak()")
-    if sheet is not None:
-        lines.append("#pagebreak()")
         lines.append(_answer_sheet_page(sheet, geometry, layout))
     lines.append("]")
     return "\n".join(lines)
@@ -344,6 +365,10 @@ def render_exam(
     *,
     title: str | None = None,
     typst_override: str | None = None,
+    pdf_name: str | None = None,
+    include_answer_sheet: bool = True,
+    answer_sheets_only: bool = False,
+    omit_student_block: bool = False,
 ) -> RenderResult:
     specs, question_count, max_options = build_copy_specs(exam, session, copies)
     geometry = answer_sheet_geometry(layout, question_count, max_options)
@@ -367,6 +392,7 @@ def render_exam(
                 "code": s.code,
                 "student_name": s.student_name,
                 "group": s.group,
+                "student_id": s.student_id,
                 "variant": s.variant,
                 "exam_title": meta["exam_title"],
                 "session_name": meta["session_name"],
@@ -383,10 +409,17 @@ def render_exam(
     source = (
         typst_override
         if typst_override and typst_override.strip()
-        else _render_source(layout, meta, geometry)
+        else _render_source(
+            layout,
+            meta,
+            geometry,
+            include_answer_sheet=include_answer_sheet,
+            answer_sheets_only=answer_sheets_only,
+            omit_student_block=omit_student_block,
+        )
     )
     (workdir / "main.typ").write_text(source, "utf-8")
-    pdf_path = output_dir / f"session-{session.id}.pdf"
+    pdf_path = output_dir / (pdf_name or f"session-{session.id}.pdf")
     try:
         import typst
 
@@ -399,6 +432,46 @@ def render_exam(
         workdir=workdir,
         keys={s.code: s.key for s in specs},
     )
+
+
+def render_question_cards(
+    exam,
+    session,
+    layout: Layout,
+    output_dir: str | Path,
+) -> Path:
+    """Render anonymous question cards, one per variant."""
+
+    import hashlib
+    from types import SimpleNamespace
+
+    copies = []
+    for variant in range(max(1, exam.variants)):
+        seed = int(
+            hashlib.sha256(f"questions:{session.id}:{variant}".encode()).hexdigest()[:8],
+            16,
+        )
+        copies.append(
+            SimpleNamespace(
+                id=variant + 1,
+                code=f"WERSJA-{variant + 1}",
+                student=None,
+                seed=seed,
+                variant=variant,
+            )
+        )
+    result = render_exam(
+        exam,
+        session,
+        copies,
+        layout,
+        output_dir,
+        title=f"{exam.title} — karty pytań",
+        pdf_name=f"session-{session.id}-question-cards.pdf",
+        include_answer_sheet=False,
+        omit_student_block=True,
+    )
+    return result.pdf_path
 
 
 def render_layout_preview(
@@ -445,7 +518,7 @@ def render_layout_preview(
     output_dir = Path(output_dir)
     workdir = output_dir / "preview"
     workdir.mkdir(parents=True, exist_ok=True)
-    spec_copy = CopySpec(code=code, student_name="Przykładowy uczeń", group="1A", variant=0, questions=questions)
+    spec_copy = CopySpec(code=code, student_name="Przykładowy uczeń", group="1A", student_id="S001", variant=0, questions=questions)
     _write_assets(workdir, [spec_copy])
     meta = {
         "exam_title": "Przykładowy test",
@@ -461,6 +534,7 @@ def render_layout_preview(
                 "code": code,
                 "student_name": spec_copy.student_name,
                 "group": spec_copy.group,
+                "student_id": spec_copy.student_id,
                 "variant": 0,
                 "exam_title": meta["exam_title"],
                 "session_name": meta["session_name"],

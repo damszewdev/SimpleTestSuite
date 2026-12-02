@@ -7,6 +7,7 @@
     <h1>{{ copy.student.full_name if copy.student else "Anonimowy arkusz" }}</h1>
     <p class="lede">
       <code>{{ copy.code }}</code>
+      {% if copy.student and copy.student.external_id %}· ID: {{ copy.student.external_id }}{% endif %}
       {% if copy.student and copy.student.group_name %}· {{ copy.student.group_name }}{% endif %}
       · <span class="badge {{ copy.status }}">{{ status_label(copy.status) }}</span>
       {% if copy.result and copy.result.manual %}<span class="badge warning">ręcznie</span>{% endif %}

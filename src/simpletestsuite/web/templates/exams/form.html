@@ -38,6 +38,7 @@
       <label for="description">Opis</label>
       <textarea id="description" name="description" rows="2">{{ v.get('description', exam.description if exam else '') }}</textarea>
     </div>
+    <p class="hint">„Wersje według grup” daje całej grupie tę samą kolejność odpowiedzi, a różnym grupom różne. „Osobne karty odpowiedzi” tworzy anonimowe karty pytań i imienne arkusze odpowiedzi.</p>
     <div class="grid four">
       <div class="field">
         <label for="variants">Ile wersji</label>
@@ -49,6 +50,8 @@
       </div>
       <label class="check tall"><input type="checkbox" name="shuffle_questions" {{ 'checked' if shuffle_q in ['on', 'true', '1', True] else '' }}> Pomieszaj pytania</label>
       <label class="check tall"><input type="checkbox" name="shuffle_answers" {{ 'checked' if shuffle_a in ['on', 'true', '1', True] else '' }}> Pomieszaj odpowiedzi</label>
+      <label class="check tall"><input type="checkbox" name="variants_by_group" {{ 'checked' if (exam and exam.variant_mode == 'group') or v.get('variants_by_group') == 'on' else '' }}> Wersje według grup</label>
+      <label class="check tall"><input type="checkbox" name="separate_answer_sheet" {{ 'checked' if (exam and exam.separate_answer_sheet) or v.get('separate_answer_sheet') == 'on' else '' }}> Osobne karty odpowiedzi</label>
     </div>
   </div>
 

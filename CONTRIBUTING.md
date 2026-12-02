@@ -81,6 +81,18 @@ OMR tests generate their own markers, QR and sheets.
   migration. Do not silently drop user data.
 - SQLite foreign keys are enabled; cascades are declared on the parent side.
 
+## Tauri desktop
+
+`desktop/` is a Tauri v2 shell that launches the Python backend.  Build it in the
+Arch container because the host may not have WebKitGTK 4.1:
+
+```sh
+./scripts/build-tauri-appimage.sh
+```
+
+The shell reads `STS_BACKEND` (default `sts`) and honors `STS_PORT` for tests.
+PDF opening is handled by the Python backend through `xdg-open`.
+
 ## Android
 
 `android/` is a prototype, not part of the Linux build. No Gradle wrapper JAR is

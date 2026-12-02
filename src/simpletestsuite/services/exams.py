@@ -36,6 +36,9 @@ def create_exam(
     shuffle_answers: bool = True,
     variants: int = 1,
     negative_points: float = 0.0,
+    variant_mode: str = "student",
+    group_variants: dict[str, int] | None = None,
+    separate_answer_sheet: bool = False,
 ) -> Exam:
     if not title.strip():
         raise ValueError("exam title is required")
@@ -51,6 +54,9 @@ def create_exam(
         shuffle_answers=shuffle_answers,
         variants=variants,
         negative_points=negative_points,
+        variant_mode=variant_mode,
+        group_variants=group_variants or {},
+        separate_answer_sheet=separate_answer_sheet,
     )
     session.add(exam)
     session.flush()
@@ -98,7 +104,17 @@ def update_exam(session: Session, exam_id: int, **fields) -> Exam:
         if not title:
             raise ValueError("exam title is required")
         exam.title = title
-    for key in ("description", "template_id", "shuffle_questions", "shuffle_answers", "variants", "negative_points"):
+    for key in (
+        "description",
+        "template_id",
+        "shuffle_questions",
+        "shuffle_answers",
+        "variants",
+        "negative_points",
+        "variant_mode",
+        "group_variants",
+        "separate_answer_sheet",
+    ):
         if key in fields:
             setattr(exam, key, fields[key])
     if question_ids is not None:

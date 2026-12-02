@@ -116,6 +116,26 @@
     });
   };
 
+  function initVariables() {
+    var lastField = null;
+    var candidates = document.querySelectorAll("#template-form input[type='text'], #template-form input:not([type]), #template-form textarea");
+    Array.prototype.forEach.call(candidates, function (field) {
+      field.addEventListener("focus", function () { lastField = field; });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-variable]"), function (button) {
+      button.addEventListener("click", function () {
+        var token = button.getAttribute("data-variable");
+        var field = lastField || document.getElementById("header_title");
+        if (!field) return;
+        var start = field.selectionStart == null ? field.value.length : field.selectionStart;
+        var end = field.selectionEnd == null ? field.value.length : field.selectionEnd;
+        field.value = field.value.slice(0, start) + token + field.value.slice(end);
+        field.selectionStart = field.selectionEnd = start + token.length;
+        field.focus();
+      });
+    });
+  }
+
   function initMobileNav() {
     var toggle = document.getElementById("nav-toggle");
     var nav = document.getElementById("main-nav");
@@ -131,6 +151,7 @@
     confirmForms();
     initAnswerRows();
     initMobileNav();
+    initVariables();
     if (document.getElementById("selected-count")) window.initExamPicker();
   });
 })();

@@ -14,6 +14,7 @@ from ...db import Database
 from ...models import Exam, Question, Session as ExamSession, Student
 from ...seed import create_demo
 from ...services.backup import backup_database, restore_database
+from ...services.open import open_path
 from ..deps import get_db
 from ..errors import friendly_error
 from ..templating import flash_redirect, render
@@ -36,6 +37,16 @@ def settings_page(request: Request, db: Session = Depends(get_db)):
         settings=settings,
         counts=counts,
     )
+
+
+@router.get("/open-data")
+def open_data(request: Request):
+    settings = request.app.state.settings
+    try:
+        open_path(settings.data_dir)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect("/settings", f"Nie udało się otworzyć folderu: {exc}", "bad")
+    return flash_redirect("/settings", "Folder danych otwarty.")
 
 
 @router.get("/backup")
@@ -75,7 +86,16 @@ async def restore(
 async def demo(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     force = str(form.get("force", "")).lower() in {"on", "true", "1"}
-    result = create_demo(request.app.state.db, force=force)
+    try:
+        result = create_demo(request.app.state.db, force=force)
+    except Exception as exc:
+        db.rollback()
+        return flash_redirect(
+            "/settings",
+            f"Nie udało się wczytać przykładu: {friendly_error(exc)}",
+            "bad",
+        )
+    db.expire_all()
     return flash_redirect(
         "/settings",
         f"Przykład gotowy: pytania: {result['questions']}, uczniowie: {result['students']}, arkusze: {result['copies']}.",

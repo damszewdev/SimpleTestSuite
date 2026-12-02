@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of the 0.4 alpha. No dates are promised. Items are ordered by
+Status as of the 0.5 alpha. No dates are promised. Items are ordered by
 dependency, not by appeal.
 
 Legend: `[done]` exists and is exercised by tests, `[partial]` exists but is
@@ -28,6 +28,8 @@ incomplete, `[planned]` not written yet.
 | Migrations | `[planned]` | `create_all` only |
 | CI and release packaging | `[planned]` | local builds only |
 | Manual mark correction + scan review | `[done]` | `/sessions/{id}/copies/{id}`, audit, tests |
+| Group variants + separate cards | `[done]` | `test_group_workflow.py`, question-cards PDF |
+| Tauri desktop shell | `[done]` | `desktop/`, `packaging/tauri/`, Tauri AppImage |
 | Retake session | `[done]` | `services/retake.py`, `/sessions/{id}/duplicate` |
 
 ## M1. Trust the scan

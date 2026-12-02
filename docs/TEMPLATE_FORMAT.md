@@ -105,7 +105,7 @@ Every block has a `type` discriminator. Fields not listed use the default shown.
 | `style` | string | `"line"` (`line`, `box`) |
 | `columns` | integer | `3` (1 to 4) |
 
-Allowed field names: `name`, `group`, `code`, `date`, `signature`.
+Allowed field names: `name`, `group`, `student_id`, `code`, `date`, `signature`. `student_id` prints `Student.external_id`; `code` prints the copy QR code.
 
 ### `instructions`
 

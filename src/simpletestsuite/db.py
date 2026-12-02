@@ -43,12 +43,29 @@ class Database:
 
     def create_all(self) -> None:
         Base.metadata.create_all(self.engine)
+        _ensure_columns(self.engine)
 
     def session(self) -> Session:
         return self.session_factory()
 
     def dispose(self) -> None:
         self.engine.dispose()
+
+
+def _ensure_columns(engine: Engine) -> None:
+    """Add columns introduced after the first alpha to existing databases."""
+
+    additions = {
+        "variant_mode": "VARCHAR(16) NOT NULL DEFAULT 'student'",
+        "group_variants": "JSON",
+        "separate_answer_sheet": "BOOLEAN NOT NULL DEFAULT 0",
+    }
+    with engine.begin() as connection:
+        rows = connection.exec_driver_sql("PRAGMA table_info(exams)").fetchall()
+        columns = {row[1] for row in rows}
+        for name, ddl in additions.items():
+            if name not in columns:
+                connection.exec_driver_sql(f"ALTER TABLE exams ADD COLUMN {name} {ddl}")
 
 
 def open_database(path: str | Path, create: bool = True) -> Database:

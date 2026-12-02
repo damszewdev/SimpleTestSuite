@@ -14,7 +14,14 @@
     <form method="post" action="/sessions/{{ session.id }}/build">
       <button class="btn primary" type="submit">Zrób PDF</button>
     </form>
-    {% if pdf_ready %}<a class="btn" href="/sessions/{{ session.id }}/pdf">Pobierz PDF</a>{% endif %}
+    {% if pdf_ready %}
+    <a class="btn" href="/sessions/{{ session.id }}/open-pdf">Otwórz {{ 'arkusze' if session.exam and session.exam.separate_answer_sheet else 'PDF' }}</a>
+    <a class="btn" href="/sessions/{{ session.id }}/pdf">Pobierz PDF</a>
+    {% endif %}
+    {% if session.exam and session.exam.separate_answer_sheet %}
+    <a class="btn" href="/sessions/{{ session.id }}/question-cards.pdf">Karty pytań</a>
+    <a class="btn" href="/sessions/{{ session.id }}/open-question-cards">Otwórz karty pytań</a>
+    {% endif %}
     <a class="btn" href="/sessions/{{ session.id }}/results">Wyniki</a>
     <form method="post" action="/sessions/{{ session.id }}/duplicate" data-confirm="Zrobić powtórkę z nowymi kodami arkuszy?">
       <button class="btn" type="submit">Zrób powtórkę</button>
@@ -61,7 +68,10 @@
     <tbody>
     {% for copy in session.copies %}
       <tr>
-        <td>{{ copy.student.full_name if copy.student else "Anonim" }}</td>
+        <td>
+          {{ copy.student.full_name if copy.student else "Anonim" }}
+          {% if copy.student and copy.student.external_id %}<div class="muted small-text">ID: {{ copy.student.external_id }}</div>{% endif %}
+        </td>
         <td><code>{{ copy.code }}</code></td>
         <td class="num">{{ copy.variant }}</td>
         <td><span class="badge {{ copy.status }}">{{ status_label(copy.status) }}</span></td>

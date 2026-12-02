@@ -21,9 +21,9 @@
     },
     {
       "type": "student_info",
-      "fields": ["name", "group", "code"],
+      "fields": ["name", "group", "student_id", "code"],
       "style": "line",
-      "columns": 3
+      "columns": 4
     },
     {
       "type": "instructions",

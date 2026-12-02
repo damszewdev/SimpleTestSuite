@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SimpleTestSuite",
+  "version": "0.5.0",
+  "identifier": "dev.simpletestsuite.desktop",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["appimage", "deb"],
+    "category": "Education",
+    "shortDescription": "Testy wielokrotnego wyboru z Typst i OMR",
+    "longDescription": "Lokalna aplikacja do układania testów, drukowania arkuszy, skanowania i sprawdzania wyników.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ]
+  }
+}

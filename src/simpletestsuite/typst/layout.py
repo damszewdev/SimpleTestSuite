@@ -73,13 +73,14 @@ class HeaderBlock(_Model):
 
 class StudentInfoBlock(_Model):
     type: Literal["student_info"] = "student_info"
-    fields: list[Literal["name", "group", "code", "date", "signature"]] = [
+    fields: list[Literal["name", "group", "student_id", "code", "date", "signature"]] = [
         "name",
         "group",
+        "student_id",
         "code",
     ]
     style: Literal["line", "box"] = "line"
-    columns: int = Field(default=3, ge=1, le=4)
+    columns: int = Field(default=4, ge=1, le=4)
 
 
 class InstructionsBlock(_Model):

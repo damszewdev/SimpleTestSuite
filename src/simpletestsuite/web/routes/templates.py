@@ -28,6 +28,7 @@ from ...typst.layout import (
 from ...typst.render import render_layout_preview, render_preview_png
 from ..deps import get_db
 from ..errors import friendly_error
+from ..fonts import available_fonts
 from ..templating import flash_redirect, render
 
 router = APIRouter(prefix="/templates", tags=["templates"])
@@ -43,7 +44,7 @@ def _checked(form, name: str, default: bool = False) -> bool:
 def layout_from_form(form) -> Layout:
     fields = [
         name
-        for name in ("name", "group", "code", "date", "signature")
+        for name in ("name", "group", "student_id", "code", "date", "signature")
         if form.get(f"student_field_{name}") is not None
     ]
     blocks = [
@@ -191,6 +192,7 @@ def template_editor(template_id: int, request: Request, db: Session = Depends(ge
         template=template,
         layout=layout,
         values=values,
+        fonts=available_fonts(),
         error=None,
     )
 
@@ -247,6 +249,7 @@ async def template_save(template_id: int, request: Request, db: Session = Depend
             template=template,
             layout=layout_for_template(template),
             values=dict(form),
+            fonts=available_fonts(),
             error=friendly_error(exc),
         )
     return flash_redirect(f"/templates/{template_id}/editor", "Szablon zapisany.")
