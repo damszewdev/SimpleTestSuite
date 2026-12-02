@@ -63,9 +63,10 @@ For the full workflow use:
 ./scripts/verify-appimage.sh dist-appimage/SimpleTestSuite-x86_64.AppImage
 ```
 
-This runs `init`, `demo`, PDF build, a synthetic filled scan, OMR grading, all
-web sections, the review page, the stored scan image, a manual correction and the
-CSV manual flag against the AppImage itself.  A successful run ends with
+This runs `init`, `demo`, PDF build, a synthetic filled scan, OMR grading, SQLite
+backup/restore, all web sections, CSV/JSON exports, the API, the Typst template
+previews, the review page, the stored scan image, a manual correction and the CSV
+manual flag against the AppImage itself.  A successful run ends with
 `APPIMAGE E2E PASSED`.
 
 ## Layout

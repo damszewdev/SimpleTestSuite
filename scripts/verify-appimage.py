@@ -155,6 +155,12 @@ def main() -> int:
         assert scans == with_image == 1, (scans, with_image)
         print(f"CLI build/scan: {score}/{max_score}, stored scan images: {with_image}")
 
+        backup = data_dir / "backup.sqlite3"
+        run(app, "--data-dir", str(data_dir), "backup", str(backup))
+        assert backup.read_bytes()[:16] == b"SQLite format 3\x00"
+        run(app, "--data-dir", str(data_dir), "restore", str(backup))
+        print("CLI SQLite backup/restore: OK")
+
         port = free_port()
         env = dict(os.environ, APPIMAGE_EXTRACT_AND_RUN="1")
         server = subprocess.Popen(
@@ -181,10 +187,20 @@ def main() -> int:
                 "/sessions/1/copies/1",
                 "/sessions/1/scans/1/image",
                 "/static/app.css",
+                "/api/questions",
+                "/api/sessions/1/results",
+                "/questions/export.csv",
+                "/students/export.csv",
+                "/sessions/1/results.csv",
+                "/templates/1/preview.png?target=test",
+                "/templates/1/preview.png?target=answer",
             ):
                 body = http(f"http://127.0.0.1:{port}{path}")
                 assert body, path
-            print("web: dashboard, all sections, review and scan image: OK")
+            assert http(
+                f"http://127.0.0.1:{port}/templates/1/preview.png?target=test"
+            ).startswith(b"\x89PNG")
+            print("web: dashboard, sections, exports, API, Typst previews, scan image: OK")
 
             form = []
             for question in key["questions"]:
