@@ -147,21 +147,31 @@ def test_template_editor_and_preview(client):
     assert preview.headers["content-type"] == "image/png"
     assert preview.content.startswith(b"\x89PNG\r\n\x1a\n")
 
+    source = (
+        '#let spec = json("spec.json")\n'
+        '#set page(width: 80mm, height: 40mm, margin: 4mm)\n'
+        '#for c in spec.copies [Override #c.code]\n'
+    )
     override = client.post(
         "/templates/1/preview.png?target=test",
         data={
             "page_size": "a4",
             "orientation": "portrait",
             "margin_mm": "15",
-            "typst_override": (
-                '#let spec = json("spec.json")\n'
-                '#set page(width: 80mm, height: 40mm, margin: 4mm)\n'
-                '#for c in spec.copies [Override #c.code]\n'
-            ),
+            "typst_override": source,
         },
     )
     assert override.status_code == 200
     assert override.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+    saved = client.post(
+        "/templates/1/editor",
+        data={"name": "Default", "typst_override": source},
+        follow_redirects=False,
+    )
+    assert saved.status_code == 303
+    editor = client.get("/templates/1/editor")
+    assert "Override #c.code" in editor.text
 
 
 def test_backup_restore_roundtrip(client):
