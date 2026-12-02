@@ -28,15 +28,15 @@
   </div>
 
   <div class="card">
-    <div class="card-head"><h2>Backup &amp; restore</h2></div>
-    <p class="muted">Download a consistent SQLite snapshot, or restore a previous file. A safety copy is written before a restore.</p>
-    <a class="btn primary" href="/settings/backup">Download SQLite backup</a>
+    <div class="card-head"><h2>Export / import SQLite</h2></div>
+    <p class="muted">Export a consistent SQLite snapshot, or import a previous file. A safety copy is written before an import.</p>
+    <a class="btn primary" href="/settings/backup">Export SQLite</a>
     <form method="post" action="/settings/restore" enctype="multipart/form-data" class="form" data-confirm="Replace the current database with this file?">
       <div class="field">
-        <label for="file">Restore from SQLite file</label>
+        <label for="file">Import SQLite file</label>
         <input id="file" type="file" name="file" accept=".sqlite3,.db,.sqlite" required>
       </div>
-      <button class="btn danger" type="submit">Restore database</button>
+      <button class="btn danger" type="submit">Import SQLite</button>
     </form>
   </div>
 </div>
