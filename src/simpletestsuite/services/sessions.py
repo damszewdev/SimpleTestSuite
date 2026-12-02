@@ -19,8 +19,8 @@ from ..models import (
     Student,
     utcnow,
 )
-from ..typst.layout import answer_sheet_geometry, parse_layout
-from ..typst.render import RenderError, render_exam
+from ..typst.layout import answer_sheet_geometry
+from ..typst.render import render_exam
 from .exams import get_exam
 from .templates import layout_for_template
 

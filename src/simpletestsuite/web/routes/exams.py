@@ -5,7 +5,6 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from ...models import Question
 from ...services.exams import (
     create_exam,
     delete_exam,
