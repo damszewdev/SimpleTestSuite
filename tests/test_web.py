@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
 from urllib.parse import unquote_plus
 
@@ -28,19 +30,20 @@ def test_pages_render(client):
     health = client.get("/api/health")
     assert health.status_code == 200
     assert health.json()["status"] == "ok"
+    assert "Twój warsztat" in client.get("/").text
 
 
 def test_demo_and_question_crud(client):
     response = client.post("/settings/demo", data={"force": "on"}, follow_redirects=False)
     assert response.status_code == 303
-    assert "20 questions" in unquote_plus(response.headers["location"])
+    assert "pytania: 20" in unquote_plus(response.headers["location"])
 
     response = client.post(
         "/questions/new",
         data={
-            "text": "What is $1+1$?",
+            "text": "Ile to $1+1$?",
             "kind": "single",
-            "category": "math",
+            "category": "matematyka",
             "tags": "basics, addition",
             "difficulty": "1",
             "points": "1",
@@ -53,7 +56,7 @@ def test_demo_and_question_crud(client):
     assert "/questions/" in response.headers["location"]
 
     listing = client.get("/questions?q=1%2B1")
-    assert "What is $1+1$?" in listing.text
+    assert "Ile to 1+1?" in listing.text
     assert client.get("/questions/export.csv").status_code == 200
 
 
@@ -94,7 +97,7 @@ def test_build_scan_and_results(client):
         follow_redirects=False,
     )
     assert response.status_code == 303
-    assert "1 matched" in unquote_plus(response.headers["location"])
+    assert "Dopasowane: 1" in unquote_plus(response.headers["location"])
 
     results = client.get(f"/sessions/{session_id}/results")
     assert results.status_code == 200
@@ -185,5 +188,34 @@ def test_backup_restore_roundtrip(client):
         follow_redirects=False,
     )
     assert response.status_code == 303
-    assert "restored" in unquote_plus(response.headers["location"]).lower()
+    assert "wczytana" in unquote_plus(response.headers["location"]).lower()
     assert client.get("/").status_code == 200
+
+
+def test_csv_examples(client):
+    questions = client.get("/questions/template.csv")
+    assert questions.status_code == 200
+    rows = list(csv.DictReader(io.StringIO(questions.text)))
+    assert len(rows) >= 2
+    assert rows[0]["correct"] == "B"
+    assert rows[1]["kind"] == "multiple"
+
+    students = client.get("/students/template.csv")
+    assert students.status_code == 200
+    rows = list(csv.DictReader(io.StringIO(students.text)))
+    assert len(rows) >= 2
+    assert rows[0]["first_name"] == "Anna"
+    assert rows[0]["group"] == "1A"
+
+
+def test_validation_messages_are_simple_polish(client):
+    response = client.post(
+        "/questions/new",
+        data={"text": "", "answer_text": ["A", "B"], "answer_correct": ["0"]},
+    )
+    assert response.status_code == 200
+    assert "Wpisz treść pytania." in response.text
+
+    response = client.post("/exams/new", data={"title": ""})
+    assert response.status_code == 200
+    assert "Wpisz nazwę testu." in response.text

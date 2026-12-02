@@ -1,38 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Results · {{ session.name }} · {{ app_name }}{% endblock %}
+{% block title %}Wyniki · {{ session.name }} · {{ app_name }}{% endblock %}
 {% block content %}
 {% set graded = copies|selectattr('result')|list %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Results</p>
+    <p class="eyebrow">Wyniki</p>
     <h1>{{ session.name }}</h1>
-    <p class="lede">{{ session.exam.title if session.exam else "—" }} · {{ graded|length }} of {{ copies|length }} copies graded.</p>
+    <p class="lede">{{ session.exam.title if session.exam else "—" }} · Sprawdzone: {{ graded|length }} z {{ copies|length }} arkuszy.</p>
   </div>
   <div class="actions">
     <form method="post" action="/sessions/{{ session.id }}/grade">
-      <button class="btn primary" type="submit">Grade / re-grade</button>
+      <button class="btn primary" type="submit">Sprawdź ponownie</button>
     </form>
-    <a class="btn" href="/sessions/{{ session.id }}/results.csv">Export CSV</a>
-    <a class="btn" href="/sessions/{{ session.id }}">Back to session</a>
+    <a class="btn" href="/sessions/{{ session.id }}/results.csv">Zapisz CSV</a>
+    <a class="btn" href="/sessions/{{ session.id }}">Wróć do sprawdzianu</a>
   </div>
 </section>
 
 {% if copies %}
 <div class="table-wrap">
-<table class="table">
-  <thead><tr><th>Student</th><th>Code</th><th>Status</th><th>Score</th><th>%</th><th>Correct</th><th>Wrong</th><th>Blank</th><th></th></tr></thead>
+<table class="table results-table">
+  <thead><tr><th>Uczeń</th><th>Kod</th><th>Stan</th><th>Wynik</th><th>%</th><th>Dobrze</th><th>Źle</th><th>Brak</th><th></th></tr></thead>
   <tbody>
   {% for copy in copies %}
     {% set grades = copy.result.details.get('questions', []) if copy.result else [] %}
     <tr id="copy-{{ copy.id }}">
       <td>
-        <strong>{{ copy.student.full_name if copy.student else "Anonymous" }}</strong>
+        <strong>{{ copy.student.full_name if copy.student else "Anonim" }}</strong>
         <div class="muted small-text">{{ copy.student.group_name if copy.student and copy.student.group_name else "—" }}</div>
       </td>
       <td><code>{{ copy.code }}</code></td>
       <td>
-        <span class="badge {{ copy.status }}">{{ copy.status }}</span>
-        {% if copy.result and copy.result.manual %}<span class="badge warning">manual</span>{% endif %}
+        <span class="badge {{ copy.status }}">{{ status_label(copy.status) }}</span>
+        {% if copy.result and copy.result.manual %}<span class="badge warning">ręcznie</span>{% endif %}
       </td>
       <td class="num">
         {% if copy.result %}{{ '%.2f'|format(copy.result.score) }} / {{ '%.2f'|format(copy.result.max_score) }}{% else %}—{% endif %}
@@ -48,17 +48,17 @@
       <td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td>
       {% endif %}
       <td class="row-actions">
-        <a class="btn small" href="/sessions/{{ session.id }}/copies/{{ copy.id }}">Review</a>
+        <a class="btn small" href="/sessions/{{ session.id }}/copies/{{ copy.id }}">Popraw</a>
       </td>
     </tr>
     {% if copy.result %}
     <tr class="detail-row">
       <td colspan="9">
         <details>
-          <summary>Per-question breakdown</summary>
+          <summary>Szczegóły pytań</summary>
           <div class="grade-grid">
           {% for grade in grades %}
-            <span class="grade {{ grade.status }}" title="Q{{ grade.number }} · {{ grade.status }}">
+            <span class="grade {{ grade.status }}" title="P{{ grade.number }} · {{ status_label(grade.status) }}">
               {{ grade.number }}
             </span>
           {% endfor %}
@@ -72,6 +72,6 @@
 </table>
 </div>
 {% else %}
-<p class="empty">No copies in this session.</p>
+<p class="empty">Ten sprawdzian nie ma arkuszy.</p>
 {% endif %}
 {% endblock %}

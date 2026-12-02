@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of the 0.3 alpha. No dates are promised. Items are ordered by
+Status as of the 0.4 alpha. No dates are promised. Items are ordered by
 dependency, not by appeal.
 
 Legend: `[done]` exists and is exercised by tests, `[partial]` exists but is
@@ -23,6 +23,7 @@ incomplete, `[planned]` not written yet.
 | Local web UI | `[done]` | FastAPI routes and Jinja pages |
 | CLI | `[done]` | `simpletestsuite/cli.py` |
 | SQLite backup/restore | `[done]` | `services/backup.py` |
+| Polish web UI | `[done]` | all templates, flash messages, demo content |
 | Android prototype | `[partial]` | `android/`, no camera/on-device OMR |
 | Migrations | `[planned]` | `create_all` only |
 | CI and release packaging | `[planned]` | local builds only |
@@ -73,7 +74,7 @@ UI without a Python toolchain.
 
 ## M4. Internationalisation and accessibility
 
-- Extract UI strings; ship Polish and English first.
+- Polish UI is shipped. Extract strings into a locale layer and add English.
 - Locale-aware dates and number formatting.
 - Keyboard-only workflow for the question editor and layout editor.
 - Focus management for flash messages and dialogs.

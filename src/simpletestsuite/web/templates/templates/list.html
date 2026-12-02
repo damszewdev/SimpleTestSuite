@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Templates · {{ app_name }}{% endblock %}
+{% block title %}Szablony · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Layout</p>
-    <h1>Templates</h1>
-    <p class="lede">A template controls the page, the header, the question flow and the answer-sheet bubbles.</p>
+    <p class="eyebrow">Wygląd</p>
+    <h1>Szablony</h1>
+    <p class="lede">Szablon ustala wygląd strony, nagłówek, pytania i arkusz odpowiedzi.</p>
   </div>
   <form method="post" action="/templates/new">
-    <button class="btn primary" type="submit">New template</button>
+    <button class="btn primary" type="submit">Nowy szablon</button>
   </form>
 </section>
 
@@ -18,21 +18,21 @@
   <article class="card template-card">
     <div class="card-head">
       <h2>{{ template.name }}</h2>
-      {% if template.builtin %}<span class="pill">built-in</span>{% endif %}
+      {% if template.builtin %}<span class="pill">wbudowany</span>{% endif %}
     </div>
-    <p class="muted">{{ template.description or "No description." }}</p>
+    <p class="muted">{{ template.description or "Brak opisu." }}</p>
     <p class="small-text muted">
-      {{ template.layout.page.size|upper }} · {{ template.layout.page.orientation }} ·
-      {{ template.layout.blocks|length }} blocks
+      {{ template.layout.page.size|upper }} · {{ 'pion' if template.layout.page.orientation == 'portrait' else 'poziomo' }} ·
+      {{ template.layout.blocks|length }} bloków
     </p>
     <div class="actions">
-      <a class="btn primary" href="/templates/{{ template.id }}/editor">Edit layout</a>
+      <a class="btn primary" href="/templates/{{ template.id }}/editor">Edytuj wygląd</a>
       <form method="post" action="/templates/{{ template.id }}/duplicate">
-        <button class="btn small" type="submit">Duplicate</button>
+        <button class="btn small" type="submit">Duplikuj</button>
       </form>
       {% if not template.builtin %}
-      <form method="post" action="/templates/{{ template.id }}/delete" data-confirm="Delete this template?">
-        <button class="btn small danger" type="submit">Delete</button>
+      <form method="post" action="/templates/{{ template.id }}/delete" data-confirm="Usunąć ten szablon?">
+        <button class="btn small danger" type="submit">Usuń</button>
       </form>
       {% endif %}
     </div>
@@ -41,8 +41,8 @@
 </div>
 {% else %}
 <div class="empty-state">
-  <h2>No templates</h2>
-  <p>Create one to start designing the printed page.</p>
+  <h2>Brak szablonów</h2>
+  <p>Zrób szablon, żeby zaprojektować wydruk.</p>
 </div>
 {% endif %}
 {% endblock %}

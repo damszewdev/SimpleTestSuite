@@ -1,54 +1,54 @@
 {% extends "base.html" %}
-{% block title %}New session · {{ app_name }}{% endblock %}
+{% block title %}Nowy sprawdzian · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Print & grade</p>
-    <h1>New session</h1>
-    <p class="lede">Copies are created for active students in the chosen group. Leave the group empty to include everyone.</p>
+    <p class="eyebrow">Sprawdziany</p>
+    <h1>Nowy sprawdzian</h1>
+    <p class="lede">Arkusze powstaną dla aktywnych uczniów w wybranej grupie. Puste pole oznacza wszystkich.</p>
   </div>
-  <a class="link" href="/sessions">Back to sessions</a>
+  <a class="link" href="/sessions">Wróć do sprawdzianów</a>
 </section>
 
 {% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
 
 <form method="post" class="form card" action="/sessions/new">
   <div class="field">
-    <label for="exam_id">Exam</label>
+    <label for="exam_id">Test</label>
     <select id="exam_id" name="exam_id" required>
-      <option value="">Choose an exam</option>
+      <option value="">Wybierz test</option>
       {% for exam in exams %}
-        <option value="{{ exam.id }}" {{ 'selected' if selected_exam == exam.id else '' }}>{{ exam.title }} ({{ exam.questions|length }} questions)</option>
+        <option value="{{ exam.id }}" {{ 'selected' if selected_exam == exam.id else '' }}>{{ exam.title }} (pytań: {{ exam.questions|length }})</option>
       {% endfor %}
     </select>
-    {% if not exams %}<p class="hint">No exams yet. <a href="/exams/new">Create one</a>.</p>{% endif %}
+    {% if not exams %}<p class="hint">Nie ma testów. <a href="/exams/new">Zrób test</a>.</p>{% endif %}
   </div>
   <div class="grid three">
     <div class="field">
-      <label for="name">Session name</label>
-      <input id="name" name="name" required placeholder="Midterm · 1A">
+      <label for="name">Nazwa sprawdzianu</label>
+      <input id="name" name="name" required placeholder="Sprawdzian · 1A">
     </div>
     <div class="field">
-      <label for="group_name">Student group</label>
+      <label for="group_name">Grupa uczniów</label>
       <select id="group_name" name="group_name">
-        <option value="">All active students</option>
+        <option value="">Wszyscy aktywni uczniowie</option>
         {% for group in groups %}
           <option value="{{ group }}">{{ group }}</option>
         {% endfor %}
       </select>
     </div>
     <div class="field">
-      <label for="session_date">Date</label>
+      <label for="session_date">Data</label>
       <input id="session_date" type="date" name="session_date" value="{{ today }}">
     </div>
   </div>
   <div class="field">
-    <label for="notes">Notes</label>
+    <label for="notes">Notatki</label>
     <textarea id="notes" name="notes" rows="2"></textarea>
   </div>
   <div class="form-actions">
-    <button class="btn primary" type="submit" {{ 'disabled' if not exams else '' }}>Create session</button>
-    <a class="btn" href="/sessions">Cancel</a>
+    <button class="btn primary" type="submit" {{ 'disabled' if not exams else '' }}>Zrób sprawdzian</button>
+    <a class="btn" href="/sessions">Anuluj</a>
   </div>
 </form>
 {% endblock %}

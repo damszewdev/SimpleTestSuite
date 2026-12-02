@@ -117,6 +117,8 @@ def ensure_builtin_templates(session: Session) -> int:
         if not entry.name.endswith(".json"):
             continue
         name = entry.name[:-5].replace("_", " ").title()
+        if name == "Default":
+            name = "Domyślny"
         if get_template_by_name(session, name):
             continue
         data = json.loads(entry.read_text(encoding="utf-8"))

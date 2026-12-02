@@ -87,4 +87,4 @@ def test_read_page_reports_missing_markers(tmp_path):
     result = read_page(image, geometry, px_per_mm=PX_PER_MM)
     assert result.status == "error"
     assert result.markers_found == 0
-    assert "markers" in result.message
+    assert "narożn" in result.message

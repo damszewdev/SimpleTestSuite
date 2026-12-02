@@ -1,58 +1,58 @@
 {% extends "base.html" %}
-{% block title %}Settings · {{ app_name }}{% endblock %}
+{% block title %}Ustawienia · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Local data</p>
-    <h1>Settings</h1>
-    <p class="lede">Everything is stored in one SQLite file. Back it up before experimenting.</p>
+    <p class="eyebrow">Dane lokalne</p>
+    <h1>Ustawienia</h1>
+    <p class="lede">Wszystko jest w jednym pliku SQLite. Zrób kopię, zanim coś zmienisz.</p>
   </div>
 </section>
 
 <div class="split">
   <div class="card">
-    <div class="card-head"><h2>Storage</h2></div>
+    <div class="card-head"><h2>Miejsce zapisu</h2></div>
     <dl class="details">
-      <dt>Data directory</dt><dd><code>{{ settings.data_dir }}</code></dd>
-      <dt>Database</dt><dd><code>{{ settings.db_path }}</code></dd>
-      <dt>Uploads</dt><dd><code>{{ settings.uploads_dir }}</code></dd>
-      <dt>Builds</dt><dd><code>{{ settings.builds_dir }}</code></dd>
-      <dt>OMR DPI</dt><dd>{{ settings.omr_dpi }}</dd>
+      <dt>Folder danych</dt><dd><code>{{ settings.data_dir }}</code></dd>
+      <dt>Baza</dt><dd><code>{{ settings.db_path }}</code></dd>
+      <dt>Pliki</dt><dd><code>{{ settings.uploads_dir }}</code></dd>
+      <dt>PDF-y</dt><dd><code>{{ settings.builds_dir }}</code></dd>
+      <dt>Jakość skanu (DPI)</dt><dd>{{ settings.omr_dpi }}</dd>
     </dl>
     <div class="grid cards two mini">
-      <div class="mini-stat"><span>Questions</span><strong>{{ counts.questions }}</strong></div>
-      <div class="mini-stat"><span>Students</span><strong>{{ counts.students }}</strong></div>
-      <div class="mini-stat"><span>Exams</span><strong>{{ counts.exams }}</strong></div>
-      <div class="mini-stat"><span>Sessions</span><strong>{{ counts.sessions }}</strong></div>
+      <div class="mini-stat"><span>Pytania</span><strong>{{ counts.questions }}</strong></div>
+      <div class="mini-stat"><span>Uczniowie</span><strong>{{ counts.students }}</strong></div>
+      <div class="mini-stat"><span>Testy</span><strong>{{ counts.exams }}</strong></div>
+      <div class="mini-stat"><span>Sprawdziany</span><strong>{{ counts.sessions }}</strong></div>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-head"><h2>Export / import SQLite</h2></div>
-    <p class="muted">Export a consistent SQLite snapshot, or import a previous file. A safety copy is written before an import.</p>
-    <a class="btn primary" href="/settings/backup">Export SQLite</a>
-    <form method="post" action="/settings/restore" enctype="multipart/form-data" class="form" data-confirm="Replace the current database with this file?">
+    <div class="card-head"><h2>Kopia SQLite</h2></div>
+    <p class="muted">Pobierz kopię bazy albo wczytaj starą. Przed wczytaniem program zapisze bezpieczną kopię.</p>
+    <a class="btn primary" href="/settings/backup">Pobierz kopię</a>
+    <form method="post" action="/settings/restore" enctype="multipart/form-data" class="form" data-confirm="Zastąpić obecną bazę tym plikiem?">
       <div class="field">
-        <label for="file">Import SQLite file</label>
+        <label for="file">Plik kopii</label>
         <input id="file" type="file" name="file" accept=".sqlite3,.db,.sqlite" required>
       </div>
-      <button class="btn danger" type="submit">Import SQLite</button>
+      <button class="btn danger" type="submit">Wczytaj kopię</button>
     </form>
   </div>
 </div>
 
 <div class="card">
-  <div class="card-head"><h2>Demo data</h2></div>
-  <p class="muted">Loads 20 questions, 8 students, one exam and one session with four copies. Existing demo rows are replaced; other data is kept.</p>
+  <div class="card-head"><h2>Przykładowe dane</h2></div>
+  <p class="muted">Dodaje 20 pytań, 8 uczniów, test i dwa sprawdziany: pusty i wypełniony. Stare dane przykładu są zastępowane, inne zostają.</p>
   <form method="post" action="/settings/demo" class="inline">
     <input type="hidden" name="force" value="on">
-    <button class="btn" type="submit">Load demo data</button>
+    <button class="btn" type="submit">Wczytaj przykład</button>
   </form>
 </div>
 
 <div class="card">
-  <div class="card-head"><h2>About</h2></div>
-  <p class="muted">SimpleTestSuite 0.3.0 · GPL-3.0-or-later · local web UI on 127.0.0.1.</p>
-  <p class="muted small-text">The Android prototype lives in <code>android/</code> and talks to <code>/api/health</code> and <code>/api/sessions/{id}/scan</code>.</p>
+  <div class="card-head"><h2>O programie</h2></div>
+  <p class="muted">SimpleTestSuite 0.4.0 · GPL-3.0-or-later · lokalny interfejs na 127.0.0.1.</p>
+  <p class="muted small-text">Prototyp Android jest w folderze <code>android/</code> i korzysta z <code>/api/health</code> oraz <code>/api/sessions/{id}/scan</code>.</p>
 </div>
 {% endblock %}

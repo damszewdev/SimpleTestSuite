@@ -1,50 +1,50 @@
 {% extends "base.html" %}
-{% block title %}Review · {{ copy.student.full_name if copy.student else copy.code }} · {{ app_name }}{% endblock %}
+{% block title %}Poprawa · {{ copy.student.full_name if copy.student else copy.code }} · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Copy review</p>
-    <h1>{{ copy.student.full_name if copy.student else "Anonymous copy" }}</h1>
+    <p class="eyebrow">Poprawianie arkusza</p>
+    <h1>{{ copy.student.full_name if copy.student else "Anonimowy arkusz" }}</h1>
     <p class="lede">
       <code>{{ copy.code }}</code>
       {% if copy.student and copy.student.group_name %}· {{ copy.student.group_name }}{% endif %}
-      · <span class="badge {{ copy.status }}">{{ copy.status }}</span>
-      {% if copy.result and copy.result.manual %}<span class="badge warning">manual</span>{% endif %}
+      · <span class="badge {{ copy.status }}">{{ status_label(copy.status) }}</span>
+      {% if copy.result and copy.result.manual %}<span class="badge warning">ręcznie</span>{% endif %}
     </p>
   </div>
   <div class="actions">
-    <a class="btn" href="/sessions/{{ session.id }}/results">Results</a>
-    <a class="btn" href="/sessions/{{ session.id }}">Back to session</a>
+    <a class="btn" href="/sessions/{{ session.id }}/results">Wyniki</a>
+    <a class="btn" href="/sessions/{{ session.id }}">Wróć do sprawdzianu</a>
   </div>
 </section>
 
 <div class="split review-layout">
   <div class="card review-scan-card">
     <div class="card-head">
-      <h2>Scan</h2>
-      {% if scan %}<span class="muted small-text">page {{ scan.page }}</span>{% endif %}
+      <h2>Zdjęcie</h2>
+      {% if scan %}<span class="muted small-text">strona {{ scan.page }}</span>{% endif %}
     </div>
     {% if scan %}
-      <a href="/sessions/{{ session.id }}/scans/{{ scan.id }}/image" target="_blank" rel="noopener" title="Open full size">
-        <img class="preview-image" src="/sessions/{{ session.id }}/scans/{{ scan.id }}/image" alt="Warped answer sheet for {{ copy.code }}">
+      <a href="/sessions/{{ session.id }}/scans/{{ scan.id }}/image" target="_blank" rel="noopener" title="Otwórz pełny rozmiar">
+        <img class="preview-image" src="/sessions/{{ session.id }}/scans/{{ scan.id }}/image" alt="Zdjęcie arkusza {{ copy.code }}">
       </a>
       <dl class="details review-details">
-        <dt>File</dt><dd>{{ scan.filename }}</dd>
-        <dt>Status</dt><dd><span class="badge {{ scan.status }}">{{ scan.status }}</span></dd>
-        <dt>Message</dt><dd>{{ scan.message or "—" }}</dd>
+        <dt>Plik</dt><dd>{{ scan.filename }}</dd>
+        <dt>Stan</dt><dd><span class="badge {{ scan.status }}">{{ status_label(scan.status) }}</span></dd>
+        <dt>Informacja</dt><dd>{{ scan.message or "—" }}</dd>
       </dl>
     {% else %}
       <div class="empty-state">
-        <h2>No scan image</h2>
-        <p>This copy has no stored warped page. Scan the answer sheet, or correct it manually below.</p>
-        <a class="btn" href="/sessions/{{ session.id }}">Upload a scan</a>
+        <h2>Brak zdjęcia</h2>
+        <p>Nie zapisano zdjęcia tego arkusza. Dodaj skan albo popraw odpowiedzi ręcznie.</p>
+        <a class="btn" href="/sessions/{{ session.id }}">Dodaj zdjęcie</a>
       </div>
     {% endif %}
   </div>
 
   <div class="card">
     <div class="card-head">
-      <h2>Answers</h2>
+      <h2>Odpowiedzi</h2>
       {% if copy.result %}
       <span class="review-score">
         {{ '%.2f'|format(copy.result.score) }} / {{ '%.2f'|format(copy.result.max_score) }}
@@ -54,10 +54,10 @@
     </div>
 
     {% if not key_questions %}
-      <p class="empty">This copy has no answer key yet. Build the session PDF first, then scan it.</p>
+      <p class="empty">Nie ma klucza odpowiedzi. Najpierw zrób PDF, potem dodaj skan.</p>
     {% else %}
     <form method="post" action="/sessions/{{ session.id }}/copies/{{ copy.id }}/answers">
-      <p class="hint">Tick the answers that are actually marked on the paper. Every question is saved, so an empty question becomes blank.</p>
+      <p class="hint">Zaznacz to, co jest zamalowane na papierze. Puste pytanie zapisze się jako brak odpowiedzi.</p>
       {% for question in key_questions %}
         {% set selected = answers.get(question.number|string, []) %}
         {% set ns = namespace(status=None) %}
@@ -69,25 +69,25 @@
         <div class="review-question">
           <div class="review-question-head">
             <div>
-              <strong>Q{{ question.number }}.</strong>
-              <span class="muted small-text">{{ question.points }} p{% if question.get('kind') == 'multiple' %} · multiple answers{% endif %}</span>
+              <strong>P{{ question.number }}.</strong>
+              <span class="muted small-text">{{ question.points|points }} pkt{% if question.get('kind') == 'multiple' %} · multiple answers{% endif %}</span>
             </div>
             {% if ns.status %}
-              <span class="badge {{ 'ok' if ns.status == 'correct' else 'bad' if ns.status == 'wrong' else 'muted' }}">{{ ns.status }}</span>
+              <span class="badge {{ 'ok' if ns.status == 'correct' else 'bad' if ns.status == 'wrong' else 'muted' }}">{{ status_label(ns.status) }}</span>
             {% endif %}
           </div>
-          <div class="review-question-text">{{ question.get('text', '') }}</div>
-          {% if question.get('legacy') %}<p class="hint">Option text was not stored in this older key. Rebuild the PDF to show it.</p>{% endif %}
+          <div class="review-question-text">{{ question.get('text', '')|plain }}</div>
+          {% if question.get('legacy') %}<p class="hint">Ten starszy arkusz nie ma tekstu odpowiedzi. Zrób PDF jeszcze raz.</p>{% endif %}
           <div class="review-options">
             {% for option in range(question.option_count) %}
             <label class="review-option">
               <input type="checkbox" name="q_{{ question.number }}" value="{{ option }}" {{ 'checked' if option in selected else '' }}>
-              <span><strong>{{ option_label(option) }}.</strong> {{ question.get('options', [])[option] if question.get('options', [])|length > option else '' }}</span>
+              <span><strong>{{ option_label(option) }}.</strong> {{ question.get('options', [])[option]|plain if question.get('options', [])|length > option else '' }}</span>
             </label>
             {% endfor %}
           </div>
           <div class="review-key">
-            Key:
+            Klucz:
             {% for index in question.correct %}
               {{ option_label(index) }}{% if not loop.last %}, {% endif %}
             {% endfor %}
@@ -95,15 +95,15 @@
         </div>
       {% endfor %}
       <div class="form-actions">
-        <button class="btn primary" type="submit">Save manual answers</button>
-        <a class="btn" href="/sessions/{{ session.id }}/results">Cancel</a>
+        <button class="btn primary" type="submit">Zapisz ręczne odpowiedzi</button>
+        <a class="btn" href="/sessions/{{ session.id }}/results">Anuluj</a>
       </div>
     </form>
     {% endif %}
 
     {% if copy.result and copy.result.details.get('audit') %}
     <div class="review-audit">
-      <h3>Audit</h3>
+      <h3>Historia zmian</h3>
       <ul>
         {% for entry in copy.result.details.get('audit') %}
         <li><span class="muted">{{ entry.at }}</span> · {{ entry.source }}</li>

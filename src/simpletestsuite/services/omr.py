@@ -152,7 +152,7 @@ def read_page(
             answers={},
             markers_found=len(found),
             status="error",
-            message=f"found {len(found)}/4 corner markers",
+            message=f"Nie widzę czterech narożnych znaczków (jest {len(found)}/4).",
         )
 
     matrix = _homography_to_sheet(found, geometry, px_per_mm)
@@ -162,7 +162,7 @@ def read_page(
             answers={},
             markers_found=len(found),
             status="error",
-            message="could not build perspective transform",
+            message="Nie udało się wyrównać zdjęcia.",
         )
 
     page = geometry["page_mm"]

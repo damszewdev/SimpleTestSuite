@@ -1,23 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Import questions · {{ app_name }}{% endblock %}
+{% block title %}Wczytaj pytania · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Question bank</p>
-    <h1>Import questions</h1>
-    <p class="lede">CSV columns: <code>external_id,text,kind,category,tags,difficulty,points,explanation,option_a…option_f,correct</code></p>
+    <p class="eyebrow">Baza pytań</p>
+    <h1>Wczytaj pytania</h1>
+    <p class="lede">Pobierz przykład, wypełnij go i wczytaj. Nie zmieniaj nazw kolumn.</p>
+    <details class="hint"><summary>Jakie kolumny są w pliku?</summary><code>external_id,text,kind,category,tags,difficulty,points,explanation,option_a…option_f,correct</code></details>
   </div>
-  <a class="link" href="/questions">Back to questions</a>
+  <a class="link" href="/questions">Wróć do pytań</a>
 </section>
 
 {% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
 {% if report %}
   <div class="flash ok">
-    Created {{ report.created }}, updated {{ report.updated }}, skipped {{ report.skipped }}.
+    Dodano: {{ report.created }}, zmieniono: {{ report.updated }}, pominięto: {{ report.skipped }}.
   </div>
   {% if report.errors %}
     <div class="card">
-      <h2>Row errors</h2>
+      <h2>Błędy w wierszach</h2>
       <ul class="errors">{% for item in report.errors %}<li>{{ item }}</li>{% endfor %}</ul>
     </div>
   {% endif %}
@@ -25,16 +26,16 @@
 
 <form method="post" class="form card" enctype="multipart/form-data" action="/questions/import">
   <div class="field">
-    <label for="file">CSV file</label>
+    <label for="file">Plik CSV</label>
     <input id="file" type="file" name="file" accept=".csv,text/csv">
   </div>
   <div class="field">
-    <label for="csv">Or paste CSV</label>
+    <label for="csv">Albo wklej CSV</label>
     <textarea id="csv" name="csv" rows="10" placeholder="external_id,text,kind,..."></textarea>
   </div>
   <div class="form-actions">
-    <button class="btn primary" type="submit">Import</button>
-    <a class="btn" href="/questions/template.csv">Download template</a>
+    <button class="btn primary" type="submit">Wczytaj</button>
+    <a class="btn" href="/questions/template.csv">Pobierz przykład</a>
   </div>
 </form>
 {% endblock %}

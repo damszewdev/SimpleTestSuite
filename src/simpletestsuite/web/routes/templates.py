@@ -27,6 +27,7 @@ from ...typst.layout import (
 )
 from ...typst.render import render_layout_preview, render_preview_png
 from ..deps import get_db
+from ..errors import friendly_error
 from ..templating import flash_redirect, render
 
 router = APIRouter(prefix="/templates", tags=["templates"])
@@ -58,7 +59,7 @@ def layout_from_form(form) -> Layout:
             columns=int(form.get("student_columns", 3) or 3),
         ),
         InstructionsBlock(
-            title=str(form.get("instructions_title", "Instructions")),
+            title=str(form.get("instructions_title", "Instrukcja")),
             text=str(form.get("instructions_text", "")),
         ),
         QuestionsBlock(
@@ -76,9 +77,9 @@ def layout_from_form(form) -> Layout:
             marker_size_mm=float(form.get("marker_size_mm", 10) or 10),
             show_name=_checked(form, "sheet_show_name", True),
             show_code=_checked(form, "sheet_show_code", True),
-            title=str(form.get("answer_title", "Answer sheet")),
+            title=str(form.get("answer_title", "Arkusz odpowiedzi")),
         ),
-        FooterBlock(text=str(form.get("footer_text", "{exam_title} · page {page}"))),
+        FooterBlock(text=str(form.get("footer_text", "{exam_title} · strona {page}"))),
     ]
     return Layout(
         page=PageCfg(
@@ -116,7 +117,7 @@ def _layout_values(layout: Layout) -> dict:
         "student_fields": list(getattr(student, "fields", [])) if student else [],
         "student_style": getattr(student, "style", "line"),
         "student_columns": getattr(student, "columns", 3),
-        "instructions_title": getattr(instructions, "title", "Instructions"),
+        "instructions_title": getattr(instructions, "title", "Instrukcja"),
         "instructions_text": getattr(instructions, "text", ""),
         "questions_columns": getattr(questions, "columns", 1),
         "show_points": getattr(questions, "show_points", True),
@@ -130,8 +131,8 @@ def _layout_values(layout: Layout) -> dict:
         "marker_size_mm": getattr(sheet, "marker_size_mm", 10),
         "sheet_show_name": getattr(sheet, "show_name", True),
         "sheet_show_code": getattr(sheet, "show_code", True),
-        "answer_title": getattr(sheet, "title", "Answer sheet"),
-        "footer_text": getattr(footer, "text", "{exam_title} · page {page}"),
+        "answer_title": getattr(sheet, "title", "Arkusz odpowiedzi"),
+        "footer_text": getattr(footer, "text", "{exam_title} · strona {page}"),
     }
     return values
 
@@ -144,21 +145,21 @@ def template_list(request: Request, db: Session = Depends(get_db)):
 @router.post("/new")
 def template_new(db: Session = Depends(get_db)):
     names = {t.name for t in list_templates(db)}
-    name = "Untitled template"
+    name = "Nowy szablon"
     counter = 2
     while name in names:
-        name = f"Untitled template {counter}"
+        name = f"Nowy szablon {counter}"
         counter += 1
     template = create_template(db, name=name, layout=layout_for_template(None))
     db.commit()
-    return flash_redirect(f"/templates/{template.id}/editor", "Template created.")
+    return flash_redirect(f"/templates/{template.id}/editor", "Szablon zrobiony.")
 
 
 @router.post("/{template_id}/duplicate")
 def template_duplicate(template_id: int, db: Session = Depends(get_db)):
     source = get_template(db, template_id)
     if source is None:
-        return flash_redirect("/templates", "Template not found.", "bad")
+        return flash_redirect("/templates", "Nie znaleziono szablonu.", "bad")
     names = {t.name for t in list_templates(db)}
     name = f"{source.name} copy"
     counter = 2
@@ -173,14 +174,14 @@ def template_duplicate(template_id: int, db: Session = Depends(get_db)):
         typst_override=source.typst_override,
     )
     db.commit()
-    return flash_redirect(f"/templates/{template.id}/editor", "Template duplicated.")
+    return flash_redirect(f"/templates/{template.id}/editor", "Szablon skopiowany.")
 
 
 @router.get("/{template_id}/editor")
 def template_editor(template_id: int, request: Request, db: Session = Depends(get_db)):
     template = get_template(db, template_id)
     if template is None:
-        return flash_redirect("/templates", "Template not found.", "bad")
+        return flash_redirect("/templates", "Nie znaleziono szablonu.", "bad")
     layout = layout_for_template(template)
     values = _layout_values(layout)
     values["typst_override"] = template.typst_override or ""
@@ -246,9 +247,9 @@ async def template_save(template_id: int, request: Request, db: Session = Depend
             template=template,
             layout=layout_for_template(template),
             values=dict(form),
-            error=str(exc),
+            error=friendly_error(exc),
         )
-    return flash_redirect(f"/templates/{template_id}/editor", "Template saved.")
+    return flash_redirect(f"/templates/{template_id}/editor", "Szablon zapisany.")
 
 
 @router.get("/{template_id}/preview.png")
@@ -290,5 +291,5 @@ def template_delete(template_id: int, db: Session = Depends(get_db)):
         db.commit()
     except ValueError as exc:
         db.rollback()
-        return flash_redirect("/templates", str(exc), "bad")
-    return flash_redirect("/templates", "Template deleted.")
+        return flash_redirect("/templates", friendly_error(exc), "bad")
+    return flash_redirect("/templates", "Szablon usunięty.")

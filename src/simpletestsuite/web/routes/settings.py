@@ -15,6 +15,7 @@ from ...models import Exam, Question, Session as ExamSession, Student
 from ...seed import create_demo
 from ...services.backup import backup_database, restore_database
 from ..deps import get_db
+from ..errors import friendly_error
 from ..templating import flash_redirect, render
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -63,10 +64,10 @@ async def restore(
         database: Database = request.app.state.db
         safety = restore_database(database, destination)
     except Exception as exc:
-        return flash_redirect("/settings", f"Restore failed: {exc}", "bad")
+        return flash_redirect("/settings", f"Nie udało się wczytać kopii: {friendly_error(exc)}", "bad")
     return flash_redirect(
         "/settings",
-        f"Database restored. Previous copy: {safety.name}",
+        f"Baza wczytana. Poprzednia kopia: {safety.name}",
     )
 
 
@@ -77,5 +78,5 @@ async def demo(request: Request, db: Session = Depends(get_db)):
     result = create_demo(request.app.state.db, force=force)
     return flash_redirect(
         "/settings",
-        f"Demo data ready: {result['questions']} questions, {result['students']} students, {result['copies']} copies.",
+        f"Przykład gotowy: pytania: {result['questions']}, uczniowie: {result['students']}, arkusze: {result['copies']}.",
     )

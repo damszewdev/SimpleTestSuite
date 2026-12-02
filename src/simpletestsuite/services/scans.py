@@ -61,14 +61,14 @@ def scan_document(
             scan.copy_id = copy.id
             scan.status = "ok"
             scan.message = (
-                f"markers {page.markers_found}/4"
-                + ("" if page.qr_found else ", QR not read")
+                f"znaczniki {page.markers_found}/4"
+                + ("" if page.qr_found else ", brak kodu QR")
             )
             if copy.result is not None and copy.result.manual:
                 # Do not silently destroy a teacher's correction and audit
                 # trail with a fresh machine read.
                 scan.status = "manual"
-                scan.message = "manual result preserved; re-apply from the review page"
+                scan.message = "Zachowano ręczne odpowiedzi. Popraw je na stronie arkusza."
             else:
                 result = copy.result
                 if result is None:
@@ -97,10 +97,10 @@ def scan_document(
                     result.manual = False
         elif page.copy_code:
             scan.status = "unknown"
-            scan.message = f"copy code {page.copy_code!r} is not in this session"
+            scan.message = "Ten kod arkusza nie pasuje do tego sprawdzianu."
         else:
             scan.status = "error"
-            scan.message = page.message or "no copy code"
+            scan.message = page.message or "Brak kodu arkusza."
         session.add(scan)
         outcomes.append(
             {

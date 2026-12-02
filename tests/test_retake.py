@@ -56,7 +56,7 @@ def test_duplicate_demo_session_copies_students_and_status(db, db_session):
     assert len(all_codes) == len(source.copies) + len(retake.copies)
 
     # source session is unchanged
-    assert source.name == "Demo session"
+    assert source.name == "Przykład: pusty sprawdzian"
     assert source.status == "draft"
     assert len(source.copies) == 4
 

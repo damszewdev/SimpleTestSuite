@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Exams · {{ app_name }}{% endblock %}
+{% block title %}Testy · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Assembly</p>
-    <h1>Exams</h1>
-    <p class="lede">An exam is an ordered set of questions plus shuffle and variant settings.</p>
+    <p class="eyebrow">Testy</p>
+    <h1>Testy</h1>
+    <p class="lede">Test to lista pytań. Ustawiasz kolejność, mieszanie i liczbę wersji.</p>
   </div>
-  <a class="btn primary" href="/exams/new">New exam</a>
+  <a class="btn primary" href="/exams/new">Nowy test</a>
 </section>
 
 {% if exams %}
 <div class="table-wrap">
-<table class="table">
-  <thead><tr><th>Exam</th><th>Questions</th><th>Max score</th><th>Variants</th><th>Sessions</th><th></th></tr></thead>
+<table class="table exams-table">
+  <thead><tr><th>Test</th><th>Pytania</th><th>Maks. punktów</th><th>Wersje</th><th>Sprawdziany</th><th></th></tr></thead>
   <tbody>
   {% for exam in exams %}
     <tr>
@@ -26,9 +26,9 @@
       <td class="num">{{ exam.variants }}</td>
       <td class="num">{{ exam.sessions|length }}</td>
       <td class="row-actions">
-        <a class="btn small" href="/exams/{{ exam.id }}/edit">Edit</a>
-        <form method="post" action="/exams/{{ exam.id }}/delete" data-confirm="Delete this exam and its sessions?">
-          <button class="btn small danger" type="submit">Delete</button>
+        <a class="btn small" href="/exams/{{ exam.id }}/edit">Edytuj</a>
+        <form method="post" action="/exams/{{ exam.id }}/delete" data-confirm="Usunąć test i jego sprawdziany?">
+          <button class="btn small danger" type="submit">Usuń</button>
         </form>
       </td>
     </tr>
@@ -38,9 +38,9 @@
 </div>
 {% else %}
 <div class="empty-state">
-  <h2>No exams yet</h2>
-  <p>Create an exam from questions in the bank, then build a session to print copies.</p>
-  <a class="btn primary" href="/exams/new">Create the first exam</a>
+  <h2>Nie ma jeszcze testów</h2>
+  <p>Zrób test z pytań, potem otwórz sprawdzian, żeby wydrukować arkusze.</p>
+  <a class="btn primary" href="/exams/new">Zrób pierwszy test</a>
 </div>
 {% endif %}
 {% endblock %}

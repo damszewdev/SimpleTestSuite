@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,14 +14,15 @@
         <span class="brand-mark">ST</span>
         <span class="brand-name">SimpleTestSuite</span>
       </a>
-      <nav class="nav" aria-label="Main">
-        <a class="{{ 'active' if path == '/' else '' }}" href="/">Dashboard</a>
-        <a class="{{ 'active' if path.startswith('/questions') else '' }}" href="/questions">Questions</a>
-        <a class="{{ 'active' if path.startswith('/students') else '' }}" href="/students">Students</a>
-        <a class="{{ 'active' if path.startswith('/exams') else '' }}" href="/exams">Exams</a>
-        <a class="{{ 'active' if path.startswith('/sessions') else '' }}" href="/sessions">Sessions</a>
-        <a class="{{ 'active' if path.startswith('/templates') else '' }}" href="/templates">Templates</a>
-        <a class="{{ 'active' if path.startswith('/settings') else '' }}" href="/settings">Settings</a>
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav">Menu</button>
+      <nav class="nav" id="main-nav" aria-label="Menu główne">
+        <a class="{{ 'active' if path == '/' else '' }}" href="/">Start</a>
+        <a class="{{ 'active' if path.startswith('/questions') else '' }}" href="/questions">Pytania</a>
+        <a class="{{ 'active' if path.startswith('/students') else '' }}" href="/students">Uczniowie</a>
+        <a class="{{ 'active' if path.startswith('/exams') else '' }}" href="/exams">Testy</a>
+        <a class="{{ 'active' if path.startswith('/sessions') else '' }}" href="/sessions">Sprawdziany</a>
+        <a class="{{ 'active' if path.startswith('/templates') else '' }}" href="/templates">Szablony</a>
+        <a class="{{ 'active' if path.startswith('/settings') else '' }}" href="/settings">Ustawienia</a>
       </nav>
     </div>
   </header>
@@ -35,8 +36,8 @@
   </main>
 
   <footer class="footer">
-    <span>SimpleTestSuite 0.3.0</span>
-    <span>Local-first · SQLite · Typst · OpenCV</span>
+    <span>SimpleTestSuite 0.4.0</span>
+    <span>Działa lokalnie · SQLite · Typst · OpenCV</span>
   </footer>
   <script src="{{ url_for('static', path='app.js') }}"></script>
   {% block scripts %}{% endblock %}

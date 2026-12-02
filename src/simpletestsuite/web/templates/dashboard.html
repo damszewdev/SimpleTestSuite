@@ -1,78 +1,78 @@
 {% extends "base.html" %}
-{% block title %}Dashboard · {{ app_name }}{% endblock %}
+{% block title %}Start · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Overview</p>
-    <h1>Your test workshop</h1>
-    <p class="lede">Build a question bank, lay out a printable test, scan the sheets and grade them locally.</p>
+    <p class="eyebrow">Przegląd</p>
+    <h1>Twój warsztat</h1>
+    <p class="lede">Zbierz pytania, ułóż test, wydrukuj arkusze i sprawdź je lokalnie.</p>
   </div>
   <div class="actions">
-    <a class="btn primary" href="/sessions/new">New session</a>
-    <a class="btn" href="/questions/new">Add question</a>
+    <a class="btn primary" href="/sessions/new">Nowy sprawdzian</a>
+    <a class="btn" href="/questions/new">Dodaj pytanie</a>
   </div>
 </section>
 
 <div class="grid cards four">
   <a class="card stat" href="/questions">
-    <span class="stat-label">Questions</span>
+    <span class="stat-label">Pytania</span>
     <span class="stat-value">{{ counts.questions }}</span>
-    <span class="stat-hint">in the bank</span>
+    <span class="stat-hint">w bazie</span>
   </a>
   <a class="card stat" href="/students">
-    <span class="stat-label">Students</span>
+    <span class="stat-label">Uczniowie</span>
     <span class="stat-value">{{ counts.students }}</span>
-    <span class="stat-hint">on the roster</span>
+    <span class="stat-hint">na liście</span>
   </a>
   <a class="card stat" href="/exams">
-    <span class="stat-label">Exams</span>
+    <span class="stat-label">Testy</span>
     <span class="stat-value">{{ counts.exams }}</span>
-    <span class="stat-hint">ready to print</span>
+    <span class="stat-hint">gotowe do druku</span>
   </a>
   <a class="card stat" href="/sessions">
-    <span class="stat-label">Sessions</span>
+    <span class="stat-label">Sprawdziany</span>
     <span class="stat-value">{{ counts.sessions }}</span>
-    <span class="stat-hint">printed or graded</span>
+    <span class="stat-hint">wydrukowane lub sprawdzone</span>
   </a>
 </div>
 
 <section class="split">
   <div class="card">
     <div class="card-head">
-      <h2>Recent sessions</h2>
-      <a class="link" href="/sessions">All sessions</a>
+      <h2>Ostatnie sprawdziany</h2>
+      <a class="link" href="/sessions">Wszystkie sprawdziany</a>
     </div>
     {% if recent %}
       <table class="table compact">
-        <thead><tr><th>Session</th><th>Exam</th><th>Date</th><th>Status</th></tr></thead>
+        <thead><tr><th>Sprawdzian</th><th>Test</th><th>Data</th><th>Stan</th></tr></thead>
         <tbody>
         {% for session in recent %}
           <tr>
             <td><a href="/sessions/{{ session.id }}">{{ session.name }}</a></td>
             <td class="muted">{{ session.exam.title if session.exam else "—" }}</td>
             <td class="muted">{{ session.session_date }}</td>
-            <td><span class="badge {{ session.status }}">{{ session.status }}</span></td>
+            <td><span class="badge {{ session.status }}">{{ status_label(session.status) }}</span></td>
           </tr>
         {% endfor %}
         </tbody>
       </table>
     {% else %}
-      <p class="empty">No sessions yet. Create an exam, then open a session to print copies.</p>
+      <p class="empty">Nie ma jeszcze sprawdzianów. Zrób test, potem otwórz sprawdzian.</p>
     {% endif %}
   </div>
 
   <div class="card">
-    <div class="card-head"><h2>First run</h2></div>
+    <div class="card-head"><h2>Jak zacząć</h2></div>
     <ol class="steps">
-      <li><strong>Collect questions</strong><span>Add them manually or import a CSV.</span></li>
-      <li><strong>Build an exam</strong><span>Pick questions and a template.</span></li>
-      <li><strong>Open a session</strong><span>Copies are created for the chosen group.</span></li>
-      <li><strong>Print and scan</strong><span>Upload photos or a PDF; OMR reads the bubbles.</span></li>
+      <li><strong>Zbierz pytania</strong><span>Dodaj ręcznie albo wczytaj CSV.</span></li>
+      <li><strong>Zrób test</strong><span>Wybierz pytania i szablon.</span></li>
+      <li><strong>Otwórz sprawdzian</strong><span>Arkusze powstaną dla wybranej grupy.</span></li>
+      <li><strong>Wydrukuj i zeskanuj</strong><span>Dodaj zdjęcia lub PDF. Program sam odczyta zaznaczenia.</span></li>
     </ol>
     {% if counts.questions == 0 %}
       <form method="post" action="/settings/demo" class="inline">
         <input type="hidden" name="force" value="on">
-        <button class="btn" type="submit">Load demo data</button>
+        <button class="btn" type="submit">Wczytaj przykład</button>
       </form>
     {% endif %}
   </div>

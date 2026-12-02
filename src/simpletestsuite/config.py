@@ -27,7 +27,7 @@ class Settings:
     )
     host: str = field(default_factory=lambda: os.environ.get("STS_HOST", "127.0.0.1"))
     port: int = field(default_factory=lambda: int(os.environ.get("STS_PORT", "8766")))
-    default_locale: str = field(default_factory=lambda: os.environ.get("STS_LOCALE", "en"))
+    default_locale: str = field(default_factory=lambda: os.environ.get("STS_LOCALE", "pl"))
     omr_dpi: int = field(default_factory=lambda: int(os.environ.get("STS_OMR_DPI", "200")))
 
     @property

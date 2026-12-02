@@ -27,8 +27,8 @@
     },
     {
       "type": "instructions",
-      "title": "Instructions",
-      "text": "Fill in exactly one bubble per question with a dark pen. Do not fold or crease the answer sheet."
+      "title": "Instrukcja",
+      "text": "Zamaluj dokładnie jedno kółko przy każdym pytaniu ciemnym długopisem. Nie zaginaj arkusza."
     },
     {
       "type": "questions",
@@ -47,7 +47,7 @@
       "marker_size_mm": 10,
       "show_name": true,
       "show_code": true,
-      "title": "Answer sheet"
+      "title": "Arkusz odpowiedzi"
     },
     {
       "type": "footer",

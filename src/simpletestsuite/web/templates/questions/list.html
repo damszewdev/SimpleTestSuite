@@ -1,54 +1,55 @@
 {% extends "base.html" %}
-{% block title %}Questions · {{ app_name }}{% endblock %}
+{% block title %}Pytania · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Question bank</p>
-    <h1>Questions</h1>
-    <p class="lede">{{ questions|length }} question{{ '' if questions|length == 1 else 's' }} shown. Text is Typst markup, so math is written as <code>$x^2$</code>.</p>
+    <p class="eyebrow">Baza pytań</p>
+    <h1>Pytania</h1>
+    <p class="lede">Liczba pytań: {{ questions|length }}. Treść piszemy w Typst, np. <code>$x^2$</code>.</p>
   </div>
   <div class="actions">
-    <a class="btn primary" href="/questions/new">New question</a>
-    <a class="btn" href="/questions/import">Import CSV</a>
-    <a class="btn" href="/questions/export.csv">Export CSV</a>
+    <a class="btn primary" href="/questions/new">Nowe pytanie</a>
+    <a class="btn" href="/questions/import">Wczytaj CSV</a>
+    <a class="btn" href="/questions/export.csv">Zapisz CSV</a>
+    <a class="btn" href="/questions/template.csv">Pobierz przykład</a>
   </div>
 </section>
 
 <form class="toolbar" method="get" action="/questions">
-  <input type="search" name="q" value="{{ q }}" placeholder="Search text or category">
+  <input type="search" name="q" value="{{ q }}" placeholder="Szukaj pytania lub działu">
   <select name="category">
-    <option value="">All categories</option>
+    <option value="">Wszystkie działy</option>
     {% for item in categories %}
       <option value="{{ item }}" {{ 'selected' if item == category else '' }}>{{ item }}</option>
     {% endfor %}
   </select>
-  <button class="btn" type="submit">Filter</button>
-  {% if q or category %}<a class="link" href="/questions">Clear</a>{% endif %}
+  <button class="btn" type="submit">Filtruj</button>
+  {% if q or category %}<a class="link" href="/questions">Wyczyść</a>{% endif %}
 </form>
 
 {% if questions %}
 <div class="table-wrap">
-<table class="table">
+<table class="table questions-table">
   <thead>
-    <tr><th>Question</th><th>Category</th><th>Tags</th><th>Points</th><th>Answers</th><th></th></tr>
+    <tr><th>Pytanie</th><th>Dział</th><th>Tematy</th><th>Punkty</th><th>Odpowiedzi</th><th></th></tr>
   </thead>
   <tbody>
   {% for question in questions %}
     <tr>
       <td>
-        <a class="strong" href="/questions/{{ question.id }}/edit">{{ question.text|truncate(90) }}</a>
-        {% if question.kind == 'multiple' %}<span class="pill">multiple</span>{% endif %}
+        <a class="strong" href="/questions/{{ question.id }}/edit">{{ question.text|plain|truncate(90) }}</a>
+        {% if question.kind == 'multiple' %}<span class="pill">wielokrotny</span>{% endif %}
       </td>
       <td class="muted">{{ question.category or "—" }}</td>
       <td>
         {% for tag in question.tags or [] %}<span class="pill">{{ tag }}</span>{% endfor %}
       </td>
-      <td class="num">{{ question.points }}</td>
+      <td class="num">{{ question.points|points }}</td>
       <td class="num">{{ question.answers|length }}</td>
       <td class="row-actions">
-        <a class="btn small" href="/questions/{{ question.id }}/edit">Edit</a>
-        <form method="post" action="/questions/{{ question.id }}/delete" data-confirm="Delete this question?">
-          <button class="btn small danger" type="submit">Delete</button>
+        <a class="btn small" href="/questions/{{ question.id }}/edit">Edytuj</a>
+        <form method="post" action="/questions/{{ question.id }}/delete" data-confirm="Usunąć to pytanie?">
+          <button class="btn small danger" type="submit">Usuń</button>
         </form>
       </td>
     </tr>
@@ -58,9 +59,9 @@
 </div>
 {% else %}
 <div class="empty-state">
-  <h2>No questions found</h2>
-  <p>Add a question, import a CSV, or load the demo data from Settings.</p>
-  <a class="btn primary" href="/questions/new">Add the first question</a>
+  <h2>Nie znaleziono pytań</h2>
+  <p>Dodaj pytanie, wczytaj CSV albo użyj danych przykładu w Ustawieniach.</p>
+  <a class="btn primary" href="/questions/new">Dodaj pierwsze pytanie</a>
 </div>
 {% endif %}
 {% endblock %}

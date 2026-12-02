@@ -50,7 +50,7 @@ OMR tests generate their own markers, QR and sheets.
 - Mutating web routes catch `ValueError`/`RuntimeError`, roll back and show a
   flash message. Do not leak tracebacks to the UI.
 - No new frontend build step. The UI is Jinja + one CSS file + one small JS file.
-- Keep UI strings in English for now; internationalisation is on the roadmap.
+- The web UI is Polish. Keep new user-facing strings Polish; a translation layer for English is future work. Code and docs stay English.
 
 ## Geometry rules
 

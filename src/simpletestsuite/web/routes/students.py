@@ -17,6 +17,7 @@ from ...services.students import (
     update_student,
 )
 from ..deps import get_db
+from ..errors import friendly_error, friendly_row_error
 from ..templating import flash_redirect, render
 
 router = APIRouter(prefix="/students", tags=["students"])
@@ -62,16 +63,16 @@ async def student_create(request: Request, db: Session = Depends(get_db)):
             "students/form.html",
             student=None,
             form=dict(form),
-            error=str(exc),
+            error=friendly_error(exc),
         )
-    return flash_redirect(f"/students/{student.id}/edit", "Student created.")
+    return flash_redirect(f"/students/{student.id}/edit", "Uczeń zapisany.")
 
 
 @router.get("/{student_id}/edit")
 def student_edit(student_id: int, request: Request, db: Session = Depends(get_db)):
     student = get_student(db, student_id)
     if student is None:
-        return flash_redirect("/students", "Student not found.", "bad")
+        return flash_redirect("/students", "Nie znaleziono ucznia.", "bad")
     return render(
         request,
         "students/form.html",
@@ -111,9 +112,9 @@ async def student_update(student_id: int, request: Request, db: Session = Depend
             "students/form.html",
             student=student,
             form=dict(form),
-            error=str(exc),
+            error=friendly_error(exc),
         )
-    return flash_redirect("/students", "Student saved.")
+    return flash_redirect("/students", "Uczeń zapisany.")
 
 
 @router.post("/{student_id}/delete")
@@ -123,8 +124,8 @@ def student_delete(student_id: int, db: Session = Depends(get_db)):
         db.commit()
     except ValueError as exc:
         db.rollback()
-        return flash_redirect("/students", str(exc), "bad")
-    return flash_redirect("/students", "Student deleted.")
+        return flash_redirect("/students", friendly_error(exc), "bad")
+    return flash_redirect("/students", "Uczeń usunięty.")
 
 
 @router.get("/export.csv")
@@ -134,6 +135,23 @@ def student_export(db: Session = Depends(get_db)):
         io.BytesIO(data.encode("utf-8")),
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="students.csv"'},
+    )
+
+
+@router.get("/template.csv")
+def student_template():
+    import csv
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["external_id", "first_name", "last_name", "email", "group"])
+    writer.writerow(["S001", "Anna", "Kowalska", "anna@example.com", "1A"])
+    writer.writerow(["S002", "Bartosz", "Nowak", "bartosz@example.com", "1A"])
+    writer.writerow(["S003", "Celina", "Wiśniewska", "celina@example.com", "1B"])
+    return StreamingResponse(
+        io.BytesIO(output.getvalue().encode("utf-8")),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="przyklad-uczniowie.csv"'},
     )
 
 
@@ -150,9 +168,9 @@ async def student_import(request: Request, db: Session = Depends(get_db)):
     if upload is not None and getattr(upload, "filename", ""):
         text = (await upload.read()).decode("utf-8-sig")
     if not text.strip():
-        return render(request, "students/import.html", error="Paste CSV or choose a file.")
+        return render(request, "students/import.html", error="Wklej CSV albo wybierz plik.")
     try:
         report = import_students_csv(db, text)
     except ValueError as exc:
-        return render(request, "students/import.html", error=str(exc))
+        return render(request, "students/import.html", error=friendly_error(exc))
     return render(request, "students/import.html", report=report)

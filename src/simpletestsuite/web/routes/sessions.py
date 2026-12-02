@@ -33,6 +33,7 @@ from ...services.sessions import (
 )
 from ...services.students import list_students
 from ..deps import get_db
+from ..errors import friendly_error
 from ..templating import flash_redirect, render
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
@@ -82,16 +83,16 @@ async def session_create(request: Request, db: Session = Depends(get_db)):
             groups=sorted({s.group_name for s in list_students(db, active_only=True) if s.group_name}),
             selected_exam=int(form.get("exam_id", 0) or 0),
             today=date.today().isoformat(),
-            error=str(exc),
+            error=friendly_error(exc),
         )
-    return flash_redirect(f"/sessions/{session.id}", "Session created with copies.")
+    return flash_redirect(f"/sessions/{session.id}", "Sprawdzian zrobiony. Są arkusze.")
 
 
 @router.get("/{session_id}")
 def session_detail(session_id: int, request: Request, db: Session = Depends(get_db)):
     session = get_session(db, session_id)
     if session is None:
-        return flash_redirect("/sessions", "Session not found.", "bad")
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
     pdf_path = session.copies[0].pdf_path if session.copies else None
     pdf_ready = bool(pdf_path and Path(pdf_path).exists())
     return render(
@@ -110,9 +111,9 @@ def session_duplicate(session_id: int, db: Session = Depends(get_db)):
         db.commit()
     except (ValueError, RuntimeError, SQLAlchemyError) as exc:
         db.rollback()
-        return flash_redirect(f"/sessions/{session_id}", f"Retake failed: {exc}", "bad")
+        return flash_redirect(f"/sessions/{session_id}", f"Nie udało się powtórzyć sprawdzianu: {friendly_error(exc)}", "bad")
     return flash_redirect(
-        f"/sessions/{new_session.id}", "Retake created with fresh copy codes."
+        f"/sessions/{new_session.id}", "Nowy sprawdzian zrobiony. Ma nowe kody arkuszy."
     )
 
 
@@ -122,18 +123,18 @@ def session_build(session_id: int, request: Request, db: Session = Depends(get_d
         pdf = render_session(db, session_id, request.app.state.settings.builds_dir)
     except (ValueError, RuntimeError) as exc:
         db.rollback()
-        return flash_redirect(f"/sessions/{session_id}", f"Build failed: {exc}", "bad")
-    return flash_redirect(f"/sessions/{session_id}", f"PDF built: {pdf.name}")
+        return flash_redirect(f"/sessions/{session_id}", f"Nie udało się zrobić PDF: {friendly_error(exc)}", "bad")
+    return flash_redirect(f"/sessions/{session_id}", f"PDF zrobiony: {pdf.name}")
 
 
 @router.get("/{session_id}/pdf")
 def session_pdf(session_id: int, db: Session = Depends(get_db)):
     session = get_session(db, session_id)
     if session is None or not session.copies:
-        return flash_redirect("/sessions", "Session not found.", "bad")
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
     path = session.copies[0].pdf_path
     if not path or not Path(path).exists():
-        return flash_redirect(f"/sessions/{session_id}", "Build the PDF first.", "bad")
+        return flash_redirect(f"/sessions/{session_id}", "Najpierw zrób PDF.", "bad")
     return FileResponse(path, media_type="application/pdf", filename=f"session-{session_id}.pdf")
 
 
@@ -158,14 +159,14 @@ async def session_scan(
             image_dir=settings.uploads_dir / "scans" / f"session-{session_id}",
         )
     except (ValueError, RuntimeError) as exc:
-        return flash_redirect(f"/sessions/{session_id}", f"Scan failed: {exc}", "bad")
+        return flash_redirect(f"/sessions/{session_id}", f"Nie udało się odczytać zdjęcia: {friendly_error(exc)}", "bad")
     ok = sum(1 for row in outcomes if row["status"] == "ok")
     manual = sum(1 for row in outcomes if row["status"] == "manual")
     unknown = sum(1 for row in outcomes if row["status"] == "unknown")
     error = sum(1 for row in outcomes if row["status"] == "error")
     message = (
-        f"Scanned {len(outcomes)} page(s): {ok} matched, {manual} manual-preserved, "
-        f"{unknown} unknown, {error} error."
+        f"Odczytano strony: {len(outcomes)}. Dopasowane: {ok}, "
+        f"ręczne: {manual}, nieznane: {unknown}, błędy: {error}."
     )
     return flash_redirect(f"/sessions/{session_id}", message, "ok" if ok else "bad")
 
@@ -176,8 +177,8 @@ def session_grade(session_id: int, db: Session = Depends(get_db)):
         count = grade_session(db, session_id)
     except (ValueError, RuntimeError) as exc:
         db.rollback()
-        return flash_redirect(f"/sessions/{session_id}", f"Grading failed: {exc}", "bad")
-    return flash_redirect(f"/sessions/{session_id}/results", f"Graded {count} copy/copies.")
+        return flash_redirect(f"/sessions/{session_id}", f"Nie udało się sprawdzić: {friendly_error(exc)}", "bad")
+    return flash_redirect(f"/sessions/{session_id}/results", f"Sprawdzone arkusze: {count}.")
 
 
 @router.get("/{session_id}/copies/{copy_id}")
@@ -189,10 +190,10 @@ def copy_review(
 ):
     exam_session = get_session(db, session_id)
     if exam_session is None:
-        return flash_redirect("/sessions", "Session not found.", "bad")
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
     copy = next((item for item in exam_session.copies if item.id == copy_id), None)
     if copy is None:
-        return flash_redirect(f"/sessions/{session_id}", "Copy not found.", "bad")
+        return flash_redirect(f"/sessions/{session_id}", "Nie znaleziono arkusza.", "bad")
     scan = latest_scan(db, copy.id)
     answers = copy.result.answers if copy.result else {}
     return render(
@@ -215,10 +216,10 @@ async def copy_manual_answers(
 ):
     exam_session = get_session(db, session_id)
     if exam_session is None:
-        return flash_redirect("/sessions", "Session not found.", "bad")
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
     copy = next((item for item in exam_session.copies if item.id == copy_id), None)
     if copy is None:
-        return flash_redirect(f"/sessions/{session_id}", "Copy not found.", "bad")
+        return flash_redirect(f"/sessions/{session_id}", "Nie znaleziono arkusza.", "bad")
     form = await request.form()
     try:
         answers = parse_answers_form(form, copy.key_data or {})
@@ -237,12 +238,12 @@ async def copy_manual_answers(
         db.rollback()
         return flash_redirect(
             f"/sessions/{session_id}/copies/{copy_id}",
-            f"Could not save: {exc}",
+            f"Nie udało się zapisać: {friendly_error(exc)}",
             "bad",
         )
     return flash_redirect(
         f"/sessions/{session_id}/copies/{copy_id}",
-        "Manual answers saved and copy re-graded.",
+        "Ręczne odpowiedzi zapisane. Arkusz sprawdzony.",
     )
 
 
@@ -274,7 +275,7 @@ def scan_image(
 def session_results(session_id: int, request: Request, db: Session = Depends(get_db)):
     session = get_session(db, session_id)
     if session is None:
-        return flash_redirect("/sessions", "Session not found.", "bad")
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
     copies = sorted(
         session.copies,
         key=lambda c: (c.student.last_name if c.student else "ZZZ", c.code),
@@ -286,7 +287,7 @@ def session_results(session_id: int, request: Request, db: Session = Depends(get
 def session_results_csv(session_id: int, db: Session = Depends(get_db)):
     session = get_session(db, session_id)
     if session is None:
-        return flash_redirect("/sessions", "Session not found.", "bad")
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(
@@ -319,4 +320,4 @@ def session_results_csv(session_id: int, db: Session = Depends(get_db)):
 def session_delete(session_id: int, db: Session = Depends(get_db)):
     delete_session(db, session_id)
     db.commit()
-    return flash_redirect("/sessions", "Session deleted.")
+    return flash_redirect("/sessions", "Sprawdzian usunięty.")

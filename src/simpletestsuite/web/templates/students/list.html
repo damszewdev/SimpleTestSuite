@@ -1,35 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Students · {{ app_name }}{% endblock %}
+{% block title %}Uczniowie · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Roster</p>
-    <h1>Students</h1>
-    <p class="lede">{{ students|length }} student{{ '' if students|length == 1 else 's' }}. Groups are free text; sessions use them to create copies.</p>
+    <p class="eyebrow">Lista uczniów</p>
+    <h1>Uczniowie</h1>
+    <p class="lede">Liczba uczniów: {{ students|length }}. Grupa to dowolny tekst; sprawdzian tworzy arkusze dla wybranej grupy.</p>
   </div>
   <div class="actions">
-    <a class="btn primary" href="/students/new">New student</a>
-    <a class="btn" href="/students/import">Import CSV</a>
-    <a class="btn" href="/students/export.csv">Export CSV</a>
+    <a class="btn primary" href="/students/new">Nowy uczeń</a>
+    <a class="btn" href="/students/import">Wczytaj CSV</a>
+    <a class="btn" href="/students/export.csv">Zapisz CSV</a>
+    <a class="btn" href="/students/template.csv">Pobierz przykład</a>
   </div>
 </section>
 
 <form class="toolbar" method="get" action="/students">
-  <input type="search" name="q" value="{{ q }}" placeholder="Search name or external ID">
+  <input type="search" name="q" value="{{ q }}" placeholder="Szukaj imienia lub numeru">
   <select name="group">
-    <option value="">All groups</option>
+    <option value="">Wszystkie grupy</option>
     {% for item in groups %}
       <option value="{{ item }}" {{ 'selected' if item == group else '' }}>{{ item }}</option>
     {% endfor %}
   </select>
-  <button class="btn" type="submit">Filter</button>
-  {% if q or group %}<a class="link" href="/students">Clear</a>{% endif %}
+  <button class="btn" type="submit">Filtruj</button>
+  {% if q or group %}<a class="link" href="/students">Wyczyść</a>{% endif %}
 </form>
 
 {% if students %}
 <div class="table-wrap">
-<table class="table">
-  <thead><tr><th>Name</th><th>External ID</th><th>Group</th><th>Email</th><th>Status</th><th></th></tr></thead>
+<table class="table students-table">
+  <thead><tr><th>Imię i nazwisko</th><th>Numer</th><th>Grupa</th><th>E-mail</th><th>Stan</th><th></th></tr></thead>
   <tbody>
   {% for student in students %}
     <tr>
@@ -37,11 +38,11 @@
       <td class="muted">{{ student.external_id or "—" }}</td>
       <td>{{ student.group_name or "—" }}</td>
       <td class="muted">{{ student.email or "—" }}</td>
-      <td><span class="badge {{ 'ok' if student.active else 'muted' }}">{{ 'active' if student.active else 'inactive' }}</span></td>
+      <td><span class="badge {{ 'ok' if student.active else 'muted' }}">{{ status_label('active' if student.active else 'inactive') }}</span></td>
       <td class="row-actions">
-        <a class="btn small" href="/students/{{ student.id }}/edit">Edit</a>
-        <form method="post" action="/students/{{ student.id }}/delete" data-confirm="Delete this student?">
-          <button class="btn small danger" type="submit">Delete</button>
+        <a class="btn small" href="/students/{{ student.id }}/edit">Edytuj</a>
+        <form method="post" action="/students/{{ student.id }}/delete" data-confirm="Usunąć tego ucznia?">
+          <button class="btn small danger" type="submit">Usuń</button>
         </form>
       </td>
     </tr>
@@ -51,9 +52,9 @@
 </div>
 {% else %}
 <div class="empty-state">
-  <h2>No students yet</h2>
-  <p>Add students manually or import a CSV with columns <code>external_id,first_name,last_name,email,group</code>.</p>
-  <a class="btn primary" href="/students/new">Add the first student</a>
+  <h2>Nie ma jeszcze uczniów</h2>
+  <p>Dodaj uczniów ręcznie albo wczytaj CSV z kolumnami <code>external_id,first_name,last_name,email,group</code>.</p>
+  <a class="btn primary" href="/students/new">Dodaj pierwszego ucznia</a>
 </div>
 {% endif %}
 {% endblock %}

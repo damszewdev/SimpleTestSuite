@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Sessions · {{ app_name }}{% endblock %}
+{% block title %}Sprawdziany · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Print & grade</p>
-    <h1>Sessions</h1>
-    <p class="lede">A session turns one exam into per-student copies, a printable PDF and scanned results.</p>
+    <p class="eyebrow">Sprawdziany</p>
+    <h1>Sprawdziany</h1>
+    <p class="lede">Sprawdzian tworzy arkusze dla uczniów, PDF i wyniki.</p>
   </div>
-  <a class="btn primary" href="/sessions/new">New session</a>
+  <a class="btn primary" href="/sessions/new">Nowy sprawdzian</a>
 </section>
 
 {% if sessions %}
 <div class="table-wrap">
-<table class="table">
-  <thead><tr><th>Session</th><th>Exam</th><th>Date</th><th>Group</th><th>Copies</th><th>Status</th><th></th></tr></thead>
+<table class="table sessions-table">
+  <thead><tr><th>Sprawdzian</th><th>Test</th><th>Data</th><th>Grupa</th><th>Arkusze</th><th>Stan</th><th></th></tr></thead>
   <tbody>
   {% for session in sessions %}
     <tr>
@@ -22,10 +22,10 @@
       <td>{{ session.session_date }}</td>
       <td>{{ session.group_name or "all" }}</td>
       <td class="num">{{ session.copies|length }}</td>
-      <td><span class="badge {{ session.status }}">{{ session.status }}</span></td>
+      <td><span class="badge {{ session.status }}">{{ status_label(session.status) }}</span></td>
       <td class="row-actions">
-        <a class="btn small" href="/sessions/{{ session.id }}">Open</a>
-        <a class="btn small" href="/sessions/{{ session.id }}/results">Results</a>
+        <a class="btn small" href="/sessions/{{ session.id }}">Otwórz</a>
+        <a class="btn small" href="/sessions/{{ session.id }}/results">Wyniki</a>
       </td>
     </tr>
   {% endfor %}
@@ -34,9 +34,9 @@
 </div>
 {% else %}
 <div class="empty-state">
-  <h2>No sessions yet</h2>
-  <p>Create an exam first, then open a session to generate student copies.</p>
-  <a class="btn primary" href="/sessions/new">Create the first session</a>
+  <h2>Nie ma jeszcze sprawdzianów</h2>
+  <p>Najpierw zrób test, potem otwórz sprawdzian, żeby powstały arkusze.</p>
+  <a class="btn primary" href="/sessions/new">Zrób pierwszy sprawdzian</a>
 </div>
 {% endif %}
 {% endblock %}

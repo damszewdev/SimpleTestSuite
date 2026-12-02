@@ -3,94 +3,94 @@
 {% block content %}
 <section class="page-head">
   <div>
-    <p class="eyebrow">Session</p>
+    <p class="eyebrow">Sprawdzian</p>
     <h1>{{ session.name }}</h1>
     <p class="lede">
-      {{ session.exam.title if session.exam else "No exam" }} · {{ session.session_date }} ·
-      {{ session.copies|length }} copies · <span class="badge {{ session.status }}">{{ session.status }}</span>
+      {{ session.exam.title if session.exam else "Brak testu" }} · {{ session.session_date }} ·
+      Liczba arkuszy: {{ session.copies|length }} · <span class="badge {{ session.status }}">{{ status_label(session.status) }}</span>
     </p>
   </div>
   <div class="actions">
     <form method="post" action="/sessions/{{ session.id }}/build">
-      <button class="btn primary" type="submit">Build PDF</button>
+      <button class="btn primary" type="submit">Zrób PDF</button>
     </form>
-    {% if pdf_ready %}<a class="btn" href="/sessions/{{ session.id }}/pdf">Download PDF</a>{% endif %}
-    <a class="btn" href="/sessions/{{ session.id }}/results">Results</a>
-    <form method="post" action="/sessions/{{ session.id }}/duplicate" data-confirm="Create a retake with fresh copy codes?">
-      <button class="btn" type="submit">Retake</button>
+    {% if pdf_ready %}<a class="btn" href="/sessions/{{ session.id }}/pdf">Pobierz PDF</a>{% endif %}
+    <a class="btn" href="/sessions/{{ session.id }}/results">Wyniki</a>
+    <form method="post" action="/sessions/{{ session.id }}/duplicate" data-confirm="Zrobić powtórkę z nowymi kodami arkuszy?">
+      <button class="btn" type="submit">Zrób powtórkę</button>
     </form>
   </div>
 </section>
 
 <div class="split">
   <div class="card">
-    <div class="card-head"><h2>Scan answer sheets</h2></div>
-    <p class="muted">Upload a PDF or a photo of the answer-sheet page. Four corner markers and the QR code identify the copy.</p>
+    <div class="card-head"><h2>Dodaj zdjęcia arkuszy</h2></div>
+    <p class="muted">Dodaj PDF albo zdjęcie arkusza. Cztery narożne znaczki i kod QR powiedzą, czyj to arkusz.</p>
     <form method="post" action="/sessions/{{ session.id }}/scan" enctype="multipart/form-data" class="form">
       <div class="field">
         <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff" required>
       </div>
-      <button class="btn primary" type="submit">Upload and read</button>
+      <button class="btn primary" type="submit">Wczytaj zdjęcie</button>
     </form>
     <form method="post" action="/sessions/{{ session.id }}/grade" class="inline">
-      <button class="btn" type="submit">Re-grade all copies</button>
+      <button class="btn" type="submit">Sprawdź jeszcze raz</button>
     </form>
   </div>
 
   <div class="card">
-    <div class="card-head"><h2>Session details</h2></div>
+    <div class="card-head"><h2>Informacje</h2></div>
     <dl class="details">
-      <dt>Exam</dt><dd>{{ session.exam.title if session.exam else "—" }}</dd>
-      <dt>Group</dt><dd>{{ session.group_name or "all active students" }}</dd>
-      <dt>Date</dt><dd>{{ session.session_date }}</dd>
-      <dt>Notes</dt><dd>{{ session.notes or "—" }}</dd>
-      <dt>PDF</dt><dd>{{ pdf_path if pdf_ready else "not built yet" }}</dd>
+      <dt>Test</dt><dd>{{ session.exam.title if session.exam else "—" }}</dd>
+      <dt>Grupa</dt><dd>{{ session.group_name or "wszyscy aktywni" }}</dd>
+      <dt>Data</dt><dd>{{ session.session_date }}</dd>
+      <dt>Notatki</dt><dd>{{ session.notes or "—" }}</dd>
+      <dt>PDF</dt><dd>{{ pdf_path if pdf_ready else "jeszcze nie zrobiono" }}</dd>
     </dl>
-    <form method="post" action="/sessions/{{ session.id }}/delete" data-confirm="Delete this session and its results?">
-      <button class="btn small danger" type="submit">Delete session</button>
+    <form method="post" action="/sessions/{{ session.id }}/delete" data-confirm="Usunąć sprawdzian i jego wyniki?">
+      <button class="btn small danger" type="submit">Usuń sprawdzian</button>
     </form>
   </div>
 </div>
 
 <div class="card">
-  <div class="card-head"><h2>Copies</h2><span class="muted">{{ session.copies|length }}</span></div>
+  <div class="card-head"><h2>Arkusze</h2><span class="muted">{{ session.copies|length }}</span></div>
   {% if session.copies %}
   <div class="table-wrap">
   <table class="table compact">
-    <thead><tr><th>Student</th><th>Code</th><th>Variant</th><th>Status</th><th>Score</th><th></th></tr></thead>
+    <thead><tr><th>Uczeń</th><th>Kod</th><th>Wersja</th><th>Stan</th><th>Wynik</th><th></th></tr></thead>
     <tbody>
     {% for copy in session.copies %}
       <tr>
-        <td>{{ copy.student.full_name if copy.student else "Anonymous" }}</td>
+        <td>{{ copy.student.full_name if copy.student else "Anonim" }}</td>
         <td><code>{{ copy.code }}</code></td>
         <td class="num">{{ copy.variant }}</td>
-        <td><span class="badge {{ copy.status }}">{{ copy.status }}</span></td>
+        <td><span class="badge {{ copy.status }}">{{ status_label(copy.status) }}</span></td>
         <td class="num">
           {% if copy.result %}{{ '%.2f'|format(copy.result.score) }} / {{ '%.2f'|format(copy.result.max_score) }}{% else %}—{% endif %}
         </td>
         <td class="row-actions">
-          <a class="btn small" href="/sessions/{{ session.id }}/copies/{{ copy.id }}">Review</a>
+          <a class="btn small" href="/sessions/{{ session.id }}/copies/{{ copy.id }}">Popraw</a>
         </td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
-  {% else %}<p class="empty">No copies.</p>{% endif %}
+  {% else %}<p class="empty">Brak arkuszy.</p>{% endif %}
 </div>
 
 {% if session.scans %}
 <div class="card">
-  <div class="card-head"><h2>Scans</h2><span class="muted">{{ session.scans|length }}</span></div>
+  <div class="card-head"><h2>Zdjęcia</h2><span class="muted">{{ session.scans|length }}</span></div>
   <div class="table-wrap">
   <table class="table compact">
-    <thead><tr><th>File</th><th>Page</th><th>Status</th><th>Message</th></tr></thead>
+    <thead><tr><th>Plik</th><th>Strona</th><th>Stan</th><th>Informacja</th></tr></thead>
     <tbody>
     {% for scan in session.scans %}
       <tr>
         <td class="muted">{{ scan.filename }}</td>
         <td class="num">{{ scan.page }}</td>
-        <td><span class="badge {{ scan.status }}">{{ scan.status }}</span></td>
+        <td><span class="badge {{ scan.status }}">{{ status_label(scan.status) }}</span></td>
         <td class="muted">{{ scan.message or "—" }}</td>
       </tr>
     {% endfor %}

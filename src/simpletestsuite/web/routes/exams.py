@@ -15,6 +15,7 @@ from ...services.exams import (
 from ...services.questions import list_questions
 from ...services.templates import list_templates
 from ..deps import get_db
+from ..errors import friendly_error
 from ..templating import flash_redirect, int_list, render
 
 router = APIRouter(prefix="/exams", tags=["exams"])
@@ -68,16 +69,16 @@ async def exam_create(request: Request, db: Session = Depends(get_db)):
             templates=list_templates(db),
             values=dict(form),
             q="",
-            error=str(exc),
+            error=friendly_error(exc),
         )
-    return flash_redirect(f"/exams/{exam.id}/edit", "Exam created.")
+    return flash_redirect(f"/exams/{exam.id}/edit", "Test zrobiony.")
 
 
 @router.get("/{exam_id}/edit")
 def exam_edit(exam_id: int, request: Request, q: str = "", db: Session = Depends(get_db)):
     exam = get_exam(db, exam_id)
     if exam is None:
-        return flash_redirect("/exams", "Exam not found.", "bad")
+        return flash_redirect("/exams", "Nie znaleziono testu.", "bad")
     return render(
         request,
         "exams/form.html",
@@ -119,13 +120,13 @@ async def exam_update(exam_id: int, request: Request, db: Session = Depends(get_
             templates=list_templates(db),
             values=dict(form),
             q="",
-            error=str(exc),
+            error=friendly_error(exc),
         )
-    return flash_redirect("/exams", "Exam saved.")
+    return flash_redirect("/exams", "Test zapisany.")
 
 
 @router.post("/{exam_id}/delete")
 def exam_delete(exam_id: int, db: Session = Depends(get_db)):
     delete_exam(db, exam_id)
     db.commit()
-    return flash_redirect("/exams", "Exam deleted.")
+    return flash_redirect("/exams", "Test usunięty.")

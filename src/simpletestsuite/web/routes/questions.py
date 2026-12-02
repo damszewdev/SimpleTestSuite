@@ -18,6 +18,7 @@ from ...services.questions import (
     update_question,
 )
 from ..deps import get_db
+from ..errors import friendly_error, friendly_row_error
 from ..templating import flash_redirect, render
 
 router = APIRouter(prefix="/questions", tags=["questions"])
@@ -105,16 +106,16 @@ async def question_create(request: Request, db: Session = Depends(get_db)):
             "questions/form.html",
             question=None,
             form=_form_state(form),
-            error=str(exc),
+            error=friendly_error(exc),
         )
-    return flash_redirect(f"/questions/{question.id}/edit", "Question created.")
+    return flash_redirect(f"/questions/{question.id}/edit", "Pytanie zapisane.")
 
 
 @router.get("/{question_id}/edit")
 def question_edit(question_id: int, request: Request, db: Session = Depends(get_db)):
     question = get_question(db, question_id)
     if question is None:
-        return flash_redirect("/questions", "Question not found.", "bad")
+        return flash_redirect("/questions", "Nie znaleziono pytania.", "bad")
     return render(
         request,
         "questions/form.html",
@@ -150,9 +151,9 @@ async def question_update(question_id: int, request: Request, db: Session = Depe
             "questions/form.html",
             question=question,
             form=_form_state(form),
-            error=str(exc),
+            error=friendly_error(exc),
         )
-    return flash_redirect("/questions", "Question saved.")
+    return flash_redirect("/questions", "Pytanie zapisane.")
 
 
 @router.post("/{question_id}/delete")
@@ -162,8 +163,8 @@ def question_delete(question_id: int, db: Session = Depends(get_db)):
         db.commit()
     except ValueError as exc:
         db.rollback()
-        return flash_redirect("/questions", str(exc), "bad")
-    return flash_redirect("/questions", "Question deleted.")
+        return flash_redirect("/questions", friendly_error(exc), "bad")
+    return flash_redirect("/questions", "Pytanie usunięte.")
 
 
 @router.get("/export.csv")
@@ -178,18 +179,90 @@ def question_export(db: Session = Depends(get_db)):
 
 @router.get("/template.csv")
 def question_template():
-    header = (
-        "external_id,text,kind,category,tags,difficulty,points,explanation,"
-        "option_a,option_b,option_c,option_d,option_e,option_f,correct\n"
+    import csv
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "external_id",
+            "text",
+            "kind",
+            "category",
+            "tags",
+            "difficulty",
+            "points",
+            "explanation",
+            "option_a",
+            "option_b",
+            "option_c",
+            "option_d",
+            "option_e",
+            "option_f",
+            "correct",
+        ]
     )
-    row = (
-        "Q001,\"What is $2+2$?\",single,math,\"arithmetic;basics\",1,1,"
-        "Two plus two.,3,4,5,6,,,\"B\"\n"
+    writer.writerow(
+        [
+            "Q001",
+            "Ile to $2+2$?",
+            "single",
+            "matematyka",
+            "arytmetyka;podstawy",
+            1,
+            1,
+            "Dwa dodać dwa to cztery.",
+            3,
+            4,
+            5,
+            6,
+            "",
+            "",
+            "B",
+        ]
+    )
+    writer.writerow(
+        [
+            "Q002",
+            "Które z tych liczb są *parzyste*?",
+            "multiple",
+            "matematyka",
+            "liczby;parzystość",
+            2,
+            2,
+            "Liczby parzyste dzielą się przez 2.",
+            2,
+            3,
+            4,
+            5,
+            "",
+            "",
+            "A,C",
+        ]
+    )
+    writer.writerow(
+        [
+            "Q003",
+            "Jaka jest stolica Polski?",
+            "single",
+            "geografia",
+            "Europa;stolice",
+            1,
+            1,
+            "Stolicą Polski jest Warszawa.",
+            "Warszawa",
+            "Kraków",
+            "Gdańsk",
+            "Poznań",
+            "",
+            "",
+            "A",
+        ]
     )
     return StreamingResponse(
-        io.BytesIO((header + row).encode("utf-8")),
+        io.BytesIO(output.getvalue().encode("utf-8")),
         media_type="text/csv",
-        headers={"Content-Disposition": 'attachment; filename="questions-template.csv"'},
+        headers={"Content-Disposition": 'attachment; filename="przyklad-pytania.csv"'},
     )
 
 
@@ -206,9 +279,9 @@ async def question_import(request: Request, db: Session = Depends(get_db)):
     if upload is not None and getattr(upload, "filename", ""):
         text = (await upload.read()).decode("utf-8-sig")
     if not text.strip():
-        return render(request, "questions/import.html", error="Paste CSV or choose a file.")
+        return render(request, "questions/import.html", error="Wklej CSV albo wybierz plik.")
     try:
         report = import_questions_csv(db, text)
     except ValueError as exc:
-        return render(request, "questions/import.html", error=str(exc))
+        return render(request, "questions/import.html", error=friendly_error(exc))
     return render(request, "questions/import.html", report=report)

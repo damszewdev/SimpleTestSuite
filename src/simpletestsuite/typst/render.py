@@ -84,11 +84,11 @@ def _header_block(block: HeaderBlock, meta: dict[str, str], accent: str) -> str:
 
 def _student_block(block: StudentInfoBlock, meta: dict[str, str]) -> str:
     fields = {
-        "name": ("Name", "#eval(c.student_name, mode: \"markup\")"),
-        "group": ("Group", "#eval(c.group, mode: \"markup\")"),
-        "code": ("Code", "#c.code"),
-        "date": ("Date", _markup(meta.get("date", ""))),
-        "signature": ("Signature", ""),
+        "name": ("Imię i nazwisko", "#eval(c.student_name, mode: \"markup\")"),
+        "group": ("Grupa", "#eval(c.group, mode: \"markup\")"),
+        "code": ("Kod", "#c.code"),
+        "date": ("Data", _markup(meta.get("date", ""))),
+        "signature": ("Podpis", ""),
     }
     cells = []
     for name in block.fields:
@@ -123,7 +123,7 @@ def _instructions_block(block: InstructionsBlock) -> str:
 
 def _questions_block(block: QuestionsBlock) -> str:
     point_expr = (
-        "[#text(size: 8pt, fill: luma(110))[#q.points] #text(size: 7pt)[p]]"
+        "[#text(size: 8pt, fill: luma(110))[#q.points] #text(size: 7pt)[pkt]]"
         if block.show_points
         else "[]"
     )
@@ -419,11 +419,11 @@ def render_layout_preview(
 
     geometry = answer_sheet_geometry(layout, question_count, max_options)
     sample = [
-        "Which expression equals $x^2 + 2x + 1$?",
-        "What is the capital of France?",
-        "Which organ pumps blood through the body?",
-        "What is the value of $pi$ rounded to two decimals?",
-        "Which process do plants use to make sugar?",
+        "Które wyrażenie równa się $x^2 + 2x + 1$?",
+        "Jaka jest stolica Francji?",
+        "Który narząd pompuje krew w ciele?",
+        "Ile wynosi $pi$ z dokładnością do dwóch miejsc?",
+        "W jaki sposób rośliny wytwarzają cukier?",
     ]
     questions = []
     for index in range(question_count):
@@ -436,7 +436,7 @@ def render_layout_preview(
                 "options": [
                     {
                         "letter": chr(ord("A") + option),
-                        "text": f"Sample option {chr(ord('A') + option)} for question {index + 1}",
+                        "text": f"Przykładowa odpowiedź {chr(ord('A') + option)} do pytania {index + 1}",
                     }
                     for option in range(max_options)
                 ],
@@ -445,11 +445,11 @@ def render_layout_preview(
     output_dir = Path(output_dir)
     workdir = output_dir / "preview"
     workdir.mkdir(parents=True, exist_ok=True)
-    spec_copy = CopySpec(code=code, student_name="Sample Student", group="1A", variant=0, questions=questions)
+    spec_copy = CopySpec(code=code, student_name="Przykładowy uczeń", group="1A", variant=0, questions=questions)
     _write_assets(workdir, [spec_copy])
     meta = {
-        "exam_title": "Preview exam",
-        "session_name": "Preview session",
+        "exam_title": "Przykładowy test",
+        "session_name": "Przykładowy sprawdzian",
         "date": date.today().isoformat(),
         "page": "1",
     }

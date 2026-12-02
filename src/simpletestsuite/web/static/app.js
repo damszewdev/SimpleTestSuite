@@ -5,7 +5,7 @@
   function confirmForms() {
     document.querySelectorAll("form[data-confirm]").forEach(function (form) {
       form.addEventListener("submit", function (event) {
-        if (!window.confirm(form.getAttribute("data-confirm") || "Are you sure?")) {
+        if (!window.confirm(form.getAttribute("data-confirm") || "Czy na pewno?")) {
           event.preventDefault();
         }
       });
@@ -61,7 +61,7 @@
 
     function update() {
       var selected = boxes.filter(function (box) { return box.checked; }).length;
-      if (count) count.textContent = "(" + selected + " selected)";
+      if (count) count.textContent = "(wybrano: " + selected + ")";
     }
 
     boxes.forEach(function (box) { box.addEventListener("change", update); });
@@ -104,21 +104,33 @@
 
     button.addEventListener("click", function () {
       button.disabled = true;
-      button.textContent = "Rendering…";
+      button.textContent = "Rysuję…";
       Promise.all([render("test", testImage), render("answer", answerImage)])
         .catch(function (error) {
-          window.alert("Preview failed: " + error.message);
+          window.alert("Nie udało się odświeżyć podglądu: " + error.message);
         })
         .finally(function () {
           button.disabled = false;
-          button.textContent = "Refresh preview";
+          button.textContent = "Odśwież podgląd";
         });
     });
   };
 
+  function initMobileNav() {
+    var toggle = document.getElementById("nav-toggle");
+    var nav = document.getElementById("main-nav");
+    if (!toggle || !nav) return;
+    toggle.addEventListener("click", function () {
+      var open = nav.classList.toggle("open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.textContent = open ? "Zamknij" : "Menu";
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     confirmForms();
     initAnswerRows();
+    initMobileNav();
     if (document.getElementById("selected-count")) window.initExamPicker();
   });
 })();

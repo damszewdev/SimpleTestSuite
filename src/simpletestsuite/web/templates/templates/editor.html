@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ template.name }} · Layout editor · {{ app_name }}{% endblock %}
+{% block title %}{{ template.name }} · Edytor wyglądu · {{ app_name }}{% endblock %}
 {% block content %}
 {% set v = values or {} %}
 {% set sf = v.get('student_fields', []) %}
@@ -13,13 +13,13 @@
 
 <section class="page-head">
   <div>
-    <p class="eyebrow">Layout editor</p>
+    <p class="eyebrow">Edytor wyglądu</p>
     <h1>{{ template.name }}</h1>
-    <p class="lede">Change the knobs on the left, then refresh the preview. Save when the printed page looks right.</p>
+    <p class="lede">Zmień ustawienia po lewej i odśwież podgląd. Zapisz, gdy wydruk wygląda dobrze.</p>
   </div>
   <div class="actions">
-    <a class="link" href="/templates">Back to templates</a>
-    <a class="btn" href="/templates/{{ template.id }}/preview.png?target=answer" target="_blank">Open answer sheet PNG</a>
+    <a class="link" href="/templates">Wróć do szablonów</a>
+    <a class="btn" href="/templates/{{ template.id }}/preview.png?target=answer" target="_blank">Otwórz arkusz PNG</a>
   </div>
 </section>
 
@@ -28,16 +28,16 @@
 <div class="editor-grid">
   <form method="post" class="form editor-form" id="template-form" action="/templates/{{ template.id }}/editor">
     <div class="card">
-      <div class="card-head"><h2>Identity</h2></div>
-      <div class="field"><label for="name">Name</label><input id="name" name="name" required value="{{ val('name', template.name) }}"></div>
-      <div class="field"><label for="description">Description</label><input id="description" name="description" value="{{ val('description', template.description or '') }}"></div>
+      <div class="card-head"><h2>Nazwa</h2></div>
+      <div class="field"><label for="name">Nazwa</label><input id="name" name="name" required value="{{ val('name', template.name) }}"></div>
+      <div class="field"><label for="description">Opis</label><input id="description" name="description" value="{{ val('description', template.description or '') }}"></div>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Page &amp; theme</h2></div>
+      <div class="card-head"><h2>Strona i wygląd</h2></div>
       <div class="grid two">
         <div class="field">
-          <label for="page_size">Page size</label>
+          <label for="page_size">Rozmiar strony</label>
           <select id="page_size" name="page_size">
             {% for size in ['a4', 'a5', 'letter'] %}
             <option value="{{ size }}" {{ 'selected' if val('page_size', 'a4') == size else '' }}>{{ size|upper }}</option>
@@ -45,127 +45,127 @@
           </select>
         </div>
         <div class="field">
-          <label for="orientation">Orientation</label>
+          <label for="orientation">Orientacja</label>
           <select id="orientation" name="orientation">
-            <option value="portrait" {{ 'selected' if val('orientation', 'portrait') == 'portrait' else '' }}>Portrait</option>
-            <option value="landscape" {{ 'selected' if val('orientation', 'portrait') == 'landscape' else '' }}>Landscape</option>
+            <option value="portrait" {{ 'selected' if val('orientation', 'portrait') == 'portrait' else '' }}>Pion</option>
+            <option value="landscape" {{ 'selected' if val('orientation', 'portrait') == 'landscape' else '' }}>Poziomo</option>
           </select>
         </div>
       </div>
       <div class="grid three">
-        <div class="field"><label for="margin_mm">Page margin (mm)</label><input id="margin_mm" type="number" step="0.5" name="margin_mm" value="{{ val('margin_mm', 15) }}"></div>
-        <div class="field"><label for="font_size_pt">Font size (pt)</label><input id="font_size_pt" type="number" step="0.5" name="font_size_pt" value="{{ val('font_size_pt', 10) }}"></div>
-        <div class="field"><label for="accent">Accent colour</label><input id="accent" type="color" name="accent" value="{{ val('accent', '#1f4e79') }}"></div>
+        <div class="field"><label for="margin_mm">Margines strony (mm)</label><input id="margin_mm" type="number" step="0.5" name="margin_mm" value="{{ val('margin_mm', 15) }}"></div>
+        <div class="field"><label for="font_size_pt">Rozmiar pisma (pt)</label><input id="font_size_pt" type="number" step="0.5" name="font_size_pt" value="{{ val('font_size_pt', 10) }}"></div>
+        <div class="field"><label for="accent">Kolor</label><input id="accent" type="color" name="accent" value="{{ val('accent', '#1f4e79') }}"></div>
       </div>
-      <div class="field"><label for="font">Font family</label><input id="font" name="font" value="{{ val('font', 'Libertinus Serif') }}"></div>
+      <div class="field"><label for="font">Font</label><input id="font" name="font" value="{{ val('font', 'Libertinus Serif') }}"></div>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Header</h2></div>
-      <div class="field"><label for="header_title">Title</label><input id="header_title" name="header_title" value="{{ val('header_title', '{exam_title}') }}"></div>
-      <div class="field"><label for="header_subtitle">Subtitle</label><input id="header_subtitle" name="header_subtitle" value="{{ val('header_subtitle', '{session_name} · {date}') }}"></div>
+      <div class="card-head"><h2>Nagłówek</h2></div>
+      <div class="field"><label for="header_title">Tytuł</label><input id="header_title" name="header_title" value="{{ val('header_title', '{exam_title}') }}"></div>
+      <div class="field"><label for="header_subtitle">Podtytuł</label><input id="header_subtitle" name="header_subtitle" value="{{ val('header_subtitle', '{session_name} · {date}') }}"></div>
       <div class="grid two">
         <div class="field">
-          <label for="header_align">Alignment</label>
+          <label for="header_align">Wyrównanie</label>
           <select id="header_align" name="header_align">
             {% for align in ['left', 'center', 'right'] %}
             <option value="{{ align }}" {{ 'selected' if val('header_align', 'center') == align else '' }}>{{ align|capitalize }}</option>
             {% endfor %}
           </select>
         </div>
-        <label class="check tall"><input type="checkbox" name="header_rule" {{ checked('header_rule', true) }}> Rule under header</label>
+        <label class="check tall"><input type="checkbox" name="header_rule" {{ checked('header_rule', true) }}> Linia pod nagłówkiem</label>
       </div>
-      <p class="hint">Placeholders: <code>{exam_title}</code>, <code>{session_name}</code>, <code>{date}</code>.</p>
+      <p class="hint">Możesz użyć: <code>{exam_title}</code>, <code>{session_name}</code>, <code>{date}</code>.</p>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Student block</h2></div>
+      <div class="card-head"><h2>Dane ucznia</h2></div>
       <div class="field">
-        <label>Fields</label>
+        <label>Pola</label>
         <div class="check-row">
           {% for field in ['name', 'group', 'code', 'date', 'signature'] %}
-          <label class="check"><input type="checkbox" name="student_field_{{ field }}" {{ 'checked' if field in sf else '' }}> {{ field|capitalize }}</label>
+          <label class="check"><input type="checkbox" name="student_field_{{ field }}" {{ 'checked' if field in sf else '' }}> {{ field_label(field) }}</label>
           {% endfor %}
         </div>
       </div>
       <div class="grid two">
         <div class="field">
-          <label for="student_style">Style</label>
+          <label for="student_style">Styl</label>
           <select id="student_style" name="student_style">
-            <option value="line" {{ 'selected' if val('student_style', 'line') == 'line' else '' }}>Underline</option>
-            <option value="box" {{ 'selected' if val('student_style', 'line') == 'box' else '' }}>Box</option>
+            <option value="line" {{ 'selected' if val('student_style', 'line') == 'line' else '' }}>Podkreślenie</option>
+            <option value="box" {{ 'selected' if val('student_style', 'line') == 'box' else '' }}>Ramka</option>
           </select>
         </div>
-        <div class="field"><label for="student_columns">Columns</label><input id="student_columns" type="number" min="1" max="4" name="student_columns" value="{{ val('student_columns', 3) }}"></div>
+        <div class="field"><label for="student_columns">Kolumny</label><input id="student_columns" type="number" min="1" max="4" name="student_columns" value="{{ val('student_columns', 3) }}"></div>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Instructions</h2></div>
-      <div class="field"><label for="instructions_title">Title</label><input id="instructions_title" name="instructions_title" value="{{ val('instructions_title', 'Instructions') }}"></div>
-      <div class="field"><label for="instructions_text">Text</label><textarea id="instructions_text" name="instructions_text" rows="3">{{ val('instructions_text', '') }}</textarea></div>
+      <div class="card-head"><h2>Instrukcja</h2></div>
+      <div class="field"><label for="instructions_title">Tytuł</label><input id="instructions_title" name="instructions_title" value="{{ val('instructions_title', 'Instrukcja') }}"></div>
+      <div class="field"><label for="instructions_text">Tekst</label><textarea id="instructions_text" name="instructions_text" rows="3">{{ val('instructions_text', '') }}</textarea></div>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Questions</h2></div>
+      <div class="card-head"><h2>Pytania</h2></div>
       <div class="grid three">
-        <div class="field"><label for="questions_columns">Columns</label><input id="questions_columns" type="number" min="1" max="2" name="questions_columns" value="{{ val('questions_columns', 1) }}"></div>
-        <div class="field"><label for="spacing_mm">Space between questions (mm)</label><input id="spacing_mm" type="number" step="0.5" name="spacing_mm" value="{{ val('spacing_mm', 4) }}"></div>
-        <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" name="show_points" {{ checked('show_points', true) }}> Show points</label></div>
+        <div class="field"><label for="questions_columns">Kolumny</label><input id="questions_columns" type="number" min="1" max="2" name="questions_columns" value="{{ val('questions_columns', 1) }}"></div>
+        <div class="field"><label for="spacing_mm">Odstęp między pytaniami (mm)</label><input id="spacing_mm" type="number" step="0.5" name="spacing_mm" value="{{ val('spacing_mm', 4) }}"></div>
+        <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" name="show_points" {{ checked('show_points', true) }}> Pokaż punkty</label></div>
       </div>
-      <label class="check"><input type="checkbox" name="show_option_letters" {{ checked('show_option_letters', true) }}> Show option letters</label>
+      <label class="check"><input type="checkbox" name="show_option_letters" {{ checked('show_option_letters', true) }}> Pokaż litery odpowiedzi</label>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Answer sheet</h2></div>
+      <div class="card-head"><h2>Arkusz odpowiedzi</h2></div>
       <div class="grid three">
-        <div class="field"><label for="answer_columns">Columns</label><input id="answer_columns" type="number" min="1" max="8" name="answer_columns" value="{{ val('answer_columns', 4) }}"></div>
-        <div class="field"><label for="bubble_radius_mm">Bubble radius (mm)</label><input id="bubble_radius_mm" type="number" step="0.1" name="bubble_radius_mm" value="{{ val('bubble_radius_mm', 1.9) }}"></div>
-        <div class="field"><label for="bubble_gap_mm">Bubble gap (mm)</label><input id="bubble_gap_mm" type="number" step="0.5" name="bubble_gap_mm" value="{{ val('bubble_gap_mm', 7) }}"></div>
+        <div class="field"><label for="answer_columns">Kolumny</label><input id="answer_columns" type="number" min="1" max="8" name="answer_columns" value="{{ val('answer_columns', 4) }}"></div>
+        <div class="field"><label for="bubble_radius_mm">Promień kółka (mm)</label><input id="bubble_radius_mm" type="number" step="0.1" name="bubble_radius_mm" value="{{ val('bubble_radius_mm', 1.9) }}"></div>
+        <div class="field"><label for="bubble_gap_mm">Odstęp kółek (mm)</label><input id="bubble_gap_mm" type="number" step="0.5" name="bubble_gap_mm" value="{{ val('bubble_gap_mm', 7) }}"></div>
       </div>
       <div class="grid three">
-        <div class="field"><label for="row_gap_mm">Row gap (mm)</label><input id="row_gap_mm" type="number" step="0.5" name="row_gap_mm" value="{{ val('row_gap_mm', 8) }}"></div>
-        <div class="field"><label for="answer_margin_mm">Sheet margin (mm)</label><input id="answer_margin_mm" type="number" step="0.5" name="answer_margin_mm" value="{{ val('answer_margin_mm', 12) }}"></div>
-        <div class="field"><label for="marker_size_mm">Marker size (mm)</label><input id="marker_size_mm" type="number" step="0.5" name="marker_size_mm" value="{{ val('marker_size_mm', 10) }}"></div>
+        <div class="field"><label for="row_gap_mm">Odstęp wierszy (mm)</label><input id="row_gap_mm" type="number" step="0.5" name="row_gap_mm" value="{{ val('row_gap_mm', 8) }}"></div>
+        <div class="field"><label for="answer_margin_mm">Margines arkusza (mm)</label><input id="answer_margin_mm" type="number" step="0.5" name="answer_margin_mm" value="{{ val('answer_margin_mm', 12) }}"></div>
+        <div class="field"><label for="marker_size_mm">Rozmiar znaczka (mm)</label><input id="marker_size_mm" type="number" step="0.5" name="marker_size_mm" value="{{ val('marker_size_mm', 10) }}"></div>
       </div>
-      <div class="field"><label for="answer_title">Sheet title</label><input id="answer_title" name="answer_title" value="{{ val('answer_title', 'Answer sheet') }}"></div>
+      <div class="field"><label for="answer_title">Tytuł arkusza</label><input id="answer_title" name="answer_title" value="{{ val('answer_title', 'Arkusz odpowiedzi') }}"></div>
       <div class="check-row">
-        <label class="check"><input type="checkbox" name="sheet_show_name" {{ checked('sheet_show_name', true) }}> Show student name</label>
-        <label class="check"><input type="checkbox" name="sheet_show_code" {{ checked('sheet_show_code', true) }}> Show copy code</label>
+        <label class="check"><input type="checkbox" name="sheet_show_name" {{ checked('sheet_show_name', true) }}> Pokaż imię i nazwisko</label>
+        <label class="check"><input type="checkbox" name="sheet_show_code" {{ checked('sheet_show_code', true) }}> Pokaż kod arkusza</label>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Footer</h2></div>
-      <div class="field"><label for="footer_text">Text</label><input id="footer_text" name="footer_text" value="{{ val('footer_text', '{exam_title} · page {page}') }}"></div>
-      <p class="hint">Use <code>{page}</code> for the page number.</p>
+      <div class="card-head"><h2>Stopka</h2></div>
+      <div class="field"><label for="footer_text">Tekst</label><input id="footer_text" name="footer_text" value="{{ val('footer_text', '{exam_title} · strona {page}') }}"></div>
+      <p class="hint">Użyj <code>{page}</code>, aby wstawić numer strony.</p>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Raw Typst override</h2><span class="muted small-text">advanced</span></div>
-      <p class="hint">Leave empty to use the layout above. A non-empty document replaces the generated Typst source and can read <code>spec.json</code>; marker and QR images are already in <code>markers/</code> and <code>qr/</code>.</p>
+      <div class="card-head"><h2>Własny szablon Typst</h2><span class="muted small-text">zaawansowane</span></div>
+      <p class="hint">Zostaw puste, aby użyć ustawień powyżej. Własny plik Typst może odczytać <code>spec.json</code>; obrazki znaczników i QR są w <code>markers/</code> i <code>qr/</code>.</p>
       <div class="field">
-        <textarea id="typst_override" name="typst_override" rows="10" spellcheck="false" placeholder='#let spec = json("spec.json")&#10;#set page(width: 210mm, height: 297mm, margin: 15mm)&#10;#for c in spec.copies [Your Typst page for #c.code]'>{{ v.get('typst_override', '') }}</textarea>
+        <textarea id="typst_override" name="typst_override" rows="10" spellcheck="false" placeholder='#let spec = json("spec.json")&#10;#set page(width: 210mm, height: 297mm, margin: 15mm)&#10;#for c in spec.copies [Twoja strona Typst dla #c.code]'>{{ v.get('typst_override', '') }}</textarea>
       </div>
     </div>
 
     <div class="form-actions sticky">
-      <button class="btn primary" type="submit">Save template</button>
-      <button class="btn" type="button" id="refresh-preview" data-template="{{ template.id }}">Refresh preview</button>
-      <a class="btn" href="/templates">Cancel</a>
+      <button class="btn primary" type="submit">Zapisz szablon</button>
+      <button class="btn" type="button" id="refresh-preview" data-template="{{ template.id }}">Odśwież podgląd</button>
+      <a class="btn" href="/templates">Anuluj</a>
     </div>
   </form>
 
   <aside class="preview-pane">
     <div class="preview-block">
-      <div class="card-head"><h2>Test page</h2><span class="muted small-text">8 sample questions</span></div>
-      <a href="/templates/{{ template.id }}/preview.png?target=test" target="_blank" rel="noopener" title="Open full size">
+      <div class="card-head"><h2>Strona testu</h2><span class="muted small-text">8 przykładowych pytań</span></div>
+      <a href="/templates/{{ template.id }}/preview.png?target=test" target="_blank" rel="noopener" title="Otwórz pełny rozmiar">
         <img class="preview-image" id="preview-test" src="/templates/{{ template.id }}/preview.png?target=test" alt="Test page preview">
       </a>
     </div>
     <div class="preview-block">
-      <div class="card-head"><h2>Answer sheet</h2><span class="muted small-text">same geometry as OMR</span></div>
-      <a href="/templates/{{ template.id }}/preview.png?target=answer" target="_blank" rel="noopener" title="Open full size">
+      <div class="card-head"><h2>Arkusz odpowiedzi</h2><span class="muted small-text">ten sam układ czyta skaner</span></div>
+      <a href="/templates/{{ template.id }}/preview.png?target=answer" target="_blank" rel="noopener" title="Otwórz pełny rozmiar">
         <img class="preview-image" id="preview-answer" src="/templates/{{ template.id }}/preview.png?target=answer" alt="Answer sheet preview">
       </a>
     </div>

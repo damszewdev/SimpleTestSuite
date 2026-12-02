@@ -84,8 +84,8 @@ class StudentInfoBlock(_Model):
 
 class InstructionsBlock(_Model):
     type: Literal["instructions"] = "instructions"
-    title: str = "Instructions"
-    text: str = "Fill in one bubble per question. Use a dark pen. Do not fold the sheet."
+    title: str = "Instrukcja"
+    text: str = "Zamaluj jedno kółko przy każdym pytaniu. Użyj ciemnego długopisu. Nie zaginaj arkusza."
 
 
 class QuestionsBlock(_Model):
@@ -106,12 +106,12 @@ class AnswerSheetBlock(_Model):
     marker_size_mm: float = Field(default=10.0, ge=6.0, le=20.0)
     show_name: bool = True
     show_code: bool = True
-    title: str = "Answer sheet"
+    title: str = "Arkusz odpowiedzi"
 
 
 class FooterBlock(_Model):
     type: Literal["footer"] = "footer"
-    text: str = "{exam_title} · page {page}"
+    text: str = "{exam_title} · strona {page}"
 
 
 class PageBreakBlock(_Model):

@@ -9,7 +9,7 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.3 alpha**. Linux only. Local Python builds and a portable AppImage.
+> Status: **0.4 alpha**. Linux only. Polish web UI. Local Python builds and a portable AppImage.
 > The core workflow works end to end; accounts, migrations and Windows/macOS
 > packaging are not there yet.
 
@@ -83,6 +83,10 @@ The server binds to loopback by default. All state lives under
 7. **Results** → review scores and per-question marks, open a copy to inspect the
    warped scan and correct marks, then export CSV.
 8. **Retake** → duplicate the session; new codes and seeds are generated.
+
+The demo data includes two sessions: an empty one and a **pre-filled** one with
+correct, partial, blank and manually corrected copies plus a stored scan image,
+so every screen can be checked without scanning anything first.
 
 ## How it works
 

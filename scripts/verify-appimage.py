@@ -148,12 +148,23 @@ def main() -> int:
             "SELECT score, max_score FROM results WHERE copy_id = 1"
         ).fetchone()
         scans, with_image = connection.execute(
-            "SELECT count(*), count(image_path) FROM scans"
+            "SELECT count(*), count(image_path) FROM scans WHERE session_id = 1"
+        ).fetchone()
+        scan_id = connection.execute(
+            "SELECT id FROM scans WHERE session_id = 1 ORDER BY id LIMIT 1"
+        ).fetchone()[0]
+        session_count, result_count = connection.execute(
+            "SELECT (SELECT count(*) FROM sessions), (SELECT count(*) FROM results)"
         ).fetchone()
         connection.close()
         assert score == max_score == 31.5, (score, max_score)
         assert scans == with_image == 1, (scans, with_image)
-        print(f"CLI build/scan: {score}/{max_score}, stored scan images: {with_image}")
+        assert session_count == 2, session_count
+        assert result_count >= 4, result_count
+        print(
+            f"CLI build/scan: {score}/{max_score}, stored scan images: {with_image}; "
+            f"demo sessions: {session_count}, demo results: {result_count}"
+        )
 
         backup = data_dir / "backup.sqlite3"
         run(app, "--data-dir", str(data_dir), "backup", str(backup))
@@ -185,12 +196,16 @@ def main() -> int:
                 "/sessions/1",
                 "/sessions/1/results",
                 "/sessions/1/copies/1",
-                "/sessions/1/scans/1/image",
+                f"/sessions/1/scans/{scan_id}/image",
                 "/static/app.css",
                 "/api/questions",
                 "/api/sessions/1/results",
                 "/questions/export.csv",
                 "/students/export.csv",
+                "/questions/template.csv",
+                "/students/template.csv",
+                "/sessions/2",
+                "/sessions/2/results",
                 "/sessions/1/results.csv",
                 "/templates/1/preview.png?target=test",
                 "/templates/1/preview.png?target=answer",

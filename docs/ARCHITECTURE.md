@@ -241,7 +241,7 @@ The dependency `web.deps.get_db` yields one SQLAlchemy session per request.
 | `STS_DATA_DIR` | `~/.local/share/simpletestsuite` | DB, uploads, builds |
 | `STS_HOST` | `127.0.0.1` | web server |
 | `STS_PORT` | `8766` | web server |
-| `STS_LOCALE` | `en` | reserved; UI is English |
+| `STS_LOCALE` | `pl` | UI language (Polish; English is future work) |
 | `STS_OMR_DPI` | `200` | scan rasterisation |
 
 Derived paths: `simpletestsuite.sqlite3`, `uploads/`, `builds/`. SQLite uses

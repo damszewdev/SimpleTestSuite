@@ -66,7 +66,7 @@ def test_copy_review_and_manual_correction(client):
         follow_redirects=False,
     )
     assert response.status_code == 303
-    assert "1 matched" in unquote_plus(response.headers["location"])
+    assert "Dopasowane: 1" in unquote_plus(response.headers["location"])
 
     with client.database.session() as db:
         copy = db.scalar(
@@ -90,7 +90,7 @@ def test_copy_review_and_manual_correction(client):
     assert copy_code in review.text or (
         student_name is not None and student_name in review.text
     )
-    assert "Save manual answers" in review.text
+    assert "Zapisz ręczne odpowiedzi" in review.text
 
     image = client.get(f"/sessions/{session_id}/scans/{scan_id}/image")
     assert image.status_code == 200
@@ -108,7 +108,7 @@ def test_copy_review_and_manual_correction(client):
         follow_redirects=False,
     )
     assert response.status_code == 303
-    assert "Manual answers saved" in unquote_plus(response.headers["location"])
+    assert "Ręczne odpowiedzi zapisane" in unquote_plus(response.headers["location"])
 
     with client.database.session() as db:
         result = db.scalar(select(Result).where(Result.copy_id == copy_id))
