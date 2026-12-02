@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Import students · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Roster</p>
+    <h1>Import students</h1>
+    <p class="lede">CSV columns: <code>external_id,first_name,last_name,email,group</code></p>
+  </div>
+  <a class="link" href="/students">Back to students</a>
+</section>
+
+{% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
+{% if report %}
+  <div class="flash ok">Created {{ report.created }}, updated {{ report.updated }}, skipped {{ report.skipped }}.</div>
+  {% if report.errors %}
+    <div class="card"><h2>Row errors</h2><ul class="errors">{% for item in report.errors %}<li>{{ item }}</li>{% endfor %}</ul></div>
+  {% endif %}
+{% endif %}
+
+<form method="post" class="form card" enctype="multipart/form-data" action="/students/import">
+  <div class="field">
+    <label for="file">CSV file</label>
+    <input id="file" type="file" name="file" accept=".csv,text/csv">
+  </div>
+  <div class="field">
+    <label for="csv">Or paste CSV</label>
+    <textarea id="csv" name="csv" rows="10" placeholder="external_id,first_name,last_name,email,group"></textarea>
+  </div>
+  <div class="form-actions">
+    <button class="btn primary" type="submit">Import</button>
+  </div>
+</form>
+{% endblock %}

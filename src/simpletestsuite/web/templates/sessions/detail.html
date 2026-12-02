@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ session.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Session</p>
+    <h1>{{ session.name }}</h1>
+    <p class="lede">
+      {{ session.exam.title if session.exam else "No exam" }} · {{ session.session_date }} ·
+      {{ session.copies|length }} copies · <span class="badge {{ session.status }}">{{ session.status }}</span>
+    </p>
+  </div>
+  <div class="actions">
+    <form method="post" action="/sessions/{{ session.id }}/build">
+      <button class="btn primary" type="submit">Build PDF</button>
+    </form>
+    {% if pdf_ready %}<a class="btn" href="/sessions/{{ session.id }}/pdf">Download PDF</a>{% endif %}
+    <a class="btn" href="/sessions/{{ session.id }}/results">Results</a>
+  </div>
+</section>
+
+<div class="split">
+  <div class="card">
+    <div class="card-head"><h2>Scan answer sheets</h2></div>
+    <p class="muted">Upload a PDF or a photo of the answer-sheet page. Four corner markers and the QR code identify the copy.</p>
+    <form method="post" action="/sessions/{{ session.id }}/scan" enctype="multipart/form-data" class="form">
+      <div class="field">
+        <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff" required>
+      </div>
+      <button class="btn primary" type="submit">Upload and read</button>
+    </form>
+    <form method="post" action="/sessions/{{ session.id }}/grade" class="inline">
+      <button class="btn" type="submit">Re-grade all copies</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Session details</h2></div>
+    <dl class="details">
+      <dt>Exam</dt><dd>{{ session.exam.title if session.exam else "—" }}</dd>
+      <dt>Group</dt><dd>{{ session.group_name or "all active students" }}</dd>
+      <dt>Date</dt><dd>{{ session.session_date }}</dd>
+      <dt>Notes</dt><dd>{{ session.notes or "—" }}</dd>
+      <dt>PDF</dt><dd>{{ pdf_path if pdf_ready else "not built yet" }}</dd>
+    </dl>
+    <form method="post" action="/sessions/{{ session.id }}/delete" data-confirm="Delete this session and its results?">
+      <button class="btn small danger" type="submit">Delete session</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Copies</h2><span class="muted">{{ session.copies|length }}</span></div>
+  {% if session.copies %}
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Student</th><th>Code</th><th>Variant</th><th>Status</th><th>Score</th><th></th></tr></thead>
+    <tbody>
+    {% for copy in session.copies %}
+      <tr>
+        <td>{{ copy.student.full_name if copy.student else "Anonymous" }}</td>
+        <td><code>{{ copy.code }}</code></td>
+        <td class="num">{{ copy.variant }}</td>
+        <td><span class="badge {{ copy.status }}">{{ copy.status }}</span></td>
+        <td class="num">
+          {% if copy.result %}{{ '%.2f'|format(copy.result.score) }} / {{ '%.2f'|format(copy.result.max_score) }}{% else %}—{% endif %}
+        </td>
+        <td><a class="link" href="/sessions/{{ session.id }}/results#copy-{{ copy.id }}">Details</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No copies.</p>{% endif %}
+</div>
+
+{% if session.scans %}
+<div class="card">
+  <div class="card-head"><h2>Scans</h2><span class="muted">{{ session.scans|length }}</span></div>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>File</th><th>Page</th><th>Status</th><th>Message</th></tr></thead>
+    <tbody>
+    {% for scan in session.scans %}
+      <tr>
+        <td class="muted">{{ scan.filename }}</td>
+        <td class="num">{{ scan.page }}</td>
+        <td><span class="badge {{ scan.status }}">{{ scan.status }}</span></td>
+        <td class="muted">{{ scan.message or "—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

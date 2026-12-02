@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Results · {{ session.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+{% set graded = copies|selectattr('result')|list %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Results</p>
+    <h1>{{ session.name }}</h1>
+    <p class="lede">{{ session.exam.title if session.exam else "—" }} · {{ graded|length }} of {{ copies|length }} copies graded.</p>
+  </div>
+  <div class="actions">
+    <form method="post" action="/sessions/{{ session.id }}/grade">
+      <button class="btn primary" type="submit">Grade / re-grade</button>
+    </form>
+    <a class="btn" href="/sessions/{{ session.id }}/results.csv">Export CSV</a>
+    <a class="btn" href="/sessions/{{ session.id }}">Back to session</a>
+  </div>
+</section>
+
+{% if copies %}
+<div class="table-wrap">
+<table class="table">
+  <thead><tr><th>Student</th><th>Code</th><th>Status</th><th>Score</th><th>%</th><th>Correct</th><th>Wrong</th><th>Blank</th></tr></thead>
+  <tbody>
+  {% for copy in copies %}
+    {% set grades = copy.result.details.get('questions', []) if copy.result else [] %}
+    <tr id="copy-{{ copy.id }}">
+      <td>
+        <strong>{{ copy.student.full_name if copy.student else "Anonymous" }}</strong>
+        <div class="muted small-text">{{ copy.student.group_name if copy.student and copy.student.group_name else "—" }}</div>
+      </td>
+      <td><code>{{ copy.code }}</code></td>
+      <td><span class="badge {{ copy.status }}">{{ copy.status }}</span></td>
+      <td class="num">
+        {% if copy.result %}{{ '%.2f'|format(copy.result.score) }} / {{ '%.2f'|format(copy.result.max_score) }}{% else %}—{% endif %}
+      </td>
+      <td class="num">
+        {% if copy.result and copy.result.max_score %}{{ '%.0f'|format(copy.result.score / copy.result.max_score * 100) }}%{% else %}—{% endif %}
+      </td>
+      <td class="num">{{ grades|selectattr('status', 'equalto', 'correct')|list|length }}</td>
+      <td class="num">{{ grades|selectattr('status', 'equalto', 'wrong')|list|length }}</td>
+      <td class="num">{{ grades|selectattr('status', 'equalto', 'blank')|list|length }}</td>
+    </tr>
+    {% if copy.result %}
+    <tr class="detail-row">
+      <td colspan="8">
+        <details>
+          <summary>Per-question breakdown</summary>
+          <div class="grade-grid">
+          {% for grade in grades %}
+            <span class="grade {{ grade.status }}" title="Q{{ grade.number }} · {{ grade.status }}">
+              {{ grade.number }}
+            </span>
+          {% endfor %}
+          </div>
+        </details>
+      </td>
+    </tr>
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="empty">No copies in this session.</p>
+{% endif %}
+{% endblock %}

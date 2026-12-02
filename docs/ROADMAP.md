@@ -1,0 +1,109 @@
+# Roadmap
+
+Status as of the 0.1 alpha. No dates are promised. Items are ordered by
+dependency, not by appeal.
+
+Legend: `[done]` exists and is exercised by tests, `[partial]` exists but is
+incomplete, `[planned]` not written yet.
+
+## Current state
+
+| Area | State | Evidence |
+| --- | --- | --- |
+| Domain schema and SQLite engine | `[done]` | `models.py`, `db.py`, tests |
+| Settings and data directory | `[done]` | `config.py` |
+| Question bank + CSV | `[done]` | `services/questions.py`, `services/imports.py` |
+| Student roster + CSV | `[done]` | `services/students.py` |
+| Template layout + geometry | `[done]` | `typst/layout.py`, `tests/test_layout.py` |
+| Typst rendering + PDF | `[done]` | `typst/render.py`, `tests/test_render.py` |
+| Visual layout editor | `[done]` | `/templates/{id}/editor`, live preview |
+| Exams and sessions | `[done]` | `services/exams.py`, `services/sessions.py` |
+| OMR reader | `[done]` | `services/omr.py`, synthetic and perspective tests |
+| Grading | `[done]` | `services/grading.py`, per-question details |
+| Local web UI | `[done]` | FastAPI routes and Jinja pages |
+| CLI | `[done]` | `simpletestsuite/cli.py` |
+| SQLite backup/restore | `[done]` | `services/backup.py` |
+| Android prototype | `[partial]` | `android/`, no camera/on-device OMR |
+| Migrations | `[planned]` | `create_all` only |
+| CI and release packaging | `[planned]` | local builds only |
+| Manual mark correction | `[planned]` | results are read-only |
+
+## M1. Trust the scan
+
+The fastest way to lose a teacher's trust is a silent misread. The reader should
+show its work.
+
+- Store a warped answer-sheet image per scan and show it beside detected marks.
+- Per-bubble confidence and an "uncertain" state that cannot be graded silently.
+- Manual correction of a copy's answers, with `Result.manual=True` and an audit
+  trail in `Result.details`.
+- A review queue for unknown QR codes and unmatched students.
+- Calibration for pencil, copier and phone-camera scans; keep the current
+  threshold as the default.
+
+Acceptance: every graded copy can be traced to a page image and every uncertain
+mark is visible.
+
+## M2. Migrations and packaging
+
+- Add Alembic, with a baseline for the 0.1 schema and tests that upgrade a
+  populated database.
+- Build a single-file Linux bundle (PyInstaller or AppImage) that includes the
+  Typst wheel, OpenCV and the web assets.
+- Add a `.desktop` file and an icon.
+- Pin the supported Typst/OpenCV version floor and test it in a clean venv.
+- CI on Linux: `pytest`, a render smoke test, and a wheel-content check.
+
+Acceptance: a fresh machine can install the bundle, run `sts serve`, and open the
+UI without a Python toolchain.
+
+## M3. Classroom workflow
+
+- Print multiple copies per page (2-up/4-up) with a cut line.
+- Answer-sheet-only PDFs for schools that print the test separately.
+- Export a printable results report, not only CSV.
+- Question bank filters by category/tag/difficulty when composing an exam.
+- Duplicate a session with fresh seeds for a retake.
+- Import/export a whole exam (questions + template) as a portable JSON file.
+
+## M4. Internationalisation and accessibility
+
+- Extract UI strings; ship Polish and English first.
+- Locale-aware dates and number formatting.
+- Keyboard-only workflow for the question editor and layout editor.
+- Focus management for flash messages and dialogs.
+- Contrast and reduced-motion audit.
+
+## M5. Android
+
+- Camera preview with automatic sheet-edge detection.
+- On-device marker/QR reading; upload the crop and the answers, not the full
+  photo.
+- Session picker and result list.
+- Keep the Linux app as the source of truth; do not duplicate rendering.
+
+## Later / exploratory
+
+- Import from AMC/LaTeX: question text conversion (`\frac` → `frac(a, b)`,
+  `\pi` → `pi`, spacing for implicit multiplication) and an AMC project reader.
+- Free-text and numeric questions.
+- Barcode-only sheets, custom page sizes.
+- A proper Typst package for the template library.
+
+## Non-goals for now
+
+- Cloud hosting, accounts, multi-tenant use.
+- Windows and macOS builds.
+- Automatic question generation.
+- A general-purpose Typst IDE.
+
+## Main risks
+
+1. Geometry drift between print and scan. Mitigation: one geometry function
+   consumed by both sides, with tests.
+2. Typst markup errors in imported content. Mitigation: compile errors are
+   surfaced; a friendlier validator and LaTeX converter are roadmap items.
+3. Scan variability. Mitigation: marker-based homography, Otsu threshold,
+   ambiguous state; calibration is M1.
+4. Schema churn without migrations. Mitigation: Alembic is the first M2 item.
+5. Silent misreads. Mitigation: page images and manual review in M1.

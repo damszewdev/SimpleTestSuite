@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Settings · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Local data</p>
+    <h1>Settings</h1>
+    <p class="lede">Everything is stored in one SQLite file. Back it up before experimenting.</p>
+  </div>
+</section>
+
+<div class="split">
+  <div class="card">
+    <div class="card-head"><h2>Storage</h2></div>
+    <dl class="details">
+      <dt>Data directory</dt><dd><code>{{ settings.data_dir }}</code></dd>
+      <dt>Database</dt><dd><code>{{ settings.db_path }}</code></dd>
+      <dt>Uploads</dt><dd><code>{{ settings.uploads_dir }}</code></dd>
+      <dt>Builds</dt><dd><code>{{ settings.builds_dir }}</code></dd>
+      <dt>OMR DPI</dt><dd>{{ settings.omr_dpi }}</dd>
+    </dl>
+    <div class="grid cards two mini">
+      <div class="mini-stat"><span>Questions</span><strong>{{ counts.questions }}</strong></div>
+      <div class="mini-stat"><span>Students</span><strong>{{ counts.students }}</strong></div>
+      <div class="mini-stat"><span>Exams</span><strong>{{ counts.exams }}</strong></div>
+      <div class="mini-stat"><span>Sessions</span><strong>{{ counts.sessions }}</strong></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Backup &amp; restore</h2></div>
+    <p class="muted">Download a consistent SQLite snapshot, or restore a previous file. A safety copy is written before a restore.</p>
+    <a class="btn primary" href="/settings/backup">Download SQLite backup</a>
+    <form method="post" action="/settings/restore" enctype="multipart/form-data" class="form" data-confirm="Replace the current database with this file?">
+      <div class="field">
+        <label for="file">Restore from SQLite file</label>
+        <input id="file" type="file" name="file" accept=".sqlite3,.db,.sqlite" required>
+      </div>
+      <button class="btn danger" type="submit">Restore database</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Demo data</h2></div>
+  <p class="muted">Loads 20 questions, 8 students, one exam and one session with four copies. Existing demo rows are replaced; other data is kept.</p>
+  <form method="post" action="/settings/demo" class="inline">
+    <input type="hidden" name="force" value="on">
+    <button class="btn" type="submit">Load demo data</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>About</h2></div>
+  <p class="muted">SimpleTestSuite 0.1.0 · GPL-3.0-or-later · local web UI on 127.0.0.1.</p>
+  <p class="muted small-text">The Android prototype lives in <code>android/</code> and talks to <code>/api/health</code> and <code>/api/sessions/{id}/scan</code>.</p>
+</div>
+{% endblock %}

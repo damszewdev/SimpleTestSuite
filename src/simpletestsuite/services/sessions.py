@@ -1,0 +1,180 @@
+"""Session lifecycle: create copies, build PDFs, grade results."""
+
+from __future__ import annotations
+
+import hashlib
+from datetime import date
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from ..models import Answer, Copy, Exam, ExamQuestion, Question, Result, Session as ExamSession, Student
+from ..typst.layout import answer_sheet_geometry, parse_layout
+from ..typst.render import RenderError, render_exam
+from .exams import get_exam
+from .templates import layout_for_template
+
+
+def list_sessions(session: Session) -> list[ExamSession]:
+    return list(
+        session.scalars(select(ExamSession).order_by(ExamSession.created_at.desc()))
+    )
+
+
+def get_session(session: Session, session_id: int) -> ExamSession | None:
+    return session.scalar(
+        select(ExamSession)
+        .where(ExamSession.id == session_id)
+        .options(
+            selectinload(ExamSession.exam)
+            .selectinload(Exam.questions)
+            .selectinload(ExamQuestion.question)
+            .selectinload(Question.answers),
+            selectinload(ExamSession.exam).selectinload(Exam.template),
+            selectinload(ExamSession.copies).selectinload(Copy.student),
+            selectinload(ExamSession.copies).selectinload(Copy.result),
+            selectinload(ExamSession.scans),
+        )
+    )
+
+
+def _seed(session_id: int, student_id: int | None, index: int) -> int:
+    raw = f"{session_id}:{student_id}:{index}".encode()
+    return int(hashlib.sha256(raw).hexdigest()[:8], 16)
+
+
+def create_session(
+    session: Session,
+    *,
+    exam_id: int,
+    name: str,
+    group_name: str | None = None,
+    session_date: date | None = None,
+    student_ids: list[int] | None = None,
+    notes: str | None = None,
+) -> ExamSession:
+    exam = get_exam(session, exam_id)
+    if exam is None:
+        raise ValueError(f"exam {exam_id} not found")
+    if not name.strip():
+        raise ValueError("session name is required")
+    if not exam.questions:
+        raise ValueError("exam has no questions")
+
+    if student_ids is None:
+        query = select(Student).where(Student.active.is_(True))
+        if group_name:
+            query = query.where(Student.group_name == group_name)
+        students = list(session.scalars(query.order_by(Student.last_name, Student.first_name)))
+    else:
+        students = [session.get(Student, sid) for sid in student_ids]
+        students = [s for s in students if s is not None]
+
+    exam_session = ExamSession(
+        exam_id=exam.id,
+        name=name.strip(),
+        group_name=group_name,
+        session_date=session_date or date.today(),
+        notes=notes,
+        status="draft",
+    )
+    session.add(exam_session)
+    session.flush()
+
+    if not students:
+        # Anonymous copies: useful for a quick print-and-scan run.
+        count = max(1, exam.variants)
+        for index in range(count):
+            code = f"STS-{exam_session.id:04d}-{index + 1:04d}"
+            session.add(
+                Copy(
+                    session_id=exam_session.id,
+                    student_id=None,
+                    variant=index % max(1, exam.variants),
+                    seed=_seed(exam_session.id, None, index),
+                    code=code,
+                )
+            )
+    else:
+        for index, student in enumerate(students):
+            code = f"STS-{exam_session.id:04d}-{index + 1:04d}"
+            session.add(
+                Copy(
+                    session_id=exam_session.id,
+                    student_id=student.id,
+                    variant=index % max(1, exam.variants),
+                    seed=_seed(exam_session.id, student.id, index),
+                    code=code,
+                )
+            )
+    exam_session.status = "ready"
+    session.flush()
+    return exam_session
+
+
+def render_session(session: Session, session_id: int, output_dir: str | Path) -> Path:
+    exam_session = get_session(session, session_id)
+    if exam_session is None:
+        raise ValueError(f"session {session_id} not found")
+    if not exam_session.copies:
+        raise ValueError("session has no copies")
+    layout = layout_for_template(exam_session.exam.template)
+    result = render_exam(
+        exam_session.exam,
+        exam_session,
+        list(exam_session.copies),
+        layout,
+        output_dir,
+    )
+    for copy in exam_session.copies:
+        copy.key_data = result.keys.get(copy.code, {})
+        copy.pdf_path = str(result.pdf_path)
+        copy.status = "ready"
+    exam_session.status = "printed"
+    session.commit()
+    return result.pdf_path
+
+
+def session_geometry(exam_session: ExamSession) -> tuple[object, dict]:
+    layout = layout_for_template(exam_session.exam.template)
+    question_count = len(exam_session.exam.questions)
+    max_options = max(
+        (len(link.question.answers) for link in exam_session.exam.questions), default=0
+    )
+    return layout, answer_sheet_geometry(layout, question_count, max_options)
+
+
+def grade_session(session: Session, session_id: int) -> int:
+    from .grading import apply_grade
+
+    exam_session = get_session(session, session_id)
+    if exam_session is None:
+        raise ValueError(f"session {session_id} not found")
+    exam = exam_session.exam
+    graded = 0
+    for copy in exam_session.copies:
+        if not copy.key_data:
+            continue
+        result = copy.result
+        if result is None:
+            result = Result(copy_id=copy.id, answers={}, max_score=copy.key_data.get("max_score", 0.0))
+            session.add(result)
+            copy.result = result
+        if not result.answers:
+            continue
+        apply_grade(copy, result.answers, negative_points=exam.negative_points)
+        copy.status = "graded"
+        graded += 1
+    exam_session.status = "graded"
+    session.commit()
+    return graded
+
+
+def delete_session(session: Session, session_id: int) -> bool:
+    exam_session = session.get(ExamSession, session_id)
+    if exam_session is None:
+        return False
+    session.delete(exam_session)
+    session.flush()
+    return True

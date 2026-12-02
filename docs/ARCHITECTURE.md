@@ -1,0 +1,245 @@
+# Architecture
+
+SimpleTestSuite is a local-first multiple-choice test suite. It stores a question
+bank and student roster, builds per-student exam PDFs from JSON layout templates,
+and grades scanned answer sheets with optical mark recognition (OMR).
+
+- Language: Python 3.11+ (`pyproject.toml`)
+- License: GPL-3.0-or-later
+- Platform: Linux local builds; `android/` is a separate Kotlin prototype
+- Storage: one SQLite file under `STS_DATA_DIR`
+- Rendering: the `typst` Python wheel compiles in-process
+- UI: FastAPI + Jinja + a small vanilla-JS layer, bound to loopback
+
+## Runtime topology
+
+```text
+Browser (localhost:8765)
+        |
+        v
+FastAPI app (web/app.py)
+        |
+        +--> services/          business logic
+        |       |
+        |       +--> SQLAlchemy 2 --> SQLite
+        |       +--> typst wheel  --> PDF
+        |       +--> OpenCV       --> ArUco + bubble sampling
+        |       +--> segno        --> copy QR
+        |
+        +--> data_dir/
+                 simpletestsuite.sqlite3
+                 uploads/
+                 builds/
+```
+
+No queue, container, remote service or authentication. The server binds to
+`127.0.0.1` by default; changing that is the operator's responsibility.
+
+## Repository layout
+
+```text
+src/simpletestsuite/
+  config.py          Settings, paths, env overrides
+  db.py              engine, session factory, SQLite PRAGMAs
+  models.py          domain schema
+  seed.py            deterministic demo data
+  cli.py             sts entry point
+  services/
+    questions.py     question CRUD + validation
+    students.py      roster CRUD
+    imports.py       CSV import/export + ImportReport
+    exams.py         exam CRUD, ordered questions
+    sessions.py      copies, build, grade
+    scans.py         attach OMR pages to copies
+    omr.py           marker/QR/bubble reader
+    grading.py       pure grading + Result update
+    templates.py     template CRUD + built-in seeding
+    backup.py        SQLite backup/restore
+  typst/
+    layout.py        Pydantic layout + answer-sheet geometry
+    render.py        copy specs, Typst source, PDF, PNG preview
+  web/
+    app.py           application factory
+    deps.py          DB session dependency
+    templating.py    Jinja setup + flash redirect
+    routes/          dashboard, questions, students, templates, exams,
+                     sessions, settings, api
+    templates/       Jinja pages
+    static/          app.css, app.js
+  builtin_templates/default.json
+tests/               pytest suite
+android/             Compose prototype
+docs/                architecture, template format, OMR, roadmap
+```
+
+## Domain model
+
+```text
+Question 1---* Answer
+    |
+    | (ExamQuestion join: position, optional points override)
+    |
+Exam 1---* ExamQuestion *---1 Question
+ |
+ +---* Session 1---* Copy 1---0..1 Result
+ |                    |
+ |                    +---* Scan (copy_id nullable)
+ +---* Scan
+Template 1---* Exam (template_id nullable, ON DELETE SET NULL)
+Student 1---* Copy (student_id nullable, ON DELETE SET NULL)
+```
+
+| Entity | Purpose | Notable fields |
+| --- | --- | --- |
+| `Question` | Bank item | `text` (Typst markup), `kind`, `category`, `tags` JSON, `difficulty`, `points`, `explanation` |
+| `Answer` | Option | `text`, `is_correct`, `position`; unique `(question_id, position)` |
+| `Student` | Roster entry | names, `external_id`, `group_name`, `active` |
+| `Template` | Named layout | `layout` JSON, `typst_override` reserved, `builtin` |
+| `Exam` | Ordered question set | shuffle flags, `variants`, `negative_points` |
+| `ExamQuestion` | Join row | `position`, optional `points` override |
+| `Session` | One administration | `session_date`, `group_name`, `status`, `notes` |
+| `Copy` | One printed booklet | unique `code`, `seed`, `variant`, `key_data` JSON, `status`, `pdf_path` |
+| `Scan` | One uploaded page | filename, page, status, message |
+| `Result` | Grading outcome | `answers` JSON, `score`, `max_score`, `details` JSON, `manual` |
+
+No migration tool yet: `db.create_all()` creates missing tables. Schema changes
+during the alpha require a fresh development database; Alembic is a release
+blocker.
+
+## Data flow
+
+```text
+Question / Answer bank ---+
+Student roster ------------+--> Exam (ordered ExamQuestion rows,
+Template (layout JSON) ----+          shuffle flags, variants)
+                                      |
+                                      v
+                                   Session
+                                      |
+                                      v
+                        Copy rows (code, seed, variant)
+                                      |
+                                      v
+                   typst/render.py :: build_copy_specs()
+                   - seeded random.Random per copy
+                   - optional shuffle of questions and answers
+                   - per-copy key with rendered correct indices
+                                      |
+                                      v
+                   typst/layout.py :: answer_sheet_geometry()
+                   - absolute mm positions for markers, QR, labels, bubbles
+                                      |
+                                      v
+             workdir: spec.json, main.typ, markers/*.png, qr/*.png
+                                      |
+                                      v
+                   typst.compile() --> session-<id>.pdf
+                                      |
+                                      v
+                            print, fill, scan
+                                      |
+                                      v
+                   services/omr.py
+                   - ArUco marker centres -> homography -> mm space
+                   - QR decode -> Copy.code
+                   - Otsu threshold -> per-bubble fill fraction
+                                      |
+                                      v
+                   services/scans.py -> Scan rows -> Result
+                                      |
+                                      v
+                   services/grading.py -> score + per-question details
+```
+
+`render_session` persists the returned key into `Copy.key_data` and the PDF path
+into `Copy.pdf_path`. `scan_document` matches the QR code to a copy in the
+session, stores the reading in `Result.answers`, and grades immediately when the
+copy already has a key.
+
+## Rendering pipeline
+
+`render_exam(exam, session, copies, layout, output_dir)`:
+
+1. `build_copy_specs` validates the exam (questions exist, answers exist, at
+   least one correct answer per question), seeds `random.Random(copy.seed or
+   copy.id or 0)` per copy, shuffles according to the exam flags, and records the
+   correct indices in the rendered option order.
+2. `answer_sheet_geometry` validates that the layout has an answer-sheet block
+   and that the grid fits the page. It returns millimetres for markers, labels,
+   bubbles, QR and header.
+3. `_write_assets` writes four ArUco marker PNGs (`DICT_4X4_50`, IDs 0–3) and one
+   QR PNG per copy (`segno`, error level M, `micro=False`).
+4. `spec.json` stores metadata, geometry and per-copy questions. `main.typ` is
+   generated from the layout; question text is evaluated with `eval(..., mode:
+   "markup")`, so it is Typst markup.
+5. `typst.compile` writes `session-<id>.pdf` and `render_preview_png` rasterises
+   pages for the editor.
+
+### Invariants
+
+- Geometry lives in exactly one function, `answer_sheet_geometry`. Renderer and
+  OMR must consume it. Do not recompute bubble positions elsewhere.
+- The answer sheet is its own page with zero margin; positions are absolute
+  millimetres.
+- Marker IDs are fixed: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left.
+- Question count and maximum option count come from the exam.
+- The QR payload is the exact `Copy.code`.
+- The answer-sheet block always produces the final page of each copy.
+
+## OMR pipeline
+
+`services/omr.py`:
+
+1. Rasterise PDF pages at `dpi` (default 200) with `pypdfium2`, or read an image.
+2. Detect ArUco markers. Fewer than four is a hard error.
+3. Build a homography from marker centres in the photo to marker centres in
+   millimetre space, then warp to `8 px/mm`.
+4. Decode the QR with `cv2.QRCodeDetector`; fall back to the original image.
+5. Otsu-threshold the warped page and sample a disk of `0.72 * radius` at every
+   bubble centre. Fill fraction ≥ 0.32 is a mark; 0.16–0.32 is ambiguous.
+6. Group marks per question; `PageRead.answers` is `{"1": [0], ...}` using
+   rendered option indices.
+
+`services/scans.py` skips test pages in multi-page PDFs (no markers, no QR),
+records error rows for failed single pages, and matches codes to copies.
+
+## Web layer
+
+| Prefix | Responsibility |
+| --- | --- |
+| `/` | dashboard and recent sessions |
+| `/questions` | CRUD, search, CSV import/export |
+| `/students` | CRUD, search, CSV import/export |
+| `/templates` | list, duplicate, visual editor, live preview |
+| `/exams` | question picker, shuffle/variant settings |
+| `/sessions` | create, build PDF, scan upload, results, CSV |
+| `/settings` | paths, SQLite backup/restore, demo data |
+| `/api` | health, questions, session results, multipart scan (Android) |
+
+All mutating routes call the services layer and commit or roll back per request.
+The dependency `web.deps.get_db` yields one SQLAlchemy session per request.
+
+## Storage and configuration
+
+| Variable | Default | Used by |
+| --- | --- | --- |
+| `STS_DATA_DIR` | `~/.local/share/simpletestsuite` | DB, uploads, builds |
+| `STS_HOST` | `127.0.0.1` | web server |
+| `STS_PORT` | `8765` | web server |
+| `STS_LOCALE` | `en` | reserved; UI is English |
+| `STS_OMR_DPI` | `200` | scan rasterisation |
+
+Derived paths: `simpletestsuite.sqlite3`, `uploads/`, `builds/`. SQLite uses
+foreign keys, WAL (except in-memory) and `synchronous=NORMAL`.
+
+## Known gaps
+
+- No migrations; no per-copy scan image viewer or manual mark correction yet.
+- No authentication. Local-only by design; do not expose the port publicly.
+- `Template.typst_override` and `ThemeCfg.show_borders` are reserved, not read.
+- Typst content is trusted; malformed markup produces a compile error, not a
+  friendly field-level validation message.
+- Android is a prototype: no camera preview, no on-device OMR.
+- No Windows/macOS packaging and no CI.
+
+See `docs/TEMPLATE_FORMAT.md`, `docs/OMR.md` and `docs/ROADMAP.md`.

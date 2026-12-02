@@ -1,0 +1,278 @@
+"""Tests for simpletestsuite.typst.layout: model validation and sheet geometry."""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from simpletestsuite.typst.layout import (
+    AnswerSheetBlock,
+    Layout,
+    LayoutError,
+    PageCfg,
+    PAGE_SIZES_MM,
+    answer_sheet_geometry,
+    default_layout,
+    parse_layout,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_JSON = ROOT / "src/simpletestsuite/builtin_templates/default.json"
+LAYOUT_PY = ROOT / "src/simpletestsuite/typst/layout.py"
+
+# Captured at import: the last test asserts nothing in this file rewrote the source.
+LAYOUT_PY_SHA256 = hashlib.sha256(LAYOUT_PY.read_bytes()).hexdigest()
+
+
+def _default_json_dict() -> dict:
+    return json.loads(DEFAULT_JSON.read_text(encoding="utf-8"))
+
+
+def _sheet_layout(**overrides) -> Layout:
+    """Default layout with the answer-sheet block overridden."""
+    layout = default_layout()
+    layout.blocks = [
+        AnswerSheetBlock(**overrides) if b.type == "answer_sheet" else b
+        for b in layout.blocks
+    ]
+    return layout
+
+
+# --- parsing ---------------------------------------------------------------
+
+
+def test_parse_layout_accepts_default_json_text():
+    layout = parse_layout(DEFAULT_JSON.read_text(encoding="utf-8"))
+    assert isinstance(layout, Layout)
+    assert layout.page.size == "a4" and layout.page.orientation == "portrait"
+    assert layout.answer_sheet is not None
+    assert layout.answer_sheet.columns == 4
+    assert [b.type for b in layout.blocks] == [
+        "header",
+        "student_info",
+        "instructions",
+        "questions",
+        "answer_sheet",
+        "footer",
+    ]
+
+
+def test_parse_layout_accepts_default_json_dict():
+    layout = parse_layout(_default_json_dict())
+    assert isinstance(layout, Layout)
+    assert layout.block("questions") is not None
+
+
+def test_default_layout_round_trips_through_model_dump():
+    original = default_layout()
+    data = original.model_dump()
+    assert isinstance(data, dict)
+    parsed = parse_layout(data)
+    assert parsed == original
+    assert parsed.model_dump() == data
+
+
+# --- page sizes ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("size", ["a4", "a5", "letter"])
+def test_page_size_portrait(size):
+    w, h = PageCfg(size=size, orientation="portrait").size_mm()
+    assert (w, h) == PAGE_SIZES_MM[size]
+    assert w < h
+
+
+@pytest.mark.parametrize("size", ["a4", "a5", "letter"])
+def test_page_size_landscape_swaps_dimensions(size):
+    pw, ph = PageCfg(size=size, orientation="portrait").size_mm()
+    lw, lh = PageCfg(size=size, orientation="landscape").size_mm()
+    assert (lw, lh) == (ph, pw)
+
+
+def test_specific_page_sizes():
+    assert PageCfg(size="a4").size_mm() == (210.0, 297.0)
+    assert PageCfg(size="letter").size_mm() == (215.9, 279.4)
+    assert PageCfg(size="a5").size_mm() == (148.0, 210.0)
+    assert PageCfg(size="a4", orientation="landscape").size_mm() == (297.0, 210.0)
+
+
+# --- invalid layouts -------------------------------------------------------
+
+
+def test_layout_without_questions_block_raises():
+    data = _default_json_dict()
+    data["blocks"] = [b for b in data["blocks"] if b["type"] != "questions"]
+    with pytest.raises(ValueError, match="exactly one questions"):
+        parse_layout(data)
+
+
+def test_layout_with_two_questions_blocks_raises():
+    data = _default_json_dict()
+    questions = next(b for b in data["blocks"] if b["type"] == "questions")
+    data["blocks"].append(copy.deepcopy(questions))
+    with pytest.raises(ValueError, match="exactly one questions"):
+        parse_layout(data)
+
+
+def test_layout_with_two_answer_sheet_blocks_raises():
+    data = _default_json_dict()
+    sheet = next(b for b in data["blocks"] if b["type"] == "answer_sheet")
+    data["blocks"].append(copy.deepcopy(sheet))
+    with pytest.raises(ValueError, match="at most one answer_sheet"):
+        parse_layout(data)
+
+
+def test_layout_error_is_a_value_error():
+    assert issubclass(LayoutError, ValueError)
+
+
+# --- geometry: counts, markers, bounds -------------------------------------
+
+Q_COUNT, OPT_COUNT = 10, 4
+
+
+@pytest.fixture(scope="module")
+def geom() -> dict:
+    return answer_sheet_geometry(default_layout(), Q_COUNT, OPT_COUNT)
+
+
+def test_geometry_counts(geom):
+    assert len(geom["bubbles"]) == Q_COUNT * OPT_COUNT == 40
+    assert len(geom["labels"]) == Q_COUNT == 10
+    assert len(geom["markers"]) == 4
+    assert {b["question"] for b in geom["bubbles"]} == set(range(Q_COUNT))
+    assert {b["option"] for b in geom["bubbles"]} == set(range(OPT_COUNT))
+
+
+def test_geometry_markers_run_tl_tr_br_bl(geom):
+    markers = sorted(geom["markers"], key=lambda m: m["id"])
+    assert [m["id"] for m in markers] == [0, 1, 2, 3]
+    w, h = geom["page_mm"]["width"], geom["page_mm"]["height"]
+    xs = [m["x_mm"] for m in markers]
+    ys = [m["y_mm"] for m in markers]
+    assert min(xs) == markers[0]["x_mm"] == markers[3]["x_mm"]  # left pair
+    assert max(xs) == markers[1]["x_mm"] == markers[2]["x_mm"]  # right pair
+    assert min(ys) == markers[0]["y_mm"] == markers[1]["y_mm"]  # top pair
+    assert max(ys) == markers[2]["y_mm"] == markers[3]["y_mm"]  # bottom pair
+    # explicit corners
+    assert (markers[0]["x_mm"], markers[0]["y_mm"]) == (pytest.approx(17.0), pytest.approx(17.0))
+    assert markers[1]["x_mm"] == pytest.approx(w - 17.0)
+    assert markers[2]["x_mm"] == pytest.approx(w - 17.0)
+    assert markers[2]["y_mm"] == pytest.approx(h - 17.0)
+    assert markers[3]["y_mm"] == pytest.approx(h - 17.0)
+
+
+def test_geometry_every_bubble_has_radius_and_label(geom):
+    for bubble in geom["bubbles"]:
+        assert bubble["radius_mm"] > 0, bubble
+        assert isinstance(bubble["label"], str) and bubble["label"], bubble
+    # 4 options are lettered A-D on every question
+    for q in range(Q_COUNT):
+        letters = [b["label"] for b in geom["bubbles"] if b["question"] == q]
+        assert letters == ["A", "B", "C", "D"]
+
+
+def test_geometry_coordinates_inside_page_bounds(geom):
+    w, h = geom["page_mm"]["width"], geom["page_mm"]["height"]
+
+    for marker in geom["markers"]:
+        half = marker["size_mm"] / 2
+        assert 0 <= marker["x_mm"] - half and marker["x_mm"] + half <= w, marker
+        assert 0 <= marker["y_mm"] - half and marker["y_mm"] + half <= h, marker
+
+    for bubble in geom["bubbles"]:
+        r = bubble["radius_mm"]
+        assert 0 <= bubble["x_mm"] - r and bubble["x_mm"] + r <= w, bubble
+        assert 0 <= bubble["y_mm"] - r and bubble["y_mm"] + r <= h, bubble
+
+    for label in geom["labels"]:
+        assert 0 <= label["x_mm"] <= w, label
+        assert 0 <= label["y_mm"] <= h, label
+
+    qr = geom["qr"]
+    assert 0 <= qr["x_mm"] and qr["x_mm"] + qr["size_mm"] <= w, qr
+    assert 0 <= qr["y_mm"] and qr["y_mm"] + qr["size_mm"] <= h, qr
+
+    header = geom["header"]
+    assert 0 <= header["x_mm"] and header["x_mm"] + header["width_mm"] <= w, header
+    assert 0 <= header["y_mm"] and header["y_mm"] + header["height_mm"] <= h, header
+
+    grid = geom["grid"]
+    assert 0 <= grid["left_mm"] < grid["right_mm"] <= w
+    assert 0 <= grid["top_mm"] < grid["bottom_mm"] <= h
+
+
+def test_markers_inset_by_margin_plus_half_size(geom):
+    sheet = default_layout().answer_sheet
+    inset = sheet.margin_mm + sheet.marker_size_mm / 2
+    w, h = geom["page_mm"]["width"], geom["page_mm"]["height"]
+    by_id = {m["id"]: m for m in geom["markers"]}
+
+    assert by_id[0]["x_mm"] == pytest.approx(inset)  # top-left
+    assert by_id[0]["y_mm"] == pytest.approx(inset)
+    assert w - by_id[1]["x_mm"] == pytest.approx(inset)  # top-right
+    assert by_id[1]["y_mm"] == pytest.approx(inset)
+    assert w - by_id[2]["x_mm"] == pytest.approx(inset)  # bottom-right
+    assert h - by_id[2]["y_mm"] == pytest.approx(inset)
+    assert by_id[3]["x_mm"] == pytest.approx(inset)  # bottom-left
+    assert h - by_id[3]["y_mm"] == pytest.approx(inset)
+
+
+# --- geometry: overflow ----------------------------------------------------
+
+
+def test_too_many_rows_raises_layout_error():
+    # a4 portrait, 200 questions in 4 columns -> 50 rows of 8 mm = 400 mm
+    layout = default_layout()
+    assert layout.page.size == "a4" and layout.page.orientation == "portrait"
+    assert layout.answer_sheet.columns == 4
+    with pytest.raises(LayoutError, match="does not fit"):
+        answer_sheet_geometry(layout, 200, 4)
+
+
+def test_too_many_options_raises_layout_error():
+    layout = _sheet_layout(bubble_gap_mm=15.0)  # widest allowed gap
+    with pytest.raises(LayoutError, match="options do not fit"):
+        answer_sheet_geometry(layout, 12, 12)
+
+
+def test_missing_answer_sheet_raises_layout_error():
+    layout = default_layout()
+    layout.blocks = [b for b in layout.blocks if b.type != "answer_sheet"]
+    with pytest.raises(LayoutError, match="no answer_sheet"):
+        answer_sheet_geometry(layout, 10, 4)
+
+
+# --- column distribution ---------------------------------------------------
+
+
+def test_column_distribution_10_questions_4_columns(geom):
+    # 10 questions / 4 columns -> 3 rows per column, last column holds 1
+    assert geom["grid"]["columns"] == 4
+    assert geom["grid"]["rows"] == 3
+
+    columns: dict[float, list[dict]] = {}
+    for label in sorted(geom["labels"], key=lambda l: int(l["text"])):
+        columns.setdefault(label["x_mm"], []).append(label)
+
+    assert len(columns) == 4
+    counts = [len(columns[x]) for x in sorted(columns)]
+    assert counts[0] == 3, "first column must hold 3 rows"
+    assert counts[-1] == 1, "last column must hold 1 row"
+
+    # row order within a column follows the question number
+    first_x = min(columns)
+    assert [int(l["text"]) for l in columns[first_x]] == [1, 2, 3]
+    last_x = max(columns)
+    assert [int(l["text"]) for l in columns[last_x]] == [10]
+
+
+# --- guard -----------------------------------------------------------------
+
+
+def test_source_file_not_mutated_by_tests():
+    assert hashlib.sha256(LAYOUT_PY.read_bytes()).hexdigest() == LAYOUT_PY_SHA256

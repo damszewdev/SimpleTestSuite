@@ -1,0 +1,498 @@
+"""Turn an exam + layout into a printable Typst PDF.
+
+The generated document is data-driven: the layout JSON controls the flow, while
+the answer-sheet page uses absolute millimetre coordinates from
+:func:`simpletestsuite.typst.layout.answer_sheet_geometry`.  That is the same
+geometry the OMR reader samples, so printing and scanning stay aligned.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterable
+
+import cv2
+import segno
+
+from .layout import (
+    AnswerSheetBlock,
+    FooterBlock,
+    HeaderBlock,
+    InstructionsBlock,
+    Layout,
+    QuestionsBlock,
+    StudentInfoBlock,
+    answer_sheet_geometry,
+)
+
+MARKER_DICT = cv2.aruco.DICT_4X4_50
+
+
+class RenderError(RuntimeError):
+    pass
+
+
+@dataclass
+class CopySpec:
+    code: str
+    student_name: str
+    group: str
+    variant: int
+    questions: list[dict[str, Any]]
+    key: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class RenderResult:
+    pdf_path: Path
+    workdir: Path
+    keys: dict[str, dict[str, Any]]
+
+
+def _fill(template: str, values: dict[str, str]) -> str:
+    text = template
+    for key, value in values.items():
+        text = text.replace("{" + key + "}", value)
+    return text
+
+
+def _lit(value: str) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _markup(value: str) -> str:
+    return f"#eval({_lit(value)}, mode: \"markup\")"
+
+
+def _meta(meta: dict[str, str]) -> dict[str, str]:
+    return meta
+
+
+def _header_block(block: HeaderBlock, meta: dict[str, str], accent: str) -> str:
+    align = {"left": "left", "center": "center", "right": "right"}[block.align]
+    parts = [
+        f"#align({align})[",
+        f"#text(size: 17pt, weight: \"bold\")[{_markup(_fill(block.title, meta))}]",
+    ]
+    subtitle = _fill(block.subtitle, meta)
+    if subtitle:
+        parts.append(f"#linebreak()#text(size: 9pt, fill: luma(80))[{_markup(subtitle)}]")
+    if block.show_rule:
+        parts.append(f"#v(4pt)#line(length: 100%, stroke: 0.8pt + rgb({_lit(accent)}))")
+    parts.append("]")
+    return "".join(parts)
+
+
+def _student_block(block: StudentInfoBlock, meta: dict[str, str]) -> str:
+    fields = {
+        "name": ("Name", "#eval(c.student_name, mode: \"markup\")"),
+        "group": ("Group", "#eval(c.group, mode: \"markup\")"),
+        "code": ("Code", "#c.code"),
+        "date": ("Date", _markup(meta.get("date", ""))),
+        "signature": ("Signature", ""),
+    }
+    cells = []
+    for name in block.fields:
+        label, value = fields.get(name, (name.title(), ""))
+        if block.style == "box":
+            cells.append(
+                f"#box(stroke: 0.5pt, inset: 5pt, width: 100%)["
+                f"#text(size: 7pt, fill: luma(90))[{label}] #linebreak() "
+                f"{value if value else '#h(1fr)'}]"
+            )
+        else:
+            cells.append(
+                f"[#text(size: 8pt, fill: luma(90))[{label}:] "
+                f"#underline[#h(28mm)] #text(size: 8pt)[{value}]]"
+            )
+    n = max(1, min(4, block.columns))
+    columns = ", ".join(["1fr"] * n)
+    return (
+        f"#grid(columns: ({columns}), column-gutter: 5mm, row-gutter: 4mm, "
+        + ", ".join(cells)
+        + ")"
+    )
+
+
+def _instructions_block(block: InstructionsBlock) -> str:
+    return (
+        "#block(width: 100%, fill: luma(244), inset: 8pt, radius: 3pt)["
+        f"#text(weight: \"bold\", size: 9pt)[{_markup(block.title)}]"
+        f"#linebreak()#text(size: 8.5pt)[{_markup(block.text)}]]"
+    )
+
+
+def _questions_block(block: QuestionsBlock) -> str:
+    point_expr = (
+        "[#text(size: 8pt, fill: luma(110))[#q.points] #text(size: 7pt)[p]]"
+        if block.show_points
+        else "[]"
+    )
+    letter_expr = (
+        "[#text(weight: \"bold\", size: 8pt)[#o.letter]]"
+        if block.show_option_letters
+        else "[]"
+    )
+    body = (
+        "#for q in c.questions ["
+        f"#block(above: 0pt, below: {block.spacing_mm}mm)["
+        "#grid(columns: (1fr, auto), column-gutter: 6mm, "
+        "[#text(weight: \"bold\")[#q.number.] #eval(q.text, mode: \"markup\")], "
+        f"{point_expr})"
+        "#v(2pt)"
+        "#for o in q.options ["
+        "#grid(columns: (7mm, 1fr), column-gutter: 2mm, "
+        f"{letter_expr}, [#eval(o.text, mode: \"markup\")])"
+        "]"
+        "]"
+        "]"
+    )
+    if block.columns == 2:
+        return f"#columns(2, gutter: 8mm)[{body}]"
+    return body
+
+
+def _footer_content(block: FooterBlock, meta: dict[str, str]) -> str:
+    """Footer for the page template; supports ``{page}`` via the page counter."""
+
+    text = _fill(block.text, meta)
+    style = "#text(size: 7.5pt, fill: luma(90))"
+    if "{page}" in text:
+        before, after = text.split("{page}", 1)
+        body = f"{_markup(before)}#context counter(page).display(){_markup(after)}"
+    else:
+        body = _markup(text)
+    return f"align(center)[{style}[{body}]]"
+
+
+def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout: Layout) -> str:
+    page = geometry["page_mm"]
+    accent = layout.theme.accent
+    parts = [
+        f"#page(margin: 0mm, width: {page['width']:.3f}mm, height: {page['height']:.3f}mm, "
+        "footer: none)["
+    ]
+    for marker in geometry["markers"]:
+        x = marker["x_mm"] - marker["size_mm"] / 2
+        y = marker["y_mm"] - marker["size_mm"] / 2
+        parts.append(
+            f"#place(dx: {x:.3f}mm, dy: {y:.3f}mm)["
+            f"#image(\"markers/{marker['id']}.png\", width: {marker['size_mm']:.3f}mm)]"
+        )
+    header = geometry["header"]
+    qr = geometry["qr"]
+    parts.append(
+        f"#place(dx: {header['x_mm']:.3f}mm, dy: {header['y_mm']:.3f}mm)["
+        f"#text(size: 12pt, weight: \"bold\")[{_markup(block.title)}]"
+        "#linebreak()#text(size: 8pt, fill: luma(80))["
+        "#eval(c.student_name, mode: \"markup\")"
+        " #if c.group != \"\" [· #eval(c.group, mode: \"markup\")]"
+        " #if c.code != \"\" [· #c.code]"
+        "]]"
+    )
+    parts.append(
+        f"#place(dx: {qr['x_mm']:.3f}mm, dy: {qr['y_mm']:.3f}mm)["
+        f"#image(\"qr/\" + c.code + \".png\", width: {qr['size_mm']:.3f}mm)]"
+    )
+    for label in geometry["labels"]:
+        parts.append(
+            f"#place(dx: {label['x_mm']:.3f}mm, dy: {label['y_mm']:.3f}mm)["
+            f"#text(size: 7pt, weight: \"bold\")[{label['text']}]]"
+        )
+    for bubble in geometry["bubbles"]:
+        x = bubble["x_mm"] - bubble["radius_mm"]
+        y = bubble["y_mm"] - bubble["radius_mm"]
+        parts.append(
+            f"#place(dx: {x:.3f}mm, dy: {y:.3f}mm)["
+            f"#circle(radius: {bubble['radius_mm']:.3f}mm, stroke: 0.55pt + rgb({_lit(accent)}))"
+            f"#place(center + horizon)[#text(size: 4.8pt, fill: luma(40))[{bubble['label']}]]]"
+        )
+    parts.append("]")
+    return "".join(parts)
+
+
+def build_copy_specs(exam, session, copies: Iterable) -> tuple[list[CopySpec], int, int]:
+    """Materialise per-copy question order, option order and answer key."""
+
+    exam_questions = list(exam.questions)
+    if not exam_questions:
+        raise RenderError("exam has no questions")
+    max_options = 0
+    for link in exam_questions:
+        answers = list(link.question.answers)
+        if not answers:
+            raise RenderError(f"question {link.question_id} has no answers")
+        max_options = max(max_options, len(answers))
+        if not any(a.is_correct for a in answers):
+            raise RenderError(f"question {link.question_id} has no correct answer")
+
+    specs: list[CopySpec] = []
+    for copy in copies:
+        rng = random.Random(copy.seed or copy.id or 0)
+        ordered = list(exam_questions)
+        if exam.shuffle_questions:
+            rng.shuffle(ordered)
+        questions: list[dict[str, Any]] = []
+        key_questions: list[dict[str, Any]] = []
+        for number, link in enumerate(ordered, start=1):
+            answers = list(link.question.answers)
+            if exam.shuffle_answers:
+                rng.shuffle(answers)
+            correct = [i for i, answer in enumerate(answers) if answer.is_correct]
+            questions.append(
+                {
+                    "number": number,
+                    "question_id": link.question_id,
+                    "text": link.question.text,
+                    "points": float(link.effective_points),
+                    "options": [
+                        {
+                            "letter": chr(ord("A") + i) if i < 26 else str(i + 1),
+                            "text": answer.text,
+                        }
+                        for i, answer in enumerate(answers)
+                    ],
+                }
+            )
+            key_questions.append(
+                {
+                    "number": number,
+                    "question_id": link.question_id,
+                    "points": float(link.effective_points),
+                    "correct": correct,
+                    "option_count": len(answers),
+                    "original_positions": [a.position for a in answers],
+                }
+            )
+        specs.append(
+            CopySpec(
+                code=copy.code,
+                student_name=copy.student.full_name if copy.student else "",
+                group=(copy.student.group_name or "") if copy.student else "",
+                variant=copy.variant,
+                questions=questions,
+                key={
+                    "questions": key_questions,
+                    "max_score": round(sum(q["points"] for q in questions), 4),
+                },
+            )
+        )
+    return specs, len(exam_questions), max_options
+
+
+def _write_assets(workdir: Path, specs: list[CopySpec]) -> None:
+    markers = workdir / "markers"
+    qr = workdir / "qr"
+    markers.mkdir(parents=True, exist_ok=True)
+    qr.mkdir(parents=True, exist_ok=True)
+    dictionary = cv2.aruco.getPredefinedDictionary(MARKER_DICT)
+    for marker_id in range(4):
+        image = cv2.aruco.generateImageMarker(dictionary, marker_id, 400)
+        cv2.imwrite(str(markers / f"{marker_id}.png"), image)
+    for spec in specs:
+        segno.make(spec.code, error="m", micro=False).save(
+            str(qr / f"{spec.code}.png"), scale=10, border=4
+        )
+
+
+def _render_source(layout: Layout, meta: dict[str, str], geometry: dict[str, Any]) -> str:
+    width, height = layout.page.size_mm()
+    accent = layout.theme.accent
+    footer = layout.block("footer")
+    page_args = (
+        f"width: {width:.3f}mm, height: {height:.3f}mm, "
+        f"margin: {layout.page.margin_mm:.3f}mm"
+    )
+    if isinstance(footer, FooterBlock):
+        page_args += f", footer: {_footer_content(footer, meta)}"
+    lines = [
+        '#let spec = json("spec.json")',
+        f"#set page({page_args})",
+        f"#set text(font: {_lit(layout.theme.font)}, size: {layout.theme.font_size_pt:.2f}pt)",
+        "#set par(justify: false, leading: 0.62em)",
+        "#for c in spec.copies [",
+    ]
+    sheet: AnswerSheetBlock | None = None
+    for block in layout.blocks:
+        if isinstance(block, HeaderBlock):
+            lines.append(_header_block(block, meta, accent) + "#v(5pt)")
+        elif isinstance(block, StudentInfoBlock):
+            lines.append(_student_block(block, meta) + "#v(5pt)")
+        elif isinstance(block, InstructionsBlock):
+            lines.append(_instructions_block(block) + "#v(6pt)")
+        elif isinstance(block, QuestionsBlock):
+            lines.append(_questions_block(block) + "#v(4pt)")
+        elif isinstance(block, AnswerSheetBlock):
+            sheet = block
+        elif block.type == "page_break":
+            lines.append("#pagebreak()")
+    if sheet is not None:
+        lines.append("#pagebreak()")
+        lines.append(_answer_sheet_page(sheet, geometry, layout))
+    lines.append("]")
+    return "\n".join(lines)
+
+
+def render_exam(
+    exam,
+    session,
+    copies: list,
+    layout: Layout,
+    output_dir: str | Path,
+    *,
+    title: str | None = None,
+) -> RenderResult:
+    specs, question_count, max_options = build_copy_specs(exam, session, copies)
+    geometry = answer_sheet_geometry(layout, question_count, max_options)
+
+    output_dir = Path(output_dir)
+    workdir = output_dir / f"session-{session.id}"
+    workdir.mkdir(parents=True, exist_ok=True)
+    _write_assets(workdir, specs)
+
+    meta = {
+        "exam_title": title or exam.title,
+        "session_name": session.name,
+        "date": session.session_date.isoformat(),
+        "page": "1",
+    }
+    spec = {
+        "meta": meta,
+        "geometry": geometry,
+        "copies": [
+            {
+                "code": s.code,
+                "student_name": s.student_name,
+                "group": s.group,
+                "variant": s.variant,
+                "exam_title": meta["exam_title"],
+                "session_name": meta["session_name"],
+                "date": meta["date"],
+                "questions": s.questions,
+            }
+            for s in specs
+        ],
+    }
+    (workdir / "spec.json").write_text(
+        json.dumps(spec, ensure_ascii=False, indent=1), "utf-8"
+    )
+
+    source = _render_source(layout, meta, geometry)
+    (workdir / "main.typ").write_text(source, "utf-8")
+    pdf_path = output_dir / f"session-{session.id}.pdf"
+    try:
+        import typst
+
+        typst.compile(str(workdir / "main.typ"), output=str(pdf_path), root=str(workdir))
+    except Exception as exc:  # pragma: no cover - surfaced to the UI
+        raise RenderError(f"Typst compilation failed: {exc}") from exc
+
+    return RenderResult(
+        pdf_path=pdf_path,
+        workdir=workdir,
+        keys={s.code: s.key for s in specs},
+    )
+
+
+def render_layout_preview(
+    layout: Layout,
+    output_dir: str | Path,
+    *,
+    question_count: int = 10,
+    max_options: int = 4,
+    code: str = "PREVIEW-0001",
+) -> Path:
+    """Compile a layout with sample content for the visual editor.
+
+    No database rows are involved, so the editor can preview unsaved changes.
+    """
+
+    from datetime import date
+
+    geometry = answer_sheet_geometry(layout, question_count, max_options)
+    sample = [
+        "Which expression equals $x^2 + 2x + 1$?",
+        "What is the capital of France?",
+        "Which organ pumps blood through the body?",
+        "What is the value of $\\pi$ rounded to two decimals?",
+        "Which process do plants use to make sugar?",
+    ]
+    questions = []
+    for index in range(question_count):
+        questions.append(
+            {
+                "number": index + 1,
+                "question_id": index + 1,
+                "text": sample[index % len(sample)],
+                "points": 1.0 + (index % 3),
+                "options": [
+                    {
+                        "letter": chr(ord("A") + option),
+                        "text": f"Sample option {chr(ord('A') + option)} for question {index + 1}",
+                    }
+                    for option in range(max_options)
+                ],
+            }
+        )
+    output_dir = Path(output_dir)
+    workdir = output_dir / "preview"
+    workdir.mkdir(parents=True, exist_ok=True)
+    spec_copy = CopySpec(code=code, student_name="Sample Student", group="1A", variant=0, questions=questions)
+    _write_assets(workdir, [spec_copy])
+    meta = {
+        "exam_title": "Preview exam",
+        "session_name": "Preview session",
+        "date": date.today().isoformat(),
+        "page": "1",
+    }
+    spec = {
+        "meta": meta,
+        "geometry": geometry,
+        "copies": [
+            {
+                "code": code,
+                "student_name": spec_copy.student_name,
+                "group": spec_copy.group,
+                "variant": 0,
+                "exam_title": meta["exam_title"],
+                "session_name": meta["session_name"],
+                "date": meta["date"],
+                "questions": questions,
+            }
+        ],
+    }
+    (workdir / "spec.json").write_text(
+        json.dumps(spec, ensure_ascii=False, indent=1), "utf-8"
+    )
+    (workdir / "main.typ").write_text(_render_source(layout, meta, geometry), "utf-8")
+    pdf_path = workdir / "preview.pdf"
+    try:
+        import typst
+
+        typst.compile(str(workdir / "main.typ"), output=str(pdf_path), root=str(workdir))
+    except Exception as exc:  # pragma: no cover - surfaced to the editor
+        raise RenderError(f"Typst compilation failed: {exc}") from exc
+    return pdf_path
+
+
+def render_preview_png(pdf_path: str | Path, page: int = 0, dpi: int = 110) -> bytes:
+    """Render one PDF page to PNG bytes for the layout editor."""
+
+    import numpy as np
+    import pypdfium2 as pdfium
+
+    pdf = pdfium.PdfDocument(str(pdf_path))
+    if page < 0 or page >= len(pdf):
+        raise RenderError(f"page {page} out of range (document has {len(pdf)} pages)")
+    bitmap = pdf[page].render(scale=dpi / 72.0)
+    array = bitmap.to_numpy()
+    if array.ndim == 3 and array.shape[2] == 4:
+        array = array[:, :, :3]
+    bgr = cv2.cvtColor(array, cv2.COLOR_RGB2BGR) if array.ndim == 3 else array
+    ok, buffer = cv2.imencode(".png", bgr)
+    if not ok:
+        raise RenderError("could not encode preview")
+    return buffer.tobytes()

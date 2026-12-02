@@ -1,0 +1,51 @@
+"""Runtime configuration.
+
+Everything is local by default: the server binds to 127.0.0.1 and all state
+lives under ``data_dir`` (``$STS_DATA_DIR`` or ``~/.local/share/simpletestsuite``).
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+APP_NAME = "SimpleTestSuite"
+
+
+def _env_path(name: str, default: Path) -> Path:
+    raw = os.environ.get(name)
+    return Path(raw).expanduser() if raw else default
+
+
+@dataclass(frozen=True)
+class Settings:
+    data_dir: Path = field(
+        default_factory=lambda: _env_path(
+            "STS_DATA_DIR", Path.home() / ".local" / "share" / "simpletestsuite"
+        )
+    )
+    host: str = field(default_factory=lambda: os.environ.get("STS_HOST", "127.0.0.1"))
+    port: int = field(default_factory=lambda: int(os.environ.get("STS_PORT", "8765")))
+    default_locale: str = field(default_factory=lambda: os.environ.get("STS_LOCALE", "en"))
+    omr_dpi: int = field(default_factory=lambda: int(os.environ.get("STS_OMR_DPI", "200")))
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "simpletestsuite.sqlite3"
+
+    @property
+    def uploads_dir(self) -> Path:
+        return self.data_dir / "uploads"
+
+    @property
+    def builds_dir(self) -> Path:
+        return self.data_dir / "builds"
+
+    def ensure_dirs(self) -> None:
+        for path in (self.data_dir, self.uploads_dir, self.builds_dir):
+            path.mkdir(parents=True, exist_ok=True)
+
+
+def get_settings() -> Settings:
+    return Settings()

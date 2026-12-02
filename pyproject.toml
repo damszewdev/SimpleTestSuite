@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simpletestsuite"
+version = "0.1.0"
+description = "Multiple-choice test suite: Typst templates, question bank, OMR grading"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "SimpleTestSuite contributors" }]
+keywords = ["education", "multiple-choice", "omr", "typst", "exams"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Web Environment",
+  "Programming Language :: Python :: 3",
+  "Topic :: Education",
+]
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "jinja2>=3.1",
+  "sqlalchemy>=2.0",
+  "pydantic>=2.7",
+  "python-multipart>=0.0.9",
+  "opencv-python-headless>=4.10",
+  "pypdfium2>=4.30",
+  "segno>=1.6",
+  "typst>=0.13",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[project.scripts]
+sts = "simpletestsuite.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/damszewdev/SimpleTestSuite"
+Repository = "https://github.com/damszewdev/SimpleTestSuite"
+Issues = "https://github.com/damszewdev/SimpleTestSuite/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+simpletestsuite = [
+  "typst/assets/*.typ",
+  "builtin_templates/*.json",
+  "web/templates/*.html",
+  "web/templates/*/*.html",
+  "web/static/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

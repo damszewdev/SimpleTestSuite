@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Questions · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Question bank</p>
+    <h1>Questions</h1>
+    <p class="lede">{{ questions|length }} question{{ '' if questions|length == 1 else 's' }} shown. Text is Typst markup, so math is written as <code>$x^2$</code>.</p>
+  </div>
+  <div class="actions">
+    <a class="btn primary" href="/questions/new">New question</a>
+    <a class="btn" href="/questions/import">Import CSV</a>
+    <a class="btn" href="/questions/export.csv">Export CSV</a>
+  </div>
+</section>
+
+<form class="toolbar" method="get" action="/questions">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search text or category">
+  <select name="category">
+    <option value="">All categories</option>
+    {% for item in categories %}
+      <option value="{{ item }}" {{ 'selected' if item == category else '' }}>{{ item }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit">Filter</button>
+  {% if q or category %}<a class="link" href="/questions">Clear</a>{% endif %}
+</form>
+
+{% if questions %}
+<div class="table-wrap">
+<table class="table">
+  <thead>
+    <tr><th>Question</th><th>Category</th><th>Tags</th><th>Points</th><th>Answers</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for question in questions %}
+    <tr>
+      <td>
+        <a class="strong" href="/questions/{{ question.id }}/edit">{{ question.text|truncate(90) }}</a>
+        {% if question.kind == 'multiple' %}<span class="pill">multiple</span>{% endif %}
+      </td>
+      <td class="muted">{{ question.category or "—" }}</td>
+      <td>
+        {% for tag in question.tags or [] %}<span class="pill">{{ tag }}</span>{% endfor %}
+      </td>
+      <td class="num">{{ question.points }}</td>
+      <td class="num">{{ question.answers|length }}</td>
+      <td class="row-actions">
+        <a class="btn small" href="/questions/{{ question.id }}/edit">Edit</a>
+        <form method="post" action="/questions/{{ question.id }}/delete" data-confirm="Delete this question?">
+          <button class="btn small danger" type="submit">Delete</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>No questions found</h2>
+  <p>Add a question, import a CSV, or load the demo data from Settings.</p>
+  <a class="btn primary" href="/questions/new">Add the first question</a>
+</div>
+{% endif %}
+{% endblock %}

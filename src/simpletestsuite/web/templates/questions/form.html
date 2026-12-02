@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit question' if question else 'New question' }} · {{ app_name }}{% endblock %}
+{% block content %}
+{% set answers = form.get('answers') if form and form.get('answers') else [] %}
+{% if not answers %}
+  {% set answers = [{'text': '', 'is_correct': false}, {'text': '', 'is_correct': false}, {'text': '', 'is_correct': false}, {'text': '', 'is_correct': false}] %}
+{% endif %}
+{% set tags_value = form.get('tags', '') %}
+{% if tags_value is not string %}{% set tags_value = tags_value|join(', ') %}{% endif %}
+
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Question bank</p>
+    <h1>{{ 'Edit question' if question else 'New question' }}</h1>
+    <p class="lede">Write the prompt in Typst markup. Inline math uses <code>$...$</code>.</p>
+  </div>
+  <a class="link" href="/questions">Back to questions</a>
+</section>
+
+{% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
+
+<form method="post" class="form card" action="{{ '/questions/%s/edit'|format(question.id) if question else '/questions/new' }}">
+  <div class="field">
+    <label for="text">Question text</label>
+    <textarea id="text" name="text" rows="4" required>{{ form.get('text', '') }}</textarea>
+    <p class="hint">Example: <code>What is the derivative of $x^2$?</code></p>
+  </div>
+
+  <div class="grid three">
+    <div class="field">
+      <label for="kind">Answer mode</label>
+      <select id="kind" name="kind">
+        <option value="single" {{ 'selected' if form.get('kind', 'single') == 'single' else '' }}>Single correct answer</option>
+        <option value="multiple" {{ 'selected' if form.get('kind') == 'multiple' else '' }}>Multiple correct answers</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="category">Category</label>
+      <input id="category" name="category" value="{{ form.get('category', '') }}" placeholder="math">
+    </div>
+    <div class="field">
+      <label for="tags">Tags</label>
+      <input id="tags" name="tags" value="{{ tags_value }}" placeholder="algebra, derivatives">
+    </div>
+  </div>
+
+  <div class="grid three">
+    <div class="field">
+      <label for="difficulty">Difficulty (1–5)</label>
+      <input id="difficulty" type="number" name="difficulty" min="1" max="5" value="{{ form.get('difficulty', 1) }}">
+    </div>
+    <div class="field">
+      <label for="points">Points</label>
+      <input id="points" type="number" name="points" min="0" step="0.25" value="{{ form.get('points', 1) }}">
+    </div>
+    <div class="field">
+      <label for="external_id">External ID</label>
+      <input id="external_id" name="external_id" value="{{ form.get('external_id') or '' }}" placeholder="optional">
+    </div>
+  </div>
+
+  <fieldset class="answers">
+    <legend>Answers</legend>
+    <p class="hint">Tick every correct answer. A single-answer question needs exactly one tick.</p>
+    <div id="answer-rows">
+      {% for answer in answers %}
+      <div class="answer-row">
+        <span class="answer-letter">{{ 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[loop.index0] }}</span>
+        <input name="answer_text" value="{{ answer.text }}" placeholder="Answer text (Typst markup)">
+        <label class="check"><input type="checkbox" name="answer_correct" value="{{ loop.index0 }}" {{ 'checked' if answer.is_correct else '' }}> correct</label>
+        <button class="btn small ghost remove-answer" type="button" aria-label="Remove answer">Remove</button>
+      </div>
+      {% endfor %}
+    </div>
+    <button class="btn small" type="button" id="add-answer">Add answer</button>
+  </fieldset>
+
+  <div class="field">
+    <label for="explanation">Explanation</label>
+    <textarea id="explanation" name="explanation" rows="2" placeholder="Shown in the question bank, not on the test.">{{ form.get('explanation') or '' }}</textarea>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn primary" type="submit">{{ 'Save question' if question else 'Create question' }}</button>
+    <a class="btn" href="/questions">Cancel</a>
+  </div>
+</form>
+
+<template id="answer-row-template">
+  <div class="answer-row">
+    <span class="answer-letter"></span>
+    <input name="answer_text" placeholder="Answer text (Typst markup)">
+    <label class="check"><input type="checkbox" name="answer_correct"> correct</label>
+    <button class="btn small ghost remove-answer" type="button">Remove</button>
+  </div>
+</template>
+{% endblock %}

@@ -1,0 +1,245 @@
+# Template format
+
+A template is a JSON document validated by the Pydantic models in
+`src/simpletestsuite/typst/layout.py`. The same document drives Typst rendering
+(`typst/render.py`) and, through `answer_sheet_geometry`, the millimetre
+coordinates that OMR will sample.
+
+Status: validation, rendering, geometry, database storage and the visual editor
+are implemented. Built-in templates are seeded from
+`src/simpletestsuite/builtin_templates/` on `sts init` and when the web app
+starts. The editor is at `/templates/{id}/editor`; it edits the common knobs and
+saves a full layout document. There is no template import/export UI yet, but
+templates can be duplicated from the list page.
+
+## Validation rules
+
+- Unknown keys are rejected (`extra="forbid"`), at every level.
+- `blocks` must contain exactly one `questions` block.
+- At most one `header` block and at most one `answer_sheet` block.
+- Block order is preserved for content blocks, but `answer_sheet` is always
+  emitted as the final page, after an automatic page break. Its position in the
+  `blocks` list only affects validation, not page order.
+- `version` is an integer and is currently informational; no migration logic
+  reads it.
+
+Parsing entry points: `parse_layout(dict | str)` and `Layout.model_validate`.
+Validation failures raise Pydantic `ValidationError`; geometry failures raise
+`LayoutError`.
+
+## Top level
+
+| Key | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `version` | integer | `1` | Informational |
+| `page` | object | see below | Content pages |
+| `theme` | object | see below | Font, size, accent |
+| `blocks` | array | required | Ordered content blocks |
+
+### `page`
+
+| Key | Type | Default | Allowed |
+| --- | --- | --- | --- |
+| `size` | string | `"a4"` | `a4`, `a5`, `letter` |
+| `orientation` | string | `"portrait"` | `portrait`, `landscape` |
+| `margin_mm` | number | `15.0` | 4 to 60 |
+
+Page dimensions: A4 210 x 297 mm, A5 148 x 210 mm, Letter 215.9 x 279.4 mm.
+Landscape swaps width and height. `page.margin_mm` affects content pages only;
+it does not affect answer-sheet geometry.
+
+### `theme`
+
+| Key | Type | Default | Allowed |
+| --- | --- | --- | --- |
+| `font` | string | `"Libertinus Serif"` | Any font available to Typst |
+| `font_size_pt` | number | `10.0` | 6 to 18 |
+| `accent` | string | `"#1f4e79"` | Exactly `#rrggbb` |
+| `show_borders` | boolean | `true` | Accepted but not read by the renderer yet |
+
+## Blocks
+
+Every block has a `type` discriminator. Fields not listed use the default shown.
+
+### `header`
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `title` | string | `"{exam_title}"` |
+| `subtitle` | string | `"{session_name} · {date}"` |
+| `align` | string | `"center"` (`left`, `center`, `right`) |
+| `show_rule` | boolean | `true` |
+
+### `student_info`
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `fields` | array | `["name", "group", "code"]` |
+| `style` | string | `"line"` (`line`, `box`) |
+| `columns` | integer | `3` (1 to 4) |
+
+Allowed field names: `name`, `group`, `code`, `date`, `signature`.
+
+### `instructions`
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `title` | string | `"Instructions"` |
+| `text` | string | instruction sentence |
+
+### `questions`
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `columns` | integer | `1` (1 to 2) |
+| `show_points` | boolean | `true` |
+| `show_option_letters` | boolean | `true` |
+| `spacing_mm` | number | `4.0` (1 to 15) |
+
+### `answer_sheet`
+
+| Key | Type | Default | Allowed |
+| --- | --- | --- | --- |
+| `title` | string | `"Answer sheet"` | |
+| `columns` | integer | `4` | 1 to 8 |
+| `bubble_radius_mm` | number | `1.9` | 1 to 4 |
+| `bubble_gap_mm` | number | `7.0` | 4 to 15 |
+| `row_gap_mm` | number | `8.0` | 4 to 20 |
+| `margin_mm` | number | `12.0` | 5 to 30 |
+| `marker_size_mm` | number | `10.0` | 6 to 20 |
+| `show_name` | boolean | `true` | |
+| `show_code` | boolean | `true` | |
+
+`show_name` and `show_code` currently only change the reserved header height
+(20 mm when either is true, 4 mm otherwise). The rendered answer-sheet header
+always prints student name, group, and copy code; no code path hides them yet.
+
+### `footer`
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `text` | string | `"{exam_title} · page {page}"` |
+
+### `page_break`
+
+No fields. Emits an explicit Typst page break. The answer sheet already emits
+its own break, so an explicit `page_break` immediately before `answer_sheet`
+adds a second break.
+
+## Placeholder and markup behaviour
+
+`{exam_title}`, `{session_name}`, and `{date}` are replaced in header and footer
+strings by `render._fill`. `{page}` is handled only in the footer, via the Typst
+page counter. Unknown placeholders are left as literal text.
+
+Question text, answer text, header strings, instructions, and footer strings are
+inserted into Typst through `#eval(json_string, mode: "markup")`. They are
+therefore Typst markup, not escaped plain text. No sanitisation layer exists; a
+stray `#`, `$`, or unmatched bracket in imported content can break compilation.
+The intended fix is a services-layer escaping/validation step (planned).
+
+## Answer-sheet geometry
+
+`answer_sheet_geometry(layout, question_count, max_options)` computes absolute
+millimetres:
+
+- Four markers, `marker_size_mm` square, centred at inset
+  `margin_mm + marker_size_mm / 2` from each page edge.
+- A QR square of 18 mm at the top right, below the marker.
+- A grid between `left = margin_mm + marker_size_mm + 5`,
+  `right = page_width - margin_mm - marker_size_mm - 5`, with similar top and
+  bottom insets and a 20 mm (or 4 mm) header.
+- `rows = ceil(question_count / columns)`. Questions fill one column
+  top-to-bottom before the next column starts.
+- Bubble centres sit on the row baseline, after a fixed 9 mm question-number
+  label, spaced by `bubble_gap_mm`.
+
+With the example below on A4 (sheet margin 12 mm, marker 10 mm), the grid spans
+x 27 to 183 mm and y 48 to 269 mm. At `columns: 4`, `row_gap_mm: 8`, that allows
+at most 27 rows, or 108 questions, and at most 4 options per question
+(4 options need 24.8 mm of the 28 mm usable column width; 5 options need
+31.8 mm and raise `LayoutError`). These limits change with page size, column
+count, gaps, and radii. The error messages state the required and available
+millimetres.
+
+## Valid example
+
+This is accepted by `parse_layout` and contains the blocks `render_exam` expects.
+
+```json
+{
+  "version": 1,
+  "page": {
+    "size": "a4",
+    "orientation": "portrait",
+    "margin_mm": 15
+  },
+  "theme": {
+    "font": "Libertinus Serif",
+    "font_size_pt": 10,
+    "accent": "#1f4e79",
+    "show_borders": true
+  },
+  "blocks": [
+    {
+      "type": "header",
+      "title": "{exam_title}",
+      "subtitle": "{session_name} · {date}",
+      "align": "center",
+      "show_rule": true
+    },
+    {
+      "type": "student_info",
+      "fields": ["name", "group", "code"],
+      "style": "line",
+      "columns": 3
+    },
+    {
+      "type": "instructions",
+      "title": "Instructions",
+      "text": "Fill in exactly one bubble per question with a dark pen."
+    },
+    {
+      "type": "questions",
+      "columns": 1,
+      "show_points": true,
+      "show_option_letters": true,
+      "spacing_mm": 4
+    },
+    {
+      "type": "answer_sheet",
+      "columns": 4,
+      "bubble_radius_mm": 1.9,
+      "bubble_gap_mm": 7,
+      "row_gap_mm": 8,
+      "margin_mm": 12,
+      "marker_size_mm": 10,
+      "show_name": true,
+      "show_code": true,
+      "title": "Answer sheet"
+    },
+    {
+      "type": "footer",
+      "text": "{exam_title} · page {page}"
+    }
+  ]
+}
+```
+
+To add an explicit break between sections, insert `{"type": "page_break"}` as a
+list element. To use two-column questions, set `"columns": 2` in the `questions`
+block.
+
+## Common failures
+
+| Symptom | Cause |
+| --- | --- |
+| `layout must contain exactly one questions block` | Missing or duplicated `questions` |
+| `layout may contain at most one answer_sheet block` | Duplicated sheet |
+| `accent must be a #rrggbb colour` | Bad hex value |
+| `answer sheet does not fit: ...` | Too many questions for rows/page |
+| `answer sheet options do not fit in a column` | Too many options or gaps too wide |
+| Typst compilation error | Invalid Typst markup in text fields, or generated-source defects; a missing font may only warn |
+
+Changing the schema means editing the models in `layout.py`, the renderer in
+`render.py`, this document, and the example above in the same change.

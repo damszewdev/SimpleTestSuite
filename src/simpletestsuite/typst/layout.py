@@ -1,0 +1,297 @@
+"""Template layout model and answer-sheet geometry.
+
+A template is a JSON document (validated by :class:`Layout`) that describes the
+page, theme and an ordered list of blocks.  The same layout is used twice:
+
+* ``services.render`` turns it into Typst source;
+* :func:`answer_sheet_geometry` turns the answer-sheet block into millimetre
+  coordinates that both Typst and the OMR reader use.
+
+Keeping geometry in one place is what makes scanning work: the printed bubbles
+and the sampled bubbles can never drift apart.
+"""
+
+from __future__ import annotations
+
+from math import ceil
+from typing import Annotated, Literal, Union
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+PAGE_SIZES_MM: dict[str, tuple[float, float]] = {
+    "a4": (210.0, 297.0),
+    "a5": (148.0, 210.0),
+    "letter": (215.9, 279.4),
+}
+
+OPTION_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+class LayoutError(ValueError):
+    """Raised when a layout cannot be rendered or scanned."""
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class PageCfg(_Model):
+    size: Literal["a4", "a5", "letter"] = "a4"
+    orientation: Literal["portrait", "landscape"] = "portrait"
+    margin_mm: float = Field(default=15.0, ge=4.0, le=60.0)
+
+    def size_mm(self) -> tuple[float, float]:
+        width, height = PAGE_SIZES_MM[self.size]
+        if self.orientation == "landscape":
+            return height, width
+        return width, height
+
+
+class ThemeCfg(_Model):
+    font: str = "Libertinus Serif"
+    font_size_pt: float = Field(default=10.0, ge=6.0, le=18.0)
+    accent: str = "#1f4e79"
+    show_borders: bool = True
+
+    @field_validator("accent")
+    @classmethod
+    def _hex_colour(cls, value: str) -> str:
+        value = value.strip()
+        if not (len(value) == 7 and value.startswith("#")):
+            raise ValueError("accent must be a #rrggbb colour")
+        int(value[1:], 16)
+        return value
+
+
+class HeaderBlock(_Model):
+    type: Literal["header"] = "header"
+    title: str = "{exam_title}"
+    subtitle: str = "{session_name} · {date}"
+    align: Literal["left", "center", "right"] = "center"
+    show_rule: bool = True
+
+
+class StudentInfoBlock(_Model):
+    type: Literal["student_info"] = "student_info"
+    fields: list[Literal["name", "group", "code", "date", "signature"]] = [
+        "name",
+        "group",
+        "code",
+    ]
+    style: Literal["line", "box"] = "line"
+    columns: int = Field(default=3, ge=1, le=4)
+
+
+class InstructionsBlock(_Model):
+    type: Literal["instructions"] = "instructions"
+    title: str = "Instructions"
+    text: str = "Fill in one bubble per question. Use a dark pen. Do not fold the sheet."
+
+
+class QuestionsBlock(_Model):
+    type: Literal["questions"] = "questions"
+    columns: int = Field(default=1, ge=1, le=2)
+    show_points: bool = True
+    show_option_letters: bool = True
+    spacing_mm: float = Field(default=4.0, ge=1.0, le=15.0)
+
+
+class AnswerSheetBlock(_Model):
+    type: Literal["answer_sheet"] = "answer_sheet"
+    columns: int = Field(default=4, ge=1, le=8)
+    bubble_radius_mm: float = Field(default=1.9, ge=1.0, le=4.0)
+    bubble_gap_mm: float = Field(default=7.0, ge=4.0, le=15.0)
+    row_gap_mm: float = Field(default=8.0, ge=4.0, le=20.0)
+    margin_mm: float = Field(default=12.0, ge=5.0, le=30.0)
+    marker_size_mm: float = Field(default=10.0, ge=6.0, le=20.0)
+    show_name: bool = True
+    show_code: bool = True
+    title: str = "Answer sheet"
+
+
+class FooterBlock(_Model):
+    type: Literal["footer"] = "footer"
+    text: str = "{exam_title} · page {page}"
+
+
+class PageBreakBlock(_Model):
+    type: Literal["page_break"] = "page_break"
+
+
+Block = Annotated[
+    Union[
+        HeaderBlock,
+        StudentInfoBlock,
+        InstructionsBlock,
+        QuestionsBlock,
+        AnswerSheetBlock,
+        FooterBlock,
+        PageBreakBlock,
+    ],
+    Field(discriminator="type"),
+]
+
+
+class Layout(_Model):
+    version: int = 1
+    page: PageCfg = Field(default_factory=PageCfg)
+    theme: ThemeCfg = Field(default_factory=ThemeCfg)
+    blocks: list[Block]
+
+    @model_validator(mode="after")
+    def _check_blocks(self) -> "Layout":
+        types = [b.type for b in self.blocks]
+        if types.count("questions") != 1:
+            raise ValueError("layout must contain exactly one questions block")
+        if types.count("answer_sheet") > 1:
+            raise ValueError("layout may contain at most one answer_sheet block")
+        if types.count("header") > 1:
+            raise ValueError("layout may contain at most one header block")
+        return self
+
+    def block(self, kind: str) -> Block | None:
+        return next((b for b in self.blocks if b.type == kind), None)
+
+    @property
+    def answer_sheet(self) -> AnswerSheetBlock | None:
+        block = self.block("answer_sheet")
+        return block if isinstance(block, AnswerSheetBlock) else None
+
+
+def default_layout() -> Layout:
+    return Layout(
+        page=PageCfg(),
+        theme=ThemeCfg(),
+        blocks=[
+            HeaderBlock(),
+            StudentInfoBlock(),
+            InstructionsBlock(),
+            QuestionsBlock(),
+            PageBreakBlock(),
+            AnswerSheetBlock(),
+            FooterBlock(),
+        ],
+    )
+
+
+def parse_layout(data: dict | str) -> Layout:
+    if isinstance(data, str):
+        return Layout.model_validate_json(data)
+    return Layout.model_validate(data)
+
+
+def _r(value: float) -> float:
+    return round(value, 3)
+
+
+def answer_sheet_geometry(
+    layout: Layout,
+    question_count: int,
+    max_options: int,
+) -> dict:
+    """Compute absolute millimetre geometry for the answer sheet page.
+
+    The sheet is its own page.  Four ArUco markers sit in the corners and the
+    OMR reader maps a photo onto this coordinate system using their centres.
+    """
+
+    sheet = layout.answer_sheet
+    if sheet is None:
+        raise LayoutError("layout has no answer_sheet block")
+    if question_count < 1:
+        raise LayoutError("answer sheet needs at least one question")
+    if max_options < 1:
+        raise LayoutError("answer sheet needs at least one option")
+
+    page_w, page_h = layout.page.size_mm()
+    m = sheet.margin_mm
+    s = sheet.marker_size_mm
+    r = sheet.bubble_radius_mm
+    header_h = 20.0 if (sheet.show_name or sheet.show_code) else 4.0
+
+    markers = [
+        {"id": 0, "x_mm": _r(m + s / 2), "y_mm": _r(m + s / 2), "size_mm": s},
+        {"id": 1, "x_mm": _r(page_w - m - s / 2), "y_mm": _r(m + s / 2), "size_mm": s},
+        {"id": 2, "x_mm": _r(page_w - m - s / 2), "y_mm": _r(page_h - m - s / 2), "size_mm": s},
+        {"id": 3, "x_mm": _r(m + s / 2), "y_mm": _r(page_h - m - s / 2), "size_mm": s},
+    ]
+
+    left = m + s + 5.0
+    right = page_w - m - s - 5.0
+    top = m + s + 6.0 + header_h
+    bottom = page_h - m - s - 6.0
+    if right <= left or bottom <= top:
+        raise LayoutError("answer sheet margins leave no room for the grid")
+
+    rows = ceil(question_count / sheet.columns)
+    grid_height = rows * sheet.row_gap_mm
+    if grid_height > bottom - top:
+        raise LayoutError(
+            "answer sheet does not fit: "
+            f"{question_count} questions in {sheet.columns} columns needs "
+            f"{grid_height:.1f} mm but only {bottom - top:.1f} mm is available; "
+            "increase columns, reduce row_gap_mm or use a larger page"
+        )
+
+    col_width = (right - left) / sheet.columns
+    label_width = 9.0
+    option_span = (max_options - 1) * sheet.bubble_gap_mm + 2 * r
+    if option_span > col_width - label_width - 2.0:
+        raise LayoutError(
+            "answer sheet options do not fit in a column: "
+            f"need {option_span:.1f} mm, have {col_width - label_width - 2.0:.1f} mm; "
+            "reduce bubble_gap_mm, bubble_radius_mm or columns"
+        )
+
+    bubbles: list[dict] = []
+    labels: list[dict] = []
+    for index in range(question_count):
+        column = index // rows
+        row = index % rows
+        x0 = left + column * col_width
+        y = top + row * sheet.row_gap_mm
+        labels.append(
+            {"x_mm": _r(x0), "y_mm": _r(y), "text": str(index + 1), "kind": "question"}
+        )
+        for option in range(max_options):
+            x = x0 + label_width + r + option * sheet.bubble_gap_mm
+            bubbles.append(
+                {
+                    "question": index,
+                    "option": option,
+                    "x_mm": _r(x),
+                    "y_mm": _r(y),
+                    "radius_mm": r,
+                    "label": OPTION_LABELS[option] if option < len(OPTION_LABELS) else str(option + 1),
+                }
+            )
+
+    qr_size = 18.0
+    qr = {
+        "x_mm": _r(right - qr_size),
+        "y_mm": _r(m + s + 3.0),
+        "size_mm": qr_size,
+    }
+    header = {
+        "x_mm": _r(left),
+        "y_mm": _r(m + s + 3.0),
+        "width_mm": _r(right - left),
+        "height_mm": header_h,
+    }
+
+    return {
+        "page_mm": {"width": _r(page_w), "height": _r(page_h)},
+        "markers": markers,
+        "bubbles": bubbles,
+        "labels": labels,
+        "qr": qr,
+        "header": header,
+        "grid": {
+            "left_mm": _r(left),
+            "right_mm": _r(right),
+            "top_mm": _r(top),
+            "bottom_mm": _r(bottom),
+            "columns": sheet.columns,
+            "rows": rows,
+        },
+    }

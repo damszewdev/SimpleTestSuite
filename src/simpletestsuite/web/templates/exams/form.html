@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit exam' if exam else 'New exam' }} · {{ app_name }}{% endblock %}
+{% block content %}
+{% set v = values or {} %}
+{% set shuffle_q = v.get('shuffle_questions', 'on' if (not exam or exam.shuffle_questions) else '') %}
+{% set shuffle_a = v.get('shuffle_answers', 'on' if (not exam or exam.shuffle_answers) else '') %}
+{% set selected_template = v.get('template_id', exam.template_id if exam else '')|string %}
+
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Assembly</p>
+    <h1>{{ 'Edit exam' if exam else 'New exam' }}</h1>
+    <p class="lede">Pick questions, choose a template, and decide how many variants to print.</p>
+  </div>
+  <a class="link" href="/exams">Back to exams</a>
+</section>
+
+{% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
+
+<form method="post" class="form" action="{{ '/exams/%s/edit'|format(exam.id) if exam else '/exams/new' }}">
+  <div class="card">
+    <div class="grid two">
+      <div class="field">
+        <label for="title">Title</label>
+        <input id="title" name="title" required value="{{ v.get('title', exam.title if exam else '') }}">
+      </div>
+      <div class="field">
+        <label for="template_id">Template</label>
+        <select id="template_id" name="template_id">
+          <option value="">Default layout</option>
+          {% for template in templates %}
+            <option value="{{ template.id }}" {{ 'selected' if template.id|string == selected_template else '' }}>{{ template.name }}{{ ' (built-in)' if template.builtin else '' }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="2">{{ v.get('description', exam.description if exam else '') }}</textarea>
+    </div>
+    <div class="grid four">
+      <div class="field">
+        <label for="variants">Variants</label>
+        <input id="variants" type="number" min="1" max="20" name="variants" value="{{ v.get('variants', exam.variants if exam else 1) }}">
+      </div>
+      <div class="field">
+        <label for="negative_points">Penalty per wrong answer</label>
+        <input id="negative_points" type="number" min="0" step="0.25" name="negative_points" value="{{ v.get('negative_points', exam.negative_points if exam else 0) }}">
+      </div>
+      <label class="check tall"><input type="checkbox" name="shuffle_questions" {{ 'checked' if shuffle_q in ['on', 'true', '1', True] else '' }}> Shuffle questions</label>
+      <label class="check tall"><input type="checkbox" name="shuffle_answers" {{ 'checked' if shuffle_a in ['on', 'true', '1', True] else '' }}> Shuffle answers</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Questions <span class="muted" id="selected-count"></span></h2>
+      <div class="actions">
+        <button class="btn small" type="button" id="select-all">Select all</button>
+        <button class="btn small" type="button" id="select-none">Clear</button>
+      </div>
+    </div>
+    {% if questions %}
+    <div class="question-picker">
+      {% for question in questions %}
+      <label class="picker-row">
+        <input type="checkbox" name="question_ids" value="{{ question.id }}" {{ 'checked' if question.id in selected else '' }}>
+        <span class="picker-number">{{ loop.index }}</span>
+        <span class="picker-text">{{ question.text|truncate(110) }}</span>
+        <span class="muted small-text">{{ question.category or '—' }} · {{ question.points }} p</span>
+      </label>
+      {% endfor %}
+    </div>
+    {% else %}
+      <p class="empty">No questions in the bank. <a href="/questions/new">Add a question</a> first.</p>
+    {% endif %}
+  </div>
+
+  <div class="form-actions">
+    <button class="btn primary" type="submit">{{ 'Save exam' if exam else 'Create exam' }}</button>
+    <a class="btn" href="/exams">Cancel</a>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>window.initExamPicker && window.initExamPicker();</script>
+{% endblock %}

@@ -1,0 +1,194 @@
+# SimpleTestSuite
+
+A local-first multiple-choice test suite: build a question bank, print Typst
+exam PDFs with shuffled variants, scan the answer sheets, and grade them on your
+own machine.
+
+SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
+[Auto Multiple Choice](https://gitlab.com/auto-multiple-choice/auto-multiple-choice),
+with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
+the sheets it prints.
+
+> Status: **0.1 alpha**. Linux only. Local builds only. The core workflow works
+> end to end; accounts, migrations and Windows/macOS packaging are not there yet.
+
+## What works
+
+- **Question bank** — Typst markup, single or multiple correct answers,
+  categories, tags, difficulty, points, explanations, CSV import/export.
+- **Student roster** — groups, external IDs, CSV import/export.
+- **Typst templates** — JSON layout model, built-in `Default` template, and a
+  simple visual editor with live test-page and answer-sheet previews.
+- **Exams and sessions** — pick questions, shuffle questions/answers, print
+  variants, create one copy per student, deterministic seeds.
+- **Printable PDFs** — per-copy QR code, four ArUco corner markers, absolute
+  millimetre bubble geometry.
+- **OMR** — reads PDFs or phone photos, corrects perspective with the ArUco
+  markers, decodes the copy QR, samples the bubbles, and grades against the
+  per-copy answer key.
+- **Results** — per-question breakdown, CSV export, re-grading.
+- **Local data** — one SQLite file, backup and restore from the UI or CLI.
+- **Android prototype** — a small Jetpack Compose app in [`android/`](android/)
+  that checks the API and uploads a scan.
+
+| Test page | Answer sheet |
+| --- | --- |
+| ![Test page](docs/images/test-page.png) | ![Answer sheet](docs/images/answer-sheet.png) |
+
+## Quick start
+
+Requires Python 3.11+ and a Linux desktop. Typst is compiled in-process by the
+`typst` Python wheel, so there is no separate Typst binary to install.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+
+sts init          # create the database and built-in template
+sts demo          # optional: 20 questions, 8 students, one ready session
+sts serve --open  # http://127.0.0.1:8765/
+```
+
+The server binds to loopback by default. All state lives under
+`~/.local/share/simpletestsuite` (override with `STS_DATA_DIR`).
+
+### First real workflow
+
+1. **Questions** → add or import a CSV.
+2. **Students** → add a group, or import `external_id,first_name,last_name,email,group`.
+3. **Exams** → choose questions, a template, variants and shuffle settings.
+4. **Sessions** → create a session for a group; one copy per active student.
+5. **Build PDF** → download `session-<id>.pdf` and print it.
+6. **Scan** → upload a PDF or a photo of each answer sheet.
+7. **Results** → review scores, per-question marks and export CSV.
+
+## How it works
+
+```text
+Question bank ─┐
+Student roster ─┼─> Exam ─> Session ─> Copy rows (code, seed, key)
+Template ───────┘                              │
+                                               v
+                              Typst source + spec.json + ArUco + QR
+                                               │
+                                               v
+                                        printable PDF
+                                               │
+                                      print, fill, scan
+                                               │
+                                               v
+                        ArUco homography -> QR copy code -> bubbles
+                                               │
+                                               v
+                                     Result -> grades -> CSV
+```
+
+The answer-sheet geometry is defined exactly once in
+`typst/layout.py::answer_sheet_geometry`. The renderer prints those coordinates
+and the OMR reader samples the same coordinates, so print and scan cannot drift
+apart.
+
+## Templates
+
+A template is a JSON document with page, theme and block settings. The editor
+writes the same JSON; advanced users can edit it directly.
+
+```json
+{
+  "page": { "size": "a4", "orientation": "portrait", "margin_mm": 15 },
+  "theme": { "font": "Libertinus Serif", "font_size_pt": 10, "accent": "#1f4e79" },
+  "blocks": [
+    { "type": "header", "title": "{exam_title}", "subtitle": "{session_name} · {date}" },
+    { "type": "student_info", "fields": ["name", "group", "code"] },
+    { "type": "instructions", "text": "Fill one bubble per question." },
+    { "type": "questions", "columns": 1, "show_points": true },
+    { "type": "answer_sheet", "columns": 4, "bubble_radius_mm": 1.9 },
+    { "type": "footer", "text": "{exam_title} · page {page}" }
+  ]
+}
+```
+
+Question text is **Typst markup**, not LaTeX: write math as `$x^2 + 2 a b$`,
+not `$x^2 + 2ab$` (Typst reads `ab` as one identifier). See
+[`docs/TEMPLATE_FORMAT.md`](docs/TEMPLATE_FORMAT.md).
+
+## OMR notes
+
+- The printed sheet has four ArUco markers (`DICT_4X4_50`, IDs 0–3) and a QR
+  code containing the copy code.
+- Scans are rendered at `STS_OMR_DPI` (default 200).
+- Marker centres build a homography to the millimetre coordinate system; the
+  page is warped, the QR is decoded, and each bubble is sampled.
+- A filled bubble reads at ~0.9–1.0 fill; an empty one with a printed letter is
+  ~0.02–0.05. Double marks are reported as multiple selections and graded wrong
+  unless the question allows multiple answers.
+- If the corner markers are missing, the page is reported as an error instead of
+  guessing.
+
+## CLI
+
+```sh
+sts init
+sts demo [--force]
+sts serve [--host 127.0.0.1] [--port 8765] [--open]
+sts build <session-id>
+sts scan <session-id> scan1.pdf photo.jpg [--no-grade]
+sts backup ~/backups/simpletestsuite.sqlite3
+sts restore ~/backups/simpletestsuite.sqlite3
+```
+
+## Android prototype
+
+`android/` contains a minimal Jetpack Compose app:
+
+- health check against `http://10.0.2.2:8765/api/health`,
+- image picker and multipart upload to `/api/sessions/{id}/scan`,
+- JSON result screen.
+
+Open it in Android Studio. No Gradle wrapper JAR is committed; run
+`gradle wrapper` in `android/` if you want `./gradlew`. The prototype is not part
+of the Linux build.
+
+## Development
+
+```sh
+source .venv/bin/activate
+pip install -e ".[dev]"
+pytest -q
+```
+
+The test suite covers the domain model, services, CSV import/export, layout
+geometry, Typst rendering, synthetic OMR (including a perspective warp), grading,
+the web workflow, and SQLite backup/restore.
+
+Layout:
+
+```text
+src/simpletestsuite/
+  models.py, db.py, config.py, seed.py, cli.py
+  services/     questions, students, imports, exams, sessions, scans, omr,
+                grading, templates, backup
+  typst/        layout.py (geometry), render.py (Typst source + compile)
+  web/          FastAPI app, routes, Jinja templates, static CSS/JS
+  builtin_templates/default.json
+tests/
+android/
+docs/
+```
+
+## Linux builds
+
+For now builds are local:
+
+```sh
+python -m build            # wheel + sdist in dist/
+pip install dist/*.whl
+```
+
+A single-file desktop bundle (PyInstaller/AppImage) is on the roadmap. CI is
+intentionally absent at this stage.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).

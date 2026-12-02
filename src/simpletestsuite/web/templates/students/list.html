@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Students · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Roster</p>
+    <h1>Students</h1>
+    <p class="lede">{{ students|length }} student{{ '' if students|length == 1 else 's' }}. Groups are free text; sessions use them to create copies.</p>
+  </div>
+  <div class="actions">
+    <a class="btn primary" href="/students/new">New student</a>
+    <a class="btn" href="/students/import">Import CSV</a>
+    <a class="btn" href="/students/export.csv">Export CSV</a>
+  </div>
+</section>
+
+<form class="toolbar" method="get" action="/students">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search name or external ID">
+  <select name="group">
+    <option value="">All groups</option>
+    {% for item in groups %}
+      <option value="{{ item }}" {{ 'selected' if item == group else '' }}>{{ item }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit">Filter</button>
+  {% if q or group %}<a class="link" href="/students">Clear</a>{% endif %}
+</form>
+
+{% if students %}
+<div class="table-wrap">
+<table class="table">
+  <thead><tr><th>Name</th><th>External ID</th><th>Group</th><th>Email</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for student in students %}
+    <tr>
+      <td><a class="strong" href="/students/{{ student.id }}/edit">{{ student.full_name }}</a></td>
+      <td class="muted">{{ student.external_id or "—" }}</td>
+      <td>{{ student.group_name or "—" }}</td>
+      <td class="muted">{{ student.email or "—" }}</td>
+      <td><span class="badge {{ 'ok' if student.active else 'muted' }}">{{ 'active' if student.active else 'inactive' }}</span></td>
+      <td class="row-actions">
+        <a class="btn small" href="/students/{{ student.id }}/edit">Edit</a>
+        <form method="post" action="/students/{{ student.id }}/delete" data-confirm="Delete this student?">
+          <button class="btn small danger" type="submit">Delete</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>No students yet</h2>
+  <p>Add students manually or import a CSV with columns <code>external_id,first_name,last_name,email,group</code>.</p>
+  <a class="btn primary" href="/students/new">Add the first student</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,81 @@
+"""Local data settings: backup, restore, demo data."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi.responses import FileResponse
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ...db import Database
+from ...models import Exam, Question, Session as ExamSession, Student
+from ...seed import create_demo
+from ...services.backup import backup_database, restore_database
+from ..deps import get_db
+from ..templating import flash_redirect, render
+
+router = APIRouter(prefix="/settings", tags=["settings"])
+
+
+@router.get("")
+def settings_page(request: Request, db: Session = Depends(get_db)):
+    settings = request.app.state.settings
+    counts = {
+        "questions": db.scalar(select(func.count()).select_from(Question)) or 0,
+        "students": db.scalar(select(func.count()).select_from(Student)) or 0,
+        "exams": db.scalar(select(func.count()).select_from(Exam)) or 0,
+        "sessions": db.scalar(select(func.count()).select_from(ExamSession)) or 0,
+    }
+    return render(
+        request,
+        "settings.html",
+        settings=settings,
+        counts=counts,
+    )
+
+
+@router.get("/backup")
+def backup(request: Request):
+    settings = request.app.state.settings
+    destination = settings.builds_dir / "simpletestsuite-backup.sqlite3"
+    backup_database(settings.db_path, destination)
+    return FileResponse(
+        destination,
+        media_type="application/vnd.sqlite3",
+        filename="simpletestsuite-backup.sqlite3",
+    )
+
+
+@router.post("/restore")
+async def restore(
+    request: Request,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    db.close()
+    destination = settings.uploads_dir / f"restore-{uuid4().hex}.sqlite3"
+    destination.write_bytes(await file.read())
+    try:
+        database: Database = request.app.state.db
+        safety = restore_database(database, destination)
+    except Exception as exc:
+        return flash_redirect("/settings", f"Restore failed: {exc}", "bad")
+    return flash_redirect(
+        "/settings",
+        f"Database restored. Previous copy: {safety.name}",
+    )
+
+
+@router.post("/demo")
+async def demo(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    force = str(form.get("force", "")).lower() in {"on", "true", "1"}
+    result = create_demo(request.app.state.db, force=force)
+    return flash_redirect(
+        "/settings",
+        f"Demo data ready: {result['questions']} questions, {result['students']} students, {result['copies']} copies.",
+    )

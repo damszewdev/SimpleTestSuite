@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit student' if student else 'New student' }} · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Roster</p>
+    <h1>{{ 'Edit student' if student else 'New student' }}</h1>
+    <p class="lede">The external ID is optional and used to match CSV imports.</p>
+  </div>
+  <a class="link" href="/students">Back to students</a>
+</section>
+
+{% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
+
+<form method="post" class="form card" action="{{ '/students/%s/edit'|format(student.id) if student else '/students/new' }}">
+  <div class="grid two">
+    <div class="field">
+      <label for="first_name">First name</label>
+      <input id="first_name" name="first_name" required value="{{ form.get('first_name', '') }}">
+    </div>
+    <div class="field">
+      <label for="last_name">Last name</label>
+      <input id="last_name" name="last_name" required value="{{ form.get('last_name', '') }}">
+    </div>
+  </div>
+  <div class="grid two">
+    <div class="field">
+      <label for="external_id">External ID</label>
+      <input id="external_id" name="external_id" value="{{ form.get('external_id') or '' }}" placeholder="S001">
+    </div>
+    <div class="field">
+      <label for="group_name">Group</label>
+      <input id="group_name" name="group_name" value="{{ form.get('group_name') or '' }}" placeholder="1A">
+    </div>
+  </div>
+  <div class="field">
+    <label for="email">Email</label>
+    <input id="email" type="email" name="email" value="{{ form.get('email') or '' }}" placeholder="optional">
+  </div>
+  <label class="check"><input type="checkbox" name="active" {{ 'checked' if form.get('active', True) else '' }}> Active</label>
+  <div class="form-actions">
+    <button class="btn primary" type="submit">{{ 'Save student' if student else 'Create student' }}</button>
+    <a class="btn" href="/students">Cancel</a>
+  </div>
+</form>
+{% endblock %}

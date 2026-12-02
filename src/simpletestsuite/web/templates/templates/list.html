@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Templates · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Layout</p>
+    <h1>Templates</h1>
+    <p class="lede">A template controls the page, the header, the question flow and the answer-sheet bubbles.</p>
+  </div>
+  <form method="post" action="/templates/new">
+    <button class="btn primary" type="submit">New template</button>
+  </form>
+</section>
+
+{% if templates %}
+<div class="grid cards three">
+  {% for template in templates %}
+  <article class="card template-card">
+    <div class="card-head">
+      <h2>{{ template.name }}</h2>
+      {% if template.builtin %}<span class="pill">built-in</span>{% endif %}
+    </div>
+    <p class="muted">{{ template.description or "No description." }}</p>
+    <p class="small-text muted">
+      {{ template.layout.page.size|upper }} · {{ template.layout.page.orientation }} ·
+      {{ template.layout.blocks|length }} blocks
+    </p>
+    <div class="actions">
+      <a class="btn primary" href="/templates/{{ template.id }}/editor">Edit layout</a>
+      <form method="post" action="/templates/{{ template.id }}/duplicate">
+        <button class="btn small" type="submit">Duplicate</button>
+      </form>
+      {% if not template.builtin %}
+      <form method="post" action="/templates/{{ template.id }}/delete" data-confirm="Delete this template?">
+        <button class="btn small danger" type="submit">Delete</button>
+      </form>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>No templates</h2>
+  <p>Create one to start designing the printed page.</p>
+</div>
+{% endif %}
+{% endblock %}
