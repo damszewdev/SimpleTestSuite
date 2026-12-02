@@ -94,7 +94,7 @@ Student 1---* Copy (student_id nullable, ON DELETE SET NULL)
 | `Question` | Bank item | `text` (Typst markup), `kind`, `category`, `tags` JSON, `difficulty`, `points`, `explanation` |
 | `Answer` | Option | `text`, `is_correct`, `position`; unique `(question_id, position)` |
 | `Student` | Roster entry | names, `external_id`, `group_name`, `active` |
-| `Template` | Named layout | `layout` JSON, `typst_override` reserved, `builtin` |
+| `Template` | Named layout | `layout` JSON, optional raw `typst_override`, `builtin` |
 | `Exam` | Ordered question set | shuffle flags, `variants`, `negative_points` |
 | `ExamQuestion` | Join row | `position`, optional `points` override |
 | `Session` | One administration | `session_date`, `group_name`, `status`, `notes` |
@@ -171,7 +171,8 @@ copy already has a key.
    QR PNG per copy (`segno`, error level M, `micro=False`).
 4. `spec.json` stores metadata, geometry and per-copy questions. `main.typ` is
    generated from the layout; question text is evaluated with `eval(..., mode:
-   "markup")`, so it is Typst markup.
+   "markup")`, so it is Typst markup. A non-empty `Template.typst_override`
+   replaces the generated source; it receives the same `spec.json` and assets.
 5. `typst.compile` writes `session-<id>.pdf` and `render_preview_png` rasterises
    pages for the editor.
 
@@ -236,9 +237,12 @@ foreign keys, WAL (except in-memory) and `synchronous=NORMAL`.
 
 - No migrations; no per-copy scan image viewer or manual mark correction yet.
 - No authentication. Local-only by design; do not expose the port publicly.
-- `Template.typst_override` and `ThemeCfg.show_borders` are reserved, not read.
+- `ThemeCfg.show_borders` is reserved, not read.
 - Typst content is trusted; malformed markup produces a compile error, not a
   friendly field-level validation message.
+- A raw `typst_override` must know the `spec.json` contract; the layout JSON is
+  still validated and its geometry still computed, but the override controls the
+  pages.
 - Android is a prototype: no camera preview, no on-device OMR.
 - No Windows/macOS packaging and no CI.
 

@@ -119,13 +119,15 @@ def render_session(session: Session, session_id: int, output_dir: str | Path) ->
         raise ValueError(f"session {session_id} not found")
     if not exam_session.copies:
         raise ValueError("session has no copies")
-    layout = layout_for_template(exam_session.exam.template)
+    template = exam_session.exam.template
+    layout = layout_for_template(template)
     result = render_exam(
         exam_session.exam,
         exam_session,
         list(exam_session.copies),
         layout,
         output_dir,
+        typst_override=template.typst_override if template else None,
     )
     for copy in exam_session.copies:
         copy.key_data = result.keys.get(copy.code, {})

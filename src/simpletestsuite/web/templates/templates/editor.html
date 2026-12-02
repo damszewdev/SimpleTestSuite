@@ -141,6 +141,14 @@
       <p class="hint">Use <code>{page}</code> for the page number.</p>
     </div>
 
+    <div class="card">
+      <div class="card-head"><h2>Raw Typst override</h2><span class="muted small-text">advanced</span></div>
+      <p class="hint">Leave empty to use the layout above. A non-empty document replaces the generated Typst source and can read <code>spec.json</code>; marker and QR images are already in <code>markers/</code> and <code>qr/</code>.</p>
+      <div class="field">
+        <textarea id="typst_override" name="typst_override" rows="10" spellcheck="false" placeholder='#let spec = json("spec.json")&#10;#set page(width: 210mm, height: 297mm, margin: 15mm)&#10;#for c in spec.copies [Your Typst page for #c.code]'>{{ v.get('typst_override', '') }}</textarea>
+      </div>
+    </div>
+
     <div class="form-actions sticky">
       <button class="btn primary" type="submit">Save template</button>
       <button class="btn" type="button" id="refresh-preview" data-template="{{ template.id }}">Refresh preview</button>

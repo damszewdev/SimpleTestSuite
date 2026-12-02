@@ -165,7 +165,13 @@ def template_duplicate(template_id: int, db: Session = Depends(get_db)):
     while name in names:
         name = f"{source.name} copy {counter}"
         counter += 1
-    template = create_template(db, name=name, layout=source.layout, description=source.description)
+    template = create_template(
+        db,
+        name=name,
+        layout=source.layout,
+        description=source.description,
+        typst_override=source.typst_override,
+    )
     db.commit()
     return flash_redirect(f"/templates/{template.id}/editor", "Template duplicated.")
 
@@ -176,23 +182,39 @@ def template_editor(template_id: int, request: Request, db: Session = Depends(ge
     if template is None:
         return flash_redirect("/templates", "Template not found.", "bad")
     layout = layout_for_template(template)
+    values = _layout_values(layout)
+    values["typst_override"] = template.typst_override or ""
     return render(
         request,
         "templates/editor.html",
         template=template,
         layout=layout,
-        values=_layout_values(layout),
+        values=values,
         error=None,
     )
 
 
-def _preview_pdf(request: Request, layout: Layout, key: str):
+def _preview_pdf(
+    request: Request, layout: Layout, key: str, typst_override: str | None = None
+):
     out = request.app.state.settings.builds_dir / "previews" / key
-    return render_layout_preview(layout, out, question_count=8, max_options=4)
+    return render_layout_preview(
+        layout,
+        out,
+        question_count=8,
+        max_options=4,
+        typst_override=typst_override,
+    )
 
 
-def _preview_response(request: Request, layout: Layout, key: str, target: str) -> Response:
-    pdf_path = _preview_pdf(request, layout, key)
+def _preview_response(
+    request: Request,
+    layout: Layout,
+    key: str,
+    target: str,
+    typst_override: str | None = None,
+) -> Response:
+    pdf_path = _preview_pdf(request, layout, key, typst_override)
     import pypdfium2 as pdfium
 
     document = pdfium.PdfDocument(str(pdf_path))
@@ -212,6 +234,7 @@ async def template_save(template_id: int, request: Request, db: Session = Depend
             name=str(form.get("name", "")).strip() or None,
             description=str(form.get("description", "")).strip() or None,
             layout=layout,
+            typst_override=str(form.get("typst_override", "")).strip() or None,
         )
         db.commit()
     except (ValueError, TypeError) as exc:
@@ -236,7 +259,11 @@ def template_preview_saved(
     if template is None:
         return Response("template not found", status_code=404)
     return _preview_response(
-        request, layout_for_template(template), f"tpl-{template_id}-{target}", target
+        request,
+        layout_for_template(template),
+        f"tpl-{template_id}-{target}",
+        target,
+        template.typst_override,
     )
 
 
@@ -248,7 +275,11 @@ async def template_preview_form(template_id: int, request: Request, target: str 
     except (ValueError, TypeError) as exc:
         return Response(str(exc), status_code=400)
     return _preview_response(
-        request, layout, f"tpl-{template_id}-draft-{target}", target
+        request,
+        layout,
+        f"tpl-{template_id}-draft-{target}",
+        target,
+        str(form.get("typst_override", "")).strip() or None,
     )
 
 

@@ -117,6 +117,10 @@ Question text is **Typst markup**, not LaTeX: write math as `$x^2 + 2 a b$`,
 not `$x^2 + 2ab$` (Typst reads `ab` as one identifier). See
 [`docs/TEMPLATE_FORMAT.md`](docs/TEMPLATE_FORMAT.md).
 
+For full control, the editor also accepts a **raw Typst override**: a complete
+document that reads `spec.json`, with the marker and QR assets already in the
+build directory. Leave it empty to use the visual editor.
+
 ## OMR notes
 
 - The printed sheet has four ArUco markers (`DICT_4X4_50`, IDs 0–3) and a QR

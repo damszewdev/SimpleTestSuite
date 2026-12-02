@@ -70,7 +70,9 @@ OMR tests generate their own markers, QR and sheets.
 - Built-in templates live in `src/simpletestsuite/builtin_templates/` and are
   seeded by name. Do not delete a built-in from the database by hand.
 - The visual editor covers the common knobs. Advanced users may edit the layout
-  JSON; unknown keys are rejected by Pydantic.
+  JSON or supply a raw `typst_override`; unknown layout keys are rejected by
+  Pydantic. An override must read `spec.json` and is responsible for its own
+  pages.
 
 ## Database
 

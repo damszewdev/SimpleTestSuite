@@ -28,12 +28,16 @@ def get_template_by_name(session: Session, name: str) -> Template | None:
     return session.scalar(select(Template).where(Template.name == name))
 
 
+_UNSET = object()
+
+
 def create_template(
     session: Session,
     *,
     name: str,
     layout: dict[str, Any] | Layout,
     description: str | None = None,
+    typst_override: str | None = None,
     builtin: bool = False,
 ) -> Template:
     if not name.strip():
@@ -41,7 +45,13 @@ def create_template(
     if get_template_by_name(session, name):
         raise ValueError(f"template {name!r} already exists")
     payload = layout.model_dump() if isinstance(layout, Layout) else parse_layout(layout).model_dump()
-    template = Template(name=name.strip(), description=description, layout=payload, builtin=builtin)
+    template = Template(
+        name=name.strip(),
+        description=description,
+        layout=payload,
+        typst_override=typst_override,
+        builtin=builtin,
+    )
     session.add(template)
     session.flush()
     return template
@@ -54,6 +64,7 @@ def update_template(
     name: str | None = None,
     description: str | None = None,
     layout: dict[str, Any] | Layout | None = None,
+    typst_override: str | None | object = _UNSET,
 ) -> Template:
     template = get_template(session, template_id)
     if template is None:
@@ -70,6 +81,10 @@ def update_template(
     if layout is not None:
         template.layout = (
             layout.model_dump() if isinstance(layout, Layout) else parse_layout(layout).model_dump()
+        )
+    if typst_override is not _UNSET:
+        template.typst_override = (
+            str(typst_override).strip() or None if typst_override is not None else None
         )
     session.flush()
     return template

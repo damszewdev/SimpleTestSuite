@@ -78,6 +78,23 @@ def test_preview_png_is_a_png(db_session, tmp_path):
     assert png.startswith(b"\x89PNG\r\n\x1a\n")
 
 
+def test_custom_typst_override(db_session, tmp_path):
+    exam, exam_session, copies = _make_exam(db_session)
+    source = (
+        '#let spec = json("spec.json")\n'
+        '#set page(width: 100mm, height: 60mm, margin: 5mm)\n'
+        '#for c in spec.copies [Custom sheet #c.code]\n'
+    )
+    result = render_exam(
+        exam, exam_session, copies, default_layout(), tmp_path, typst_override=source
+    )
+    assert result.pdf_path.exists()
+    import pypdfium2 as pdfium
+
+    assert len(pdfium.PdfDocument(str(result.pdf_path))) == 1
+    assert "Custom sheet" in (tmp_path / "session-1" / "main.typ").read_text()
+
+
 def test_render_rejects_question_without_correct_answer(db_session, tmp_path):
     exam, exam_session, copies = _make_exam(db_session)
     for answer in exam.questions[0].question.answers:

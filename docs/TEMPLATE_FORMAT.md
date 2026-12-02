@@ -27,6 +27,33 @@ Parsing entry points: `parse_layout(dict | str)` and `Layout.model_validate`.
 Validation failures raise Pydantic `ValidationError`; geometry failures raise
 `LayoutError`.
 
+## Raw Typst override
+
+A template row can store a `typst_override` document. When it is non-empty,
+`render_exam` writes it as `main.typ` instead of generating the document from
+the blocks above. The override is a complete Typst document and must read the
+build data itself:
+
+```typst
+#let spec = json("spec.json")
+#set page(width: 210mm, height: 297mm, margin: 15mm)
+
+#for c in spec.copies [
+  #text(size: 18pt, weight: "bold")[#c.exam_title]
+  #v(4mm)
+  #for q in c.questions [
+    + #eval(q.text, mode: "markup")
+    #for o in q.options [ - #o.letter) #eval(o.text, mode: "markup")]
+  ]
+]
+```
+
+The generated workdir contains `spec.json`, `markers/0.png` … `markers/3.png`
+and `qr/<code>.png`. The layout JSON is still validated and its answer-sheet
+geometry is still computed, but the override decides what is printed. Use the
+layout editor's "Raw Typst override" field to set it; leave it empty to use the
+visual editor. This is an escape hatch, not a stable second template language.
+
 ## Top level
 
 | Key | Type | Default | Notes |

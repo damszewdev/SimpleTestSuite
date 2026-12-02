@@ -48,8 +48,9 @@ with a printed letter reads ~0.02–0.05. The threshold has a wide margin.
 `read_document(path, geometry, dpi=200)` accepts a PDF or an image:
 
 - PDF pages are rasterised with `pypdfium2` at `STS_OMR_DPI` (default 200).
-- Every page is read independently. The first four-marker page wins for a copy;
-  the session scanner stores one `Scan` row per answer-sheet page.
+- Every page is read independently. `scan_document` stores one `Scan` row per
+  answer-sheet page; a later page with the same copy code overwrites the earlier
+  answers for that copy.
 - A multi-page PDF may contain test pages; pages with zero markers and no QR are
   skipped. A single uploaded image with zero markers produces an error row.
 

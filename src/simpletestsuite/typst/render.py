@@ -340,6 +340,7 @@ def render_exam(
     output_dir: str | Path,
     *,
     title: str | None = None,
+    typst_override: str | None = None,
 ) -> RenderResult:
     specs, question_count, max_options = build_copy_specs(exam, session, copies)
     geometry = answer_sheet_geometry(layout, question_count, max_options)
@@ -376,7 +377,11 @@ def render_exam(
         json.dumps(spec, ensure_ascii=False, indent=1), "utf-8"
     )
 
-    source = _render_source(layout, meta, geometry)
+    source = (
+        typst_override
+        if typst_override and typst_override.strip()
+        else _render_source(layout, meta, geometry)
+    )
     (workdir / "main.typ").write_text(source, "utf-8")
     pdf_path = output_dir / f"session-{session.id}.pdf"
     try:
@@ -400,6 +405,7 @@ def render_layout_preview(
     question_count: int = 10,
     max_options: int = 4,
     code: str = "PREVIEW-0001",
+    typst_override: str | None = None,
 ) -> Path:
     """Compile a layout with sample content for the visual editor.
 
@@ -463,7 +469,12 @@ def render_layout_preview(
     (workdir / "spec.json").write_text(
         json.dumps(spec, ensure_ascii=False, indent=1), "utf-8"
     )
-    (workdir / "main.typ").write_text(_render_source(layout, meta, geometry), "utf-8")
+    source = (
+        typst_override
+        if typst_override and typst_override.strip()
+        else _render_source(layout, meta, geometry)
+    )
+    (workdir / "main.typ").write_text(source, "utf-8")
     pdf_path = workdir / "preview.pdf"
     try:
         import typst

@@ -16,7 +16,7 @@ incomplete, `[planned]` not written yet.
 | Student roster + CSV | `[done]` | `services/students.py` |
 | Template layout + geometry | `[done]` | `typst/layout.py`, `tests/test_layout.py` |
 | Typst rendering + PDF | `[done]` | `typst/render.py`, `tests/test_render.py` |
-| Visual layout editor | `[done]` | `/templates/{id}/editor`, live preview |
+| Visual layout editor + raw Typst override | `[done]` | `/templates/{id}/editor`, live preview |
 | Exams and sessions | `[done]` | `services/exams.py`, `services/sessions.py` |
 | OMR reader | `[done]` | `services/omr.py`, synthetic and perspective tests |
 | Grading | `[done]` | `services/grading.py`, per-question details |
