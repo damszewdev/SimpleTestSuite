@@ -1,4 +1,4 @@
-.PHONY: install dev test run demo build clean
+.PHONY: install dev test run demo build appimage appimage-test appimage-verify clean
 
 install:
 	python3 -m venv .venv
@@ -17,6 +17,15 @@ demo:
 build:
 	.venv/bin/python -m build
 
+appimage:
+	./scripts/build-appimage.sh
+
+appimage-test:
+	./scripts/smoke-test-appimage.sh dist-appimage/SimpleTestSuite-$$(uname -m).AppImage
+
+appimage-verify:
+	./scripts/verify-appimage.sh
+
 clean:
-	rm -rf build dist .pytest_cache src/*.egg-info
+	rm -rf build dist dist-appimage AppDir .pytest_cache src/*.egg-info
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +

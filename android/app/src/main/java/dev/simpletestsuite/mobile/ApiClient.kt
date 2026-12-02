@@ -21,7 +21,7 @@ data class ScanResponse(
 )
 
 object ApiClient {
-    const val DEFAULT_BASE_URL = "http://10.0.2.2:8765"
+    const val DEFAULT_BASE_URL = "http://10.0.2.2:8766"
 
     suspend fun health(baseUrl: String): HealthResponse = withContext(Dispatchers.IO) {
         val connection = (URL("${baseUrl.trimEnd('/')}/api/health").openConnection() as HttpURLConnection).apply {

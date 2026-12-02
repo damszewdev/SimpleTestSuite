@@ -14,7 +14,7 @@ and grades scanned answer sheets with optical mark recognition (OMR).
 ## Runtime topology
 
 ```text
-Browser (localhost:8765)
+Browser (localhost:8766)
         |
         v
 FastAPI app (web/app.py)
@@ -71,7 +71,9 @@ src/simpletestsuite/
   builtin_templates/default.json
 tests/               pytest suite
 android/             Compose prototype
-docs/                architecture, template format, OMR, roadmap
+packaging/appimage/  Arch container + quick-sharun build scripts
+scripts/             host AppImage build, smoke and full verification
+docs/                architecture, template format, OMR, review, AppImage, roadmap
 ```
 
 ## Domain model
@@ -238,7 +240,7 @@ The dependency `web.deps.get_db` yields one SQLAlchemy session per request.
 | --- | --- | --- |
 | `STS_DATA_DIR` | `~/.local/share/simpletestsuite` | DB, uploads, builds |
 | `STS_HOST` | `127.0.0.1` | web server |
-| `STS_PORT` | `8765` | web server |
+| `STS_PORT` | `8766` | web server |
 | `STS_LOCALE` | `en` | reserved; UI is English |
 | `STS_OMR_DPI` | `200` | scan rasterisation |
 

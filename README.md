@@ -9,7 +9,7 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.2 alpha**. Linux only. Local builds only. The core workflow works
+> Status: **0.3 alpha**. Linux only. Local builds only. The core workflow works
 > end to end; accounts, migrations and Windows/macOS packaging are not there yet.
 
 ## What works
@@ -33,6 +33,8 @@ the sheets it prints.
 - **Results** — per-question breakdown, CSV export, re-grading, and retakes with
   fresh copy codes.
 - **Local data** — one SQLite file, backup and restore from the UI or CLI.
+- **Portable AppImage** — Python, Typst, OpenCV, templates and web assets in one
+  file, built with quick-sharun/Anylinux-AppImages.
 - **Android prototype** — a small Jetpack Compose app in [`android/`](android/)
   that checks the API and uploads a scan.
 
@@ -60,7 +62,7 @@ pip install -e ".[dev]"
 
 sts init          # create the database and built-in template
 sts demo          # optional: 20 questions, 8 students, one ready session
-sts serve --open  # http://127.0.0.1:8765/
+sts serve --open  # http://127.0.0.1:8766/
 ```
 
 The server binds to loopback by default. All state lives under
@@ -150,7 +152,7 @@ build directory. Leave it empty to use the visual editor.
 ```sh
 sts init
 sts demo [--force]
-sts serve [--host 127.0.0.1] [--port 8765] [--open]
+sts serve [--host 127.0.0.1] [--port 8766] [--open]
 sts build <session-id>
 sts scan <session-id> scan1.pdf photo.jpg [--no-grade]
 sts backup ~/backups/simpletestsuite.sqlite3
@@ -161,7 +163,7 @@ sts restore ~/backups/simpletestsuite.sqlite3
 
 `android/` contains a minimal Jetpack Compose app:
 
-- health check against `http://10.0.2.2:8765/api/health`,
+- health check against `http://10.0.2.2:8766/api/health`,
 - image picker and multipart upload to `/api/sessions/{id}/scan`,
 - JSON result screen.
 
@@ -197,17 +199,36 @@ android/
 docs/
 ```
 
+## AppImage
+
+The portable Linux build uses
+[quick-sharun](https://github.com/pkgforge-dev/Anylinux-AppImages) inside an Arch
+container. It bundles Python, FastAPI, Typst, OpenCV, SQLite, the web assets and
+the built-in templates.
+
+```sh
+./scripts/build-appimage.sh
+./scripts/smoke-test-appimage.sh dist-appimage/SimpleTestSuite-x86_64.AppImage
+./scripts/verify-appimage.sh dist-appimage/SimpleTestSuite-x86_64.AppImage
+```
+
+The full verification runs `init`, `demo`, PDF build, a synthetic scan, grading,
+the web UI, the review page, a manual correction and CSV export against the
+AppImage itself. The current x86_64 image is about 98 MiB and needs no FUSE
+(`APPIMAGE_EXTRACT_AND_RUN=1` is supported). See
+[`docs/APPIMAGE.md`](docs/APPIMAGE.md).
+
 ## Linux builds
 
-For now builds are local:
+Local Python builds remain available:
 
 ```sh
 python -m build            # wheel + sdist in dist/
 pip install dist/*.whl
 ```
 
-A single-file desktop bundle (PyInstaller/AppImage) is on the roadmap. CI is
-intentionally absent at this stage.
+CI is intentionally absent at this stage; the AppImage scripts are the release
+path.
 
 ## License
 

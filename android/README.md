@@ -8,7 +8,7 @@ Minimal Jetpack Compose prototype for the SimpleTestSuite mobile client.
 - **Scan**: pick an image with the system picker and upload it to `POST /api/sessions/{id}/scan` as multipart field `file`.
 - **Result**: show the returned `copy_code`, `answers`, and `status`.
 
-The default server URL is `http://10.0.2.2:8765`, which reaches the host machine from the Android emulator.
+The default server URL is `http://10.0.2.2:8766`, which reaches the host machine from the Android emulator.
 
 ## Build
 
