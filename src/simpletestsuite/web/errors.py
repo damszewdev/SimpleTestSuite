@@ -45,9 +45,7 @@ def friendly_error(exc: object) -> str:
     for needle, message in FRIENDLY:
         if needle.lower() in lowered:
             return message
-    if not text.strip():
-        return "Nie udało się. Spróbuj jeszcze raz."
-    return f"Nie udało się: {text}"
+    return "Nie udało się. Sprawdź pola i spróbuj jeszcze raz."
 
 
 def friendly_row_error(text: str) -> str:
