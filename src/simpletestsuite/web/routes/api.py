@@ -62,7 +62,12 @@ async def scan(
     destination.write_bytes(await file.read())
     try:
         outcomes = scan_document(
-            db, session_id, destination, file.filename or destination.name, dpi=settings.omr_dpi
+            db,
+            session_id,
+            destination,
+            file.filename or destination.name,
+            dpi=settings.omr_dpi,
+            image_dir=settings.uploads_dir / "scans" / f"session-{session_id}",
         )
     except Exception as exc:
         return {"status": "error", "message": str(exc)}

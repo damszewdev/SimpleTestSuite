@@ -9,10 +9,19 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Request, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from ...models import Scan
 from ...services.exams import list_exams
+from ...services.retake import duplicate_session
+from ...services.review import (
+    latest_scan,
+    parse_answers_form,
+    review_questions,
+    save_manual_answers,
+)
 from ...services.scans import scan_document
 from ...services.sessions import (
     create_session,
@@ -94,6 +103,19 @@ def session_detail(session_id: int, request: Request, db: Session = Depends(get_
     )
 
 
+@router.post("/{session_id}/duplicate")
+def session_duplicate(session_id: int, db: Session = Depends(get_db)):
+    try:
+        new_session = duplicate_session(db, session_id)
+        db.commit()
+    except (ValueError, RuntimeError, SQLAlchemyError) as exc:
+        db.rollback()
+        return flash_redirect(f"/sessions/{session_id}", f"Retake failed: {exc}", "bad")
+    return flash_redirect(
+        f"/sessions/{new_session.id}", "Retake created with fresh copy codes."
+    )
+
+
 @router.post("/{session_id}/build")
 def session_build(session_id: int, request: Request, db: Session = Depends(get_db)):
     try:
@@ -133,13 +155,18 @@ async def session_scan(
             destination,
             file.filename or destination.name,
             dpi=settings.omr_dpi,
+            image_dir=settings.uploads_dir / "scans" / f"session-{session_id}",
         )
     except (ValueError, RuntimeError) as exc:
         return flash_redirect(f"/sessions/{session_id}", f"Scan failed: {exc}", "bad")
     ok = sum(1 for row in outcomes if row["status"] == "ok")
+    manual = sum(1 for row in outcomes if row["status"] == "manual")
     unknown = sum(1 for row in outcomes if row["status"] == "unknown")
     error = sum(1 for row in outcomes if row["status"] == "error")
-    message = f"Scanned {len(outcomes)} page(s): {ok} matched, {unknown} unknown, {error} error."
+    message = (
+        f"Scanned {len(outcomes)} page(s): {ok} matched, {manual} manual-preserved, "
+        f"{unknown} unknown, {error} error."
+    )
     return flash_redirect(f"/sessions/{session_id}", message, "ok" if ok else "bad")
 
 
@@ -151,6 +178,96 @@ def session_grade(session_id: int, db: Session = Depends(get_db)):
         db.rollback()
         return flash_redirect(f"/sessions/{session_id}", f"Grading failed: {exc}", "bad")
     return flash_redirect(f"/sessions/{session_id}/results", f"Graded {count} copy/copies.")
+
+
+@router.get("/{session_id}/copies/{copy_id}")
+def copy_review(
+    session_id: int,
+    copy_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    exam_session = get_session(db, session_id)
+    if exam_session is None:
+        return flash_redirect("/sessions", "Session not found.", "bad")
+    copy = next((item for item in exam_session.copies if item.id == copy_id), None)
+    if copy is None:
+        return flash_redirect(f"/sessions/{session_id}", "Copy not found.", "bad")
+    scan = latest_scan(db, copy.id)
+    answers = copy.result.answers if copy.result else {}
+    return render(
+        request,
+        "sessions/review.html",
+        session=exam_session,
+        copy=copy,
+        scan=scan,
+        key_questions=review_questions(db, exam_session, copy.key_data or {}),
+        answers=answers,
+    )
+
+
+@router.post("/{session_id}/copies/{copy_id}/answers")
+async def copy_manual_answers(
+    session_id: int,
+    copy_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    exam_session = get_session(db, session_id)
+    if exam_session is None:
+        return flash_redirect("/sessions", "Session not found.", "bad")
+    copy = next((item for item in exam_session.copies if item.id == copy_id), None)
+    if copy is None:
+        return flash_redirect(f"/sessions/{session_id}", "Copy not found.", "bad")
+    form = await request.form()
+    try:
+        answers = parse_answers_form(form, copy.key_data or {})
+        save_manual_answers(
+            db,
+            copy,
+            answers,
+            negative_points=exam_session.exam.negative_points,
+        )
+        if exam_session.copies and all(
+            item.status == "graded" for item in exam_session.copies
+        ):
+            exam_session.status = "graded"
+        db.commit()
+    except (ValueError, TypeError) as exc:
+        db.rollback()
+        return flash_redirect(
+            f"/sessions/{session_id}/copies/{copy_id}",
+            f"Could not save: {exc}",
+            "bad",
+        )
+    return flash_redirect(
+        f"/sessions/{session_id}/copies/{copy_id}",
+        "Manual answers saved and copy re-graded.",
+    )
+
+
+@router.get("/{session_id}/scans/{scan_id}/image")
+def scan_image(
+    session_id: int,
+    scan_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    scan = db.get(Scan, scan_id)
+    if scan is None or scan.session_id != session_id or not scan.image_path:
+        return Response("scan image not found", status_code=404)
+    uploads = request.app.state.settings.uploads_dir.resolve()
+    stored = Path(scan.image_path)
+    candidates = []
+    if stored.is_absolute():
+        # Backwards compatibility with the first 0.1 builds.
+        candidates.append(stored)
+    else:
+        candidates.append(uploads / "scans" / f"session-{session_id}" / stored.name)
+    path = next((item.resolve() for item in candidates if item.exists()), None)
+    if path is None or not path.is_relative_to(uploads):
+        return Response("scan image not found", status_code=404)
+    return FileResponse(path, media_type="image/png")
 
 
 @router.get("/{session_id}/results")
@@ -172,7 +289,9 @@ def session_results_csv(session_id: int, db: Session = Depends(get_db)):
         return flash_redirect("/sessions", "Session not found.", "bad")
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["student", "external_id", "group", "code", "status", "score", "max_score"])
+    writer.writerow(
+        ["student", "external_id", "group", "code", "status", "score", "max_score", "manual"]
+    )
     for copy in session.copies:
         student = copy.student
         writer.writerow(
@@ -184,6 +303,7 @@ def session_results_csv(session_id: int, db: Session = Depends(get_db)):
                 copy.status,
                 copy.result.score if copy.result else "",
                 copy.result.max_score if copy.result else "",
+                "yes" if copy.result and copy.result.manual else "",
             ]
         )
     return StreamingResponse(

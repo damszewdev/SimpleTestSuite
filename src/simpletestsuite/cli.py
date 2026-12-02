@@ -97,6 +97,7 @@ def cmd_scan(args) -> int:
                 Path(path).name,
                 dpi=settings.omr_dpi,
                 auto_grade=not args.no_grade,
+                image_dir=settings.uploads_dir / "scans" / f"session-{args.session_id}",
             )
             for outcome in outcomes:
                 total += 1

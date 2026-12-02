@@ -9,7 +9,16 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import Answer, Copy, Exam, ExamQuestion, Question, Result, Session as ExamSession, Student
+from ..models import (
+    Copy,
+    Exam,
+    ExamQuestion,
+    Question,
+    Result,
+    Session as ExamSession,
+    Student,
+    utcnow,
+)
 from ..typst.layout import answer_sheet_geometry, parse_layout
 from ..typst.render import RenderError, render_exam
 from .exams import get_exam
@@ -52,6 +61,7 @@ def create_session(
     group_name: str | None = None,
     session_date: date | None = None,
     student_ids: list[int] | None = None,
+    anonymous_count: int | None = None,
     notes: str | None = None,
 ) -> ExamSession:
     exam = get_exam(session, exam_id)
@@ -84,7 +94,7 @@ def create_session(
 
     if not students:
         # Anonymous copies: useful for a quick print-and-scan run.
-        count = max(1, exam.variants)
+        count = max(1, anonymous_count if anonymous_count is not None else exam.variants)
         for index in range(count):
             code = f"STS-{exam_session.id:04d}-{index + 1:04d}"
             session.add(
@@ -132,8 +142,14 @@ def render_session(session: Session, session_id: int, output_dir: str | Path) ->
     for copy in exam_session.copies:
         copy.key_data = result.keys.get(copy.code, {})
         copy.pdf_path = str(result.pdf_path)
-        copy.status = "ready"
-    exam_session.status = "printed"
+        if copy.status not in {"graded", "scanned"}:
+            copy.status = "printed"
+    if any(copy.status == "graded" for copy in exam_session.copies):
+        exam_session.status = "graded"
+    elif any(copy.status == "scanned" for copy in exam_session.copies):
+        exam_session.status = "scanned"
+    else:
+        exam_session.status = "printed"
     session.commit()
     return result.pdf_path
 
@@ -160,15 +176,39 @@ def grade_session(session: Session, session_id: int) -> int:
             continue
         result = copy.result
         if result is None:
-            result = Result(copy_id=copy.id, answers={}, max_score=copy.key_data.get("max_score", 0.0))
+            result = Result(
+                copy_id=copy.id,
+                answers={},
+                max_score=copy.key_data.get("max_score", 0.0),
+            )
             session.add(result)
             copy.result = result
         if not result.answers:
             continue
-        apply_grade(copy, result.answers, negative_points=exam.negative_points)
+        was_manual = bool(result.manual)
+        audit = list((result.details or {}).get("audit") or [])
+        apply_grade(
+            copy,
+            result.answers,
+            negative_points=exam.negative_points,
+            manual=was_manual,
+        )
+        if was_manual:
+            details = dict(result.details or {})
+            details["audit"] = audit + [
+                {
+                    "at": utcnow().isoformat(),
+                    "source": "regrade",
+                    "answers": result.answers,
+                }
+            ]
+            result.details = details
         copy.status = "graded"
         graded += 1
-    exam_session.status = "graded"
+    if exam_session.copies and graded == len(exam_session.copies):
+        exam_session.status = "graded"
+    elif graded:
+        exam_session.status = "scanned"
     session.commit()
     return graded
 

@@ -103,7 +103,10 @@ def grade_copy(
             earned = max_points
         else:
             status = "wrong"
-            earned = max(0.0, max_points - penalty)
+            # A wrong answer earns nothing and, with negative marking, deducts
+            # a constant penalty.  The total is clamped at zero; individual
+            # questions may be negative so the deduction is visible.
+            earned = -penalty
 
         score += earned
         grades.append(
@@ -130,6 +133,7 @@ def apply_grade(
     copy: Copy,
     answers: dict,
     negative_points: float = 0.0,
+    manual: bool = False,
 ) -> Result:
     """Grade ``copy`` against ``copy.key_data`` and attach a :class:`Result`.
 
@@ -145,5 +149,5 @@ def apply_grade(
     result.max_score = report.max_score
     result.details = report.to_details()
     result.graded_at = datetime.now(timezone.utc)
-    result.manual = False
+    result.manual = manual
     return result

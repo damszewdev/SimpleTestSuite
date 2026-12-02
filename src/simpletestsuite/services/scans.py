@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import re
+import uuid
 from pathlib import Path
 
+import cv2
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,6 +23,7 @@ def scan_document(
     *,
     dpi: int = 200,
     auto_grade: bool = True,
+    image_dir: str | Path | None = None,
 ) -> list[dict]:
     exam_session = get_session(session, session_id)
     if exam_session is None:
@@ -42,6 +46,17 @@ def scan_document(
             message=page.message or None,
         )
         copy = copies.get(page.copy_code) if page.copy_code else None
+        if image_dir is not None and page.warped is not None:
+            target = Path(image_dir)
+            target.mkdir(parents=True, exist_ok=True)
+            raw_code = copy.code if copy else (page.copy_code or "unknown")
+            safe_code = re.sub(r"[^A-Za-z0-9_.-]", "_", raw_code)[:48] or "unknown"
+            image_path = target / f"{safe_code}-p{index}-{uuid.uuid4().hex[:8]}.png"
+            if cv2.imwrite(str(image_path), page.warped):
+                # Store only the file name so a restored SQLite backup keeps
+                # working when the data directory moves.  The route rebuilds
+                # uploads/scans/session-<id>/ from the session id.
+                scan.image_path = image_path.name
         if copy is not None:
             scan.copy_id = copy.id
             scan.status = "ok"
@@ -49,22 +64,37 @@ def scan_document(
                 f"markers {page.markers_found}/4"
                 + ("" if page.qr_found else ", QR not read")
             )
-            result = copy.result
-            if result is None:
-                result = Result(
-                    copy_id=copy.id,
-                    answers={},
-                    max_score=copy.key_data.get("max_score", 0.0) if copy.key_data else 0.0,
-                )
-                session.add(result)
-                copy.result = result
-            result.answers = page.answers
-            copy.status = "scanned"
-            if auto_grade and copy.key_data:
-                from .grading import apply_grade
+            if copy.result is not None and copy.result.manual:
+                # Do not silently destroy a teacher's correction and audit
+                # trail with a fresh machine read.
+                scan.status = "manual"
+                scan.message = "manual result preserved; re-apply from the review page"
+            else:
+                result = copy.result
+                if result is None:
+                    result = Result(
+                        copy_id=copy.id,
+                        answers={},
+                        max_score=copy.key_data.get("max_score", 0.0) if copy.key_data else 0.0,
+                    )
+                    session.add(result)
+                    copy.result = result
+                result.answers = page.answers
+                copy.status = "scanned"
+                if auto_grade and copy.key_data:
+                    from .grading import apply_grade
 
-                apply_grade(copy, page.answers, negative_points=exam_session.exam.negative_points)
-                copy.status = "graded"
+                    apply_grade(
+                        copy,
+                        page.answers,
+                        negative_points=exam_session.exam.negative_points,
+                    )
+                    copy.status = "graded"
+                else:
+                    result.score = 0.0
+                    result.details = {}
+                    result.graded_at = None
+                    result.manual = False
         elif page.copy_code:
             scan.status = "unknown"
             scan.message = f"copy code {page.copy_code!r} is not in this session"

@@ -67,6 +67,7 @@ def set_questions(session: Session, exam_id: int, question_ids: list[int]) -> No
     session.flush()
     seen: set[int] = set()
     position = 0
+    links: list[ExamQuestion] = []
     for question_id in question_ids:
         if question_id in seen:
             continue
@@ -74,12 +75,16 @@ def set_questions(session: Session, exam_id: int, question_ids: list[int]) -> No
         if question is None:
             raise ValueError(f"question {question_id} not found")
         seen.add(question_id)
-        session.add(
+        links.append(
             ExamQuestion(exam_id=exam.id, question_id=question_id, position=position)
         )
         position += 1
     if position == 0:
         raise ValueError("an exam needs at least one question")
+    # Assign through the relationship, not just session.add: a caller that
+    # already touched exam.questions can otherwise keep a cached empty
+    # collection in the identity map and later think the exam has no questions.
+    exam.questions = links
     session.flush()
 
 

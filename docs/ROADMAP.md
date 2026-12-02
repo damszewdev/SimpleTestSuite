@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of the 0.1 alpha. No dates are promised. Items are ordered by
+Status as of the 0.2 alpha. No dates are promised. Items are ordered by
 dependency, not by appeal.
 
 Legend: `[done]` exists and is exercised by tests, `[partial]` exists but is
@@ -26,27 +26,32 @@ incomplete, `[planned]` not written yet.
 | Android prototype | `[partial]` | `android/`, no camera/on-device OMR |
 | Migrations | `[planned]` | `create_all` only |
 | CI and release packaging | `[planned]` | local builds only |
-| Manual mark correction | `[planned]` | results are read-only |
+| Manual mark correction + scan review | `[done]` | `/sessions/{id}/copies/{id}`, audit, tests |
+| Retake session | `[done]` | `services/retake.py`, `/sessions/{id}/duplicate` |
 
 ## M1. Trust the scan
 
 The fastest way to lose a teacher's trust is a silent misread. The reader should
 show its work.
 
-- Store a warped answer-sheet image per scan and show it beside detected marks.
+Done:
+- Warped answer-sheet image stored per scan (`Scan.image_path`).
+- Review page with the image, per-question checkboxes, correct key and score.
+- Manual correction with `Result.manual=True` and a cumulative audit in
+  `Result.details["audit"]`; repeated saves append.
+- Retake sessions with fresh copy codes and seeds.
+
+Still open:
 - Per-bubble confidence and an "uncertain" state that cannot be graded silently.
-- Manual correction of a copy's answers, with `Result.manual=True` and an audit
-  trail in `Result.details`.
 - A review queue for unknown QR codes and unmatched students.
-- Calibration for pencil, copier and phone-camera scans; keep the current
-  threshold as the default.
+- Calibration for pencil, copier and phone-camera scans.
 
 Acceptance: every graded copy can be traced to a page image and every uncertain
 mark is visible.
 
 ## M2. Migrations and packaging
 
-- Add Alembic, with a baseline for the 0.1 schema and tests that upgrade a
+- Add Alembic, with a baseline for the 0.2 schema and tests that upgrade a
   populated database.
 - Build a single-file Linux bundle (PyInstaller or AppImage) that includes the
   Typst wheel, OpenCV and the web assets.

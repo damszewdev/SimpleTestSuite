@@ -261,6 +261,9 @@ def build_copy_specs(exam, session, copies: Iterable) -> tuple[list[CopySpec], i
                     "correct": correct,
                     "option_count": len(answers),
                     "original_positions": [a.position for a in answers],
+                    "text": link.question.text,
+                    "options": [a.text for a in answers],
+                    "kind": link.question.kind,
                 }
             )
         specs.append(

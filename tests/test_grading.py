@@ -41,11 +41,11 @@ def test_exact_match_full_points():
 def test_wrong_subtracts_negative_points():
     report = grade_copy(KEY, {"1": [0]}, negative_points=1.0)
     q1 = report.questions[0]
-    assert q1.status == "wrong" and q1.points == 1.0  # 2.0 - 1.0
-    assert report.score == 1.0
+    assert q1.status == "wrong" and q1.points == -1.0
+    assert report.score == 0.0  # total clamped at 0
 
     report = grade_copy(KEY, {"1": [0]}, negative_points=5.0)
-    assert report.questions[0].points == 0.0  # never below 0
+    assert report.questions[0].points == -5.0
     assert report.score == 0.0  # total clamped at 0
 
     # correct answers still earn full points despite the penalty
@@ -71,12 +71,12 @@ def test_multiple_select_order_agnostic():
 
     report = grade_copy(KEY, {"2": [0]})
     assert report.questions[1].status == "wrong"
-    # default negative_points is 0, so a wrong answer loses nothing
-    assert report.questions[1].points == 3.0
+    # default negative_points is 0, so a wrong answer earns nothing
+    assert report.questions[1].points == 0.0
 
     report = grade_copy(KEY, {"2": [0]}, negative_points=3.0)
     assert report.questions[1].status == "wrong"
-    assert report.questions[1].points == 0.0
+    assert report.questions[1].points == -3.0
 
 
 def test_invalid_index_out_of_range():
@@ -92,9 +92,9 @@ def test_invalid_index_out_of_range():
     assert report.score == 3.0
 
 
-def test_negative_points_clamp_per_question():
+def test_negative_points_can_go_below_zero_before_total_clamp():
     report = grade_copy(KEY, {"3": [0]}, negative_points=2.0)
-    assert report.questions[2].points == 0.0  # 1.0 - 2.0 clamped
+    assert report.questions[2].points == -2.0
     assert report.score == 0.0
 
 

@@ -9,7 +9,7 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.1 alpha**. Linux only. Local builds only. The core workflow works
+> Status: **0.2 alpha**. Linux only. Local builds only. The core workflow works
 > end to end; accounts, migrations and Windows/macOS packaging are not there yet.
 
 ## What works
@@ -20,13 +20,18 @@ the sheets it prints.
 - **Typst templates** — JSON layout model, built-in `Default` template, and a
   simple visual editor with live test-page and answer-sheet previews.
 - **Exams and sessions** — pick questions, shuffle questions/answers, print
-  variants, create one copy per student, deterministic seeds.
+  variants, create one copy per student, deterministic seeds. Wrong answers
+  deduct `negative_points`; the total is floored at zero.
 - **Printable PDFs** — per-copy QR code, four ArUco corner markers, absolute
   millimetre bubble geometry.
 - **OMR** — reads PDFs or phone photos, corrects perspective with the ArUco
   markers, decodes the copy QR, samples the bubbles, and grades against the
   per-copy answer key.
-- **Results** — per-question breakdown, CSV export, re-grading.
+- **Scan review** — every answer-sheet page that was read is stored as a warped
+  image beside its detected answers; a teacher can correct marks manually and
+  the correction is audited.
+- **Results** — per-question breakdown, CSV export, re-grading, and retakes with
+  fresh copy codes.
 - **Local data** — one SQLite file, backup and restore from the UI or CLI.
 - **Android prototype** — a small Jetpack Compose app in [`android/`](android/)
   that checks the API and uploads a scan.
@@ -34,6 +39,10 @@ the sheets it prints.
 | Dashboard | Layout editor |
 | --- | --- |
 | ![Dashboard](docs/images/ui-dashboard.png) | ![Layout editor](docs/images/ui-editor.png) |
+
+| Scan review | Results |
+| --- | --- |
+| ![Scan review](docs/images/ui-review.png) | ![Results](docs/images/ui-results.png) |
 
 | Printed test page | Printed answer sheet |
 | --- | --- |
@@ -65,7 +74,9 @@ The server binds to loopback by default. All state lives under
 4. **Sessions** → create a session for a group; one copy per active student.
 5. **Build PDF** → download `session-<id>.pdf` and print it.
 6. **Scan** → upload a PDF or a photo of each answer sheet.
-7. **Results** → review scores, per-question marks and export CSV.
+7. **Results** → review scores and per-question marks, open a copy to inspect the
+   warped scan and correct marks, then export CSV.
+8. **Retake** → duplicate the session; new codes and seeds are generated.
 
 ## How it works
 
@@ -168,7 +179,8 @@ pytest -q
 
 The test suite covers the domain model, services, CSV import/export, layout
 geometry, Typst rendering, synthetic OMR (including a perspective warp), grading,
-the web workflow, and SQLite backup/restore.
+scan review/manual correction, retakes, the web workflow, and SQLite
+backup/restore.
 
 Layout:
 

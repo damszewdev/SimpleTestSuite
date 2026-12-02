@@ -50,7 +50,9 @@ src/simpletestsuite/
     imports.py       CSV import/export + ImportReport
     exams.py         exam CRUD, ordered questions
     sessions.py      copies, build, grade
-    scans.py         attach OMR pages to copies
+    scans.py         attach OMR pages to copies, save warped images
+    review.py        latest scan, manual answer parsing, audited re-grade
+    retake.py        duplicate a session with fresh codes/seeds
     omr.py           marker/QR/bubble reader
     grading.py       pure grading + Result update
     templates.py     template CRUD + built-in seeding
@@ -99,7 +101,7 @@ Student 1---* Copy (student_id nullable, ON DELETE SET NULL)
 | `ExamQuestion` | Join row | `position`, optional `points` override |
 | `Session` | One administration | `session_date`, `group_name`, `status`, `notes` |
 | `Copy` | One printed booklet | unique `code`, `seed`, `variant`, `key_data` JSON, `status`, `pdf_path` |
-| `Scan` | One uploaded page | filename, page, status, message |
+| `Scan` | One uploaded page | filename, page, status, message, `image_path` (file name under `uploads/scans/session-<id>/`) |
 | `Result` | Grading outcome | `answers` JSON, `score`, `max_score`, `details` JSON, `manual` |
 
 No migration tool yet: `db.create_all()` creates missing tables. Schema changes
@@ -145,16 +147,26 @@ Template (layout JSON) ----+          shuffle flags, variants)
                    - Otsu threshold -> per-bubble fill fraction
                                       |
                                       v
-                   services/scans.py -> Scan rows -> Result
+                   services/scans.py -> Scan rows + warped PNG -> Result
                                       |
                                       v
                    services/grading.py -> score + per-question details
+                                      |
+                                      v
+                   services/review.py -> manual correction + audit
+                   services/retake.py -> fresh session, codes and seeds
 ```
 
 `render_session` persists the returned key into `Copy.key_data` and the PDF path
 into `Copy.pdf_path`. `scan_document` matches the QR code to a copy in the
-session, stores the reading in `Result.answers`, and grades immediately when the
-copy already has a key.
+session, stores the warped page name in `Scan.image_path`, stores the reading in
+`Result.answers`, and grades immediately when the copy already has a key.
+
+Grading: a correct set earns full points, a blank earns 0, a wrong set earns
+`-Exam.negative_points`, and the report total is floored at zero. Manual
+correction goes through `services/review.py`, sets `Result.manual`, and appends
+to `Result.details["audit"]`. `services/retake.py` duplicates a session with
+fresh codes and seeds.
 
 ## Rendering pipeline
 
@@ -213,7 +225,7 @@ records error rows for failed single pages, and matches codes to copies.
 | `/students` | CRUD, search, CSV import/export |
 | `/templates` | list, duplicate, visual editor, live preview |
 | `/exams` | question picker, shuffle/variant settings |
-| `/sessions` | create, build PDF, scan upload, results, CSV |
+| `/sessions` | create, build PDF, scan upload, results, CSV, copy review, manual answers, retake |
 | `/settings` | paths, SQLite backup/restore, demo data |
 | `/api` | health, questions, session results, multipart scan (Android) |
 
@@ -235,7 +247,8 @@ foreign keys, WAL (except in-memory) and `synchronous=NORMAL`.
 
 ## Known gaps
 
-- No migrations; no per-copy scan image viewer or manual mark correction yet.
+- No migrations; a fresh development database is still required after schema changes.
+- Per-bubble confidence and an uncertain state are not shown in the review UI.
 - No authentication. Local-only by design; do not expose the port publicly.
 - `ThemeCfg.show_borders` is reserved, not read.
 - Typst content is trusted; malformed markup produces a compile error, not a
@@ -246,4 +259,5 @@ foreign keys, WAL (except in-memory) and `synchronous=NORMAL`.
 - Android is a prototype: no camera preview, no on-device OMR.
 - No Windows/macOS packaging and no CI.
 
-See `docs/TEMPLATE_FORMAT.md`, `docs/OMR.md` and `docs/ROADMAP.md`.
+See `docs/TEMPLATE_FORMAT.md`, `docs/OMR.md`, `docs/REVIEW.md` and
+`docs/ROADMAP.md`.

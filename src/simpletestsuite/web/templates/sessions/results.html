@@ -20,7 +20,7 @@
 {% if copies %}
 <div class="table-wrap">
 <table class="table">
-  <thead><tr><th>Student</th><th>Code</th><th>Status</th><th>Score</th><th>%</th><th>Correct</th><th>Wrong</th><th>Blank</th></tr></thead>
+  <thead><tr><th>Student</th><th>Code</th><th>Status</th><th>Score</th><th>%</th><th>Correct</th><th>Wrong</th><th>Blank</th><th></th></tr></thead>
   <tbody>
   {% for copy in copies %}
     {% set grades = copy.result.details.get('questions', []) if copy.result else [] %}
@@ -30,7 +30,10 @@
         <div class="muted small-text">{{ copy.student.group_name if copy.student and copy.student.group_name else "—" }}</div>
       </td>
       <td><code>{{ copy.code }}</code></td>
-      <td><span class="badge {{ copy.status }}">{{ copy.status }}</span></td>
+      <td>
+        <span class="badge {{ copy.status }}">{{ copy.status }}</span>
+        {% if copy.result and copy.result.manual %}<span class="badge warning">manual</span>{% endif %}
+      </td>
       <td class="num">
         {% if copy.result %}{{ '%.2f'|format(copy.result.score) }} / {{ '%.2f'|format(copy.result.max_score) }}{% else %}—{% endif %}
       </td>
@@ -44,10 +47,13 @@
       {% else %}
       <td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td>
       {% endif %}
+      <td class="row-actions">
+        <a class="btn small" href="/sessions/{{ session.id }}/copies/{{ copy.id }}">Review</a>
+      </td>
     </tr>
     {% if copy.result %}
     <tr class="detail-row">
-      <td colspan="8">
+      <td colspan="9">
         <details>
           <summary>Per-question breakdown</summary>
           <div class="grade-grid">

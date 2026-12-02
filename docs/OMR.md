@@ -81,11 +81,14 @@ risk. A geometry snapshot per copy/session is a roadmap item.
 | `ok` | page read and matched to a copy |
 | `error` | markers/QR missing or unreadable |
 | `unknown` | QR read but its code is not in this session |
+| `manual` | code matched, but a manual result was preserved instead of overwritten |
 | `ambiguous` (per bubble) | fill between 0.16 and 0.32 |
 | `multiple` (per question) | more than one option marked |
 
-Grading treats a blank as 0, a multiple mark as wrong unless the key expects
-exactly that set, and an out-of-range option index as invalid.
+Grading treats a blank as 0, a correct set as full points, a multiple mark as
+wrong unless the key expects exactly that set, and an out-of-range option index
+as invalid. A wrong answer deducts `Exam.negative_points` (0 by default); the
+report total is floored at 0, while the per-question entry can be negative.
 
 ## Tuning
 

@@ -65,7 +65,7 @@
     <div id="answer-rows">
       {% for answer in answers %}
       <div class="answer-row">
-        <span class="answer-letter">{{ 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[loop.index0] }}</span>
+        <span class="answer-letter">{{ option_label(loop.index0) }}</span>
         <input name="answer_text" value="{{ answer.text }}" placeholder="Answer text (Typst markup)">
         <label class="check"><input type="checkbox" name="answer_correct" value="{{ loop.index0 }}" {{ 'checked' if answer.is_correct else '' }}> correct</label>
         <button class="btn small ghost remove-answer" type="button" aria-label="Remove answer">Remove</button>

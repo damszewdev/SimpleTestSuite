@@ -14,6 +14,13 @@ templates = Jinja2Templates(directory=str(TEMPLATE_DIR))
 templates.env.globals["app_name"] = "SimpleTestSuite"
 
 
+def option_label(index: int) -> str:
+    return chr(ord("A") + index) if 0 <= index < 26 else str(index + 1)
+
+
+templates.env.globals["option_label"] = option_label
+
+
 def render(request: Request, name: str, **context):
     context.setdefault("request", request)
     return templates.TemplateResponse(request, name, context)

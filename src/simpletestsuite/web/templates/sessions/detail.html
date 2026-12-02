@@ -16,6 +16,9 @@
     </form>
     {% if pdf_ready %}<a class="btn" href="/sessions/{{ session.id }}/pdf">Download PDF</a>{% endif %}
     <a class="btn" href="/sessions/{{ session.id }}/results">Results</a>
+    <form method="post" action="/sessions/{{ session.id }}/duplicate" data-confirm="Create a retake with fresh copy codes?">
+      <button class="btn" type="submit">Retake</button>
+    </form>
   </div>
 </section>
 
@@ -65,7 +68,9 @@
         <td class="num">
           {% if copy.result %}{{ '%.2f'|format(copy.result.score) }} / {{ '%.2f'|format(copy.result.max_score) }}{% else %}—{% endif %}
         </td>
-        <td><a class="link" href="/sessions/{{ session.id }}/results#copy-{{ copy.id }}">Details</a></td>
+        <td class="row-actions">
+          <a class="btn small" href="/sessions/{{ session.id }}/copies/{{ copy.id }}">Review</a>
+        </td>
       </tr>
     {% endfor %}
     </tbody>
