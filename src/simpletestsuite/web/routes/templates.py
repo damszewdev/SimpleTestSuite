@@ -236,7 +236,7 @@ def template_preview_saved(
     if template is None:
         return Response("template not found", status_code=404)
     return _preview_response(
-        request, layout_for_template(template), f"tpl-{template_id}", target
+        request, layout_for_template(template), f"tpl-{template_id}-{target}", target
     )
 
 
@@ -247,7 +247,9 @@ async def template_preview_form(template_id: int, request: Request, target: str 
         layout = layout_from_form(form)
     except (ValueError, TypeError) as exc:
         return Response(str(exc), status_code=400)
-    return _preview_response(request, layout, f"tpl-{template_id}-draft", target)
+    return _preview_response(
+        request, layout, f"tpl-{template_id}-draft-{target}", target
+    )
 
 
 @router.post("/{template_id}/delete")

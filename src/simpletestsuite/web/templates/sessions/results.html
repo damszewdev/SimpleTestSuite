@@ -37,9 +37,13 @@
       <td class="num">
         {% if copy.result and copy.result.max_score %}{{ '%.0f'|format(copy.result.score / copy.result.max_score * 100) }}%{% else %}—{% endif %}
       </td>
+      {% if copy.result %}
       <td class="num">{{ grades|selectattr('status', 'equalto', 'correct')|list|length }}</td>
       <td class="num">{{ grades|selectattr('status', 'equalto', 'wrong')|list|length }}</td>
       <td class="num">{{ grades|selectattr('status', 'equalto', 'blank')|list|length }}</td>
+      {% else %}
+      <td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td>
+      {% endif %}
     </tr>
     {% if copy.result %}
     <tr class="detail-row">

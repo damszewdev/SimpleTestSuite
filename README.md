@@ -31,7 +31,11 @@ the sheets it prints.
 - **Android prototype** — a small Jetpack Compose app in [`android/`](android/)
   that checks the API and uploads a scan.
 
-| Test page | Answer sheet |
+| Dashboard | Layout editor |
+| --- | --- |
+| ![Dashboard](docs/images/ui-dashboard.png) | ![Layout editor](docs/images/ui-editor.png) |
+
+| Printed test page | Printed answer sheet |
 | --- | --- |
 | ![Test page](docs/images/test-page.png) | ![Answer sheet](docs/images/answer-sheet.png) |
 

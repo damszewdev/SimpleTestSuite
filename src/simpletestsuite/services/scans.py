@@ -82,6 +82,12 @@ def scan_document(
                 "answers": page.answers,
             }
         )
+    if any(row["status"] == "ok" for row in outcomes):
+        exam_session.status = (
+            "graded"
+            if exam_session.copies and all(c.status == "graded" for c in exam_session.copies)
+            else "scanned"
+        )
     session.commit()
     return outcomes
 

@@ -151,11 +151,15 @@
   <aside class="preview-pane">
     <div class="preview-block">
       <div class="card-head"><h2>Test page</h2><span class="muted small-text">8 sample questions</span></div>
-      <img class="preview-image" id="preview-test" src="/templates/{{ template.id }}/preview.png?target=test" alt="Test page preview">
+      <a href="/templates/{{ template.id }}/preview.png?target=test" target="_blank" rel="noopener" title="Open full size">
+        <img class="preview-image" id="preview-test" src="/templates/{{ template.id }}/preview.png?target=test" alt="Test page preview">
+      </a>
     </div>
     <div class="preview-block">
       <div class="card-head"><h2>Answer sheet</h2><span class="muted small-text">same geometry as OMR</span></div>
-      <img class="preview-image" id="preview-answer" src="/templates/{{ template.id }}/preview.png?target=answer" alt="Answer sheet preview">
+      <a href="/templates/{{ template.id }}/preview.png?target=answer" target="_blank" rel="noopener" title="Open full size">
+        <img class="preview-image" id="preview-answer" src="/templates/{{ template.id }}/preview.png?target=answer" alt="Answer sheet preview">
+      </a>
     </div>
   </aside>
 </div>

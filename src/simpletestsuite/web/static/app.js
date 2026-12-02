@@ -84,6 +84,8 @@
       var url = URL.createObjectURL(blob);
       image.setAttribute("data-object-url", url);
       image.src = url;
+      var link = image.closest("a");
+      if (link) link.href = url;
     }
 
     function render(target, image) {

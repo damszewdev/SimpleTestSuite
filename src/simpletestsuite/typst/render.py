@@ -67,10 +67,6 @@ def _markup(value: str) -> str:
     return f"#eval({_lit(value)}, mode: \"markup\")"
 
 
-def _meta(meta: dict[str, str]) -> dict[str, str]:
-    return meta
-
-
 def _header_block(block: HeaderBlock, meta: dict[str, str], accent: str) -> str:
     align = {"left": "left", "center": "center", "right": "right"}[block.align]
     parts = [
@@ -417,7 +413,7 @@ def render_layout_preview(
         "Which expression equals $x^2 + 2x + 1$?",
         "What is the capital of France?",
         "Which organ pumps blood through the body?",
-        "What is the value of $\\pi$ rounded to two decimals?",
+        "What is the value of $pi$ rounded to two decimals?",
         "Which process do plants use to make sugar?",
     ]
     questions = []
