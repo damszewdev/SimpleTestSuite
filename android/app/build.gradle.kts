@@ -34,6 +34,17 @@ android {
         versionName = appVersion
     }
 
+    // A committed test key keeps local and CI debug APKs update-compatible.
+    // It is public and must not be used for production releases.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

@@ -205,8 +205,9 @@ Gradle wrapper is committed. GitHub Actions builds, tests and lints the APK on
 every change under `android/` and attaches it to tagged releases. See
 [`android/README.md`](android/README.md) for details.
 
-The debug APK is signed with the standard Android debug key, so it installs on
-a test phone but is not suitable for Play Store distribution.
+The debug APK is signed with a committed public test key, so local and CI builds
+can update each other. It installs on a test phone but is not suitable for Play
+Store distribution.
 
 ## Development
 

@@ -72,9 +72,11 @@ wrapper.
 adb install -r dist-android/SimpleTestSuite-0.6.0-debug.apk
 ```
 
-The debug APK uses the standard Android debug key. It is fine for testing and
-sideloading, but not for Play Store distribution. For a store build, add a
-release signing config with your own keystore.
+The debug APK uses the committed public test key in `keystore/debug.keystore`.
+Local and CI builds therefore share a signature and can update each other. It is
+fine for testing and sideloading, but not for Play Store distribution. For a
+store build, add a release signing config with your own keystore and keep it out
+of the repository.
 
 ## CI
 
