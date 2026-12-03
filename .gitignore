@@ -6,7 +6,6 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
-dist-appimage/
 AppDir/
 *.whl
 *.AppImage
@@ -24,6 +23,11 @@ uploads/
 .free-outsourcing/
 
 # Android / IDE
+dist-nsh/
+.cache/
+desktop/.nsh/
+desktop/target/
+
 android/.gradle/
 android/.kotlin/
 android/**/build/
@@ -36,6 +40,3 @@ dist-android/
 # Local agent skills
 .agents/
 skills-lock.json
-
-dist-tauri/
-desktop/src-tauri/target/

@@ -92,36 +92,51 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val keyStore = remember { KeyStore(context) }
-    val resultStore = remember { ResultStore(context) }
     val snackbar = remember { SnackbarHostState() }
 
-    var key by remember { mutableStateOf<MobileKey?>(null) }
-    var keyImportedAt by remember { mutableStateOf(0L) }
+    var keys by remember { mutableStateOf<List<MobileKey>>(emptyList()) }
+    var keyStamps by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var scannedCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var activeKey by remember { mutableStateOf<MobileKey?>(null) }
     var results by remember { mutableStateOf<List<ScanResult>>(emptyList()) }
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var processing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var pendingKey by remember { mutableStateOf<String?>(null) }
     var pendingOverwrite by remember { mutableStateOf<ScanResult?>(null) }
+    var pendingDelete by remember { mutableStateOf<MobileKey?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+
+    fun resultStoreFor(key: MobileKey): ResultStore =
+        ResultStore(File(context.filesDir, "results/${key.id}.json"))
+
+    fun refreshKeys() {
+        val loaded = keyStore.list()
+        keys = loaded
+        keyStamps = loaded.associate { key -> key.id to keyStore.importedAt(key.id) }
+        scannedCounts = loaded.associate { key -> key.id to resultStoreFor(key).load().size }
+    }
 
     LaunchedEffect(Unit) {
         try {
-            key = keyStore.load()
-            keyImportedAt = keyStore.importedAt
+            keyStore.migrateLegacy(
+                File(context.filesDir, "mobile-key.json"),
+                File(context.filesDir, "results.json")
+            )
+            refreshKeys()
         } catch (exception: Exception) {
-            error = "Nie udało się wczytać klucza: ${exception.message ?: "nieznany błąd"}"
+            error = "Nie udało się wczytać kluczy: ${exception.message ?: "nieznany błąd"}"
         }
-        results = resultStore.load()
     }
 
     fun applyKey(raw: String) {
         try {
-            key = keyStore.save(raw)
-            keyImportedAt = keyStore.importedAt
-            resultStore.clear()
-            results = emptyList()
+            val saved = keyStore.save(raw)
+            refreshKeys()
+            if (activeKey?.id == saved.id) {
+                activeKey = saved
+                results = resultStoreFor(saved).load()
+            }
             screen = Screen.Home
             notice = "Klucz testu wczytany."
         } catch (exception: Exception) {
@@ -130,18 +145,20 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
     }
 
     fun saveResult(result: ScanResult, replaced: Boolean) {
-        results = resultStore.upsert(result)
+        val key = activeKey ?: return
+        results = resultStoreFor(key).upsert(result)
+        refreshKeys()
         screen = Screen.Result(result, replaced)
     }
 
     fun processPhoto(file: File) {
-        val activeKey = key ?: return
+        val key = activeKey ?: return
         processing = true
         scope.launch {
             try {
                 val bitmap = withContext(Dispatchers.IO) { ImageLoader.load(file) }
                 val page = try {
-                    withContext(Dispatchers.Default) { OmrImage.read(bitmap, activeKey.geometry) }
+                    withContext(Dispatchers.Default) { OmrImage.read(bitmap, key.geometry) }
                 } finally {
                     bitmap.recycle()
                 }
@@ -149,17 +166,17 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
                     error = page.message.ifBlank { "Nie udało się odczytać arkusza." }
                     return@launch
                 }
-                val copy = activeKey.copy(page.copyCode)
+                val copy = key.copy(page.copyCode)
                 if (copy == null) {
                     error = "Kod ${page.copyCode} nie należy do wczytanego klucza."
                     return@launch
                 }
-                val report = Grader.grade(copy, page.answers, activeKey.negativePoints)
+                val report = Grader.grade(copy, page.answers, key.negativePoints)
                 var studentName = copy.student
                 var groupName = copy.group
                 var externalId = copy.externalId
                 if (studentName.isBlank() && page.studentId != null) {
-                    val match = activeKey.students.firstOrNull {
+                    val match = key.students.firstOrNull {
                         normalizeDigits(it.externalId) == normalizeDigits(page.studentId)
                     }
                     if (match != null) {
@@ -211,11 +228,7 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
                             ?: throw IllegalStateException("Nie można odczytać pliku.")
                     }
                     KeyParser.parse(raw)
-                    if (results.isEmpty()) {
-                        applyKey(raw)
-                    } else {
-                        pendingKey = raw
-                    }
+                    applyKey(raw)
                 } catch (exception: Exception) {
                     error = "Nie udało się wczytać klucza: ${exception.message ?: "nieznany błąd"}"
                 }
@@ -247,6 +260,12 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
         importKey.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
     }
 
+    fun openKey(key: MobileKey, target: Screen) {
+        activeKey = key
+        results = resultStoreFor(key).load()
+        screen = target
+    }
+
     fun back() {
         screen = when (screen) {
             is Screen.Detail -> Screen.Results
@@ -255,8 +274,8 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
     }
 
     val title = when (val current = screen) {
-        is Screen.Home -> "SimpleTestSuite Skaner"
-        is Screen.Scanner -> "Skanuj arkusz"
+        is Screen.Home -> "Klucze testów"
+        is Screen.Scanner -> activeKey?.sessionName ?: "Skanuj arkusz"
         is Screen.Result -> "Wynik skanu"
         is Screen.Results -> "Wyniki"
         is Screen.Detail -> "Szczegóły"
@@ -285,15 +304,13 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when (val current = screen) {
                 is Screen.Home -> HomeScreen(
-                    key = key,
-                    results = results,
-                    importedAt = keyImportedAt,
+                    keys = keys,
+                    stamps = keyStamps,
+                    scanned = scannedCounts,
                     onImport = { openImport() },
-                    onScan = { screen = Screen.Scanner },
-                    onResults = { screen = Screen.Results },
-                    onExport = {
-                        key?.let { exportCsv.launch(csvFileName(it)) }
-                    }
+                    onScan = { key -> openKey(key, Screen.Scanner) },
+                    onResults = { key -> openKey(key, Screen.Results) },
+                    onDelete = { key -> pendingDelete = key }
                 )
 
                 is Screen.Scanner -> CameraScanner(
@@ -311,11 +328,11 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
                 )
 
                 is Screen.Results -> ResultsScreen(
-                    key = key,
+                    key = activeKey,
                     results = results,
                     onOpen = { result -> screen = Screen.Detail(result) },
                     onExport = {
-                        key?.let { exportCsv.launch(csvFileName(it)) }
+                        activeKey?.let { exportCsv.launch(csvFileName(it)) }
                     },
                     onClear = { confirmClear = true },
                     onHome = { screen = Screen.Home }
@@ -370,19 +387,27 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
         )
     }
 
-    pendingKey?.let { raw ->
+    pendingDelete?.let { key ->
         AlertDialog(
-            onDismissRequest = { pendingKey = null },
-            title = { Text("Nowy klucz testu") },
-            text = { Text("Wczytanie nowego klucza usunie zapisane wyniki. Kontynuować?") },
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Usunąć klucz?") },
+            text = { Text("Usunięty zostanie klucz „${key.examTitle.ifBlank { key.sessionName }}” i jego wyniki.") },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingKey = null
-                    applyKey(raw)
-                }) { Text("Wczytaj") }
+                    keyStore.delete(key.id)
+                    resultStoreFor(key).clear()
+                    if (activeKey?.id == key.id) {
+                        activeKey = null
+                        results = emptyList()
+                        screen = Screen.Home
+                    }
+                    pendingDelete = null
+                    refreshKeys()
+                    notice = "Klucz usunięty."
+                }) { Text("Usuń") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingKey = null }) { Text("Anuluj") }
+                TextButton(onClick = { pendingDelete = null }) { Text("Anuluj") }
             }
         )
     }
@@ -391,12 +416,13 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Wyczyścić wyniki?") },
-            text = { Text("Usunięte zostaną wszystkie zapisane skany. Klucz testu zostanie.") },
+            text = { Text("Usunięte zostaną wszystkie skany zapisane dla tego klucza.") },
             confirmButton = {
                 TextButton(onClick = {
-                    resultStore.clear()
+                    activeKey?.let { resultStoreFor(it).clear() }
                     results = emptyList()
                     confirmClear = false
+                    refreshKeys()
                     notice = "Wyniki wyczyszczone."
                 }) { Text("Wyczyść") }
             },
@@ -409,13 +435,13 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
 
 @Composable
 private fun HomeScreen(
-    key: MobileKey?,
-    results: List<ScanResult>,
-    importedAt: Long,
+    keys: List<MobileKey>,
+    stamps: Map<String, Long>,
+    scanned: Map<String, Int>,
     onImport: () -> Unit,
-    onScan: () -> Unit,
-    onResults: () -> Unit,
-    onExport: () -> Unit
+    onScan: (MobileKey) -> Unit,
+    onResults: (MobileKey) -> Unit,
+    onDelete: (MobileKey) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -424,15 +450,34 @@ private fun HomeScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        if (key == null) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Wgrane klucze",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Wybierz test i skanuj jego arkusze. Każdy klucz ma osobne wyniki.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Button(onClick = onImport) { Text("Wgraj klucz") }
+        }
+
+        if (keys.isEmpty()) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Wgraj klucz testu",
-                        style = MaterialTheme.typography.headlineSmall,
+                        "Nie ma jeszcze kluczy",
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -446,82 +491,52 @@ private fun HomeScreen(
                     }
                 }
             }
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text("Jak to działa", fontWeight = FontWeight.SemiBold)
-                    Text("1. Wgraj klucz testu z komputera.")
-                    Text("2. Skanuj arkusze telefonem — aplikacja odczyta QR, odpowiedzi i wystawi ocenę.")
-                    Text("3. Wyeksportuj wyniki do CSV.")
+        } else {
+            keys.forEach { key ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            key.examTitle.ifBlank { key.sessionName },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            listOfNotNull(
+                                key.sessionName.takeIf { it.isNotBlank() },
+                                key.sessionDate.takeIf { it.isNotBlank() },
+                                key.group.takeIf { it.isNotBlank() }
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Text(
+                            "Arkusze: ${scanned[key.id] ?: 0} / ${key.copies.size}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        if ((stamps[key.id] ?: 0L) > 0L) {
+                            Text(
+                                "Wgrany: ${formatDate(stamps[key.id] ?: 0L)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { onScan(key) },
+                                enabled = key.copies.isNotEmpty()
+                            ) { Text("Skanuj") }
+                            OutlinedButton(onClick = { onResults(key) }) { Text("Wyniki") }
+                            TextButton(onClick = { onDelete(key) }) {
+                                Text("Usuń", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
                 }
             }
-            return@Column
-        }
-
-        val scanned = results.count { result -> key.copy(result.code) != null }
-        val total = key.copies.size
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    key.examTitle.ifBlank { key.sessionName },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    listOfNotNull(
-                        key.sessionName.takeIf { it.isNotBlank() },
-                        key.sessionDate.takeIf { it.isNotBlank() },
-                        key.group.takeIf { it.isNotBlank() }
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-                Text("Arkusze: $scanned / $total", fontWeight = FontWeight.SemiBold)
-                LinearProgressIndicator(
-                    progress = { if (total > 0) scanned.toFloat() / total else 0f },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    "Maks. punktów: ${formatScore(key.maxScore)} · " +
-                        "pytań: ${key.geometry.questionCount}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (importedAt > 0L) {
-                    Text(
-                        "Klucz wczytany: ${formatDate(importedAt)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        Button(
-            onClick = onScan,
-            modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) {
-            Text("Skanuj arkusz")
-        }
-        OutlinedButton(onClick = onResults, modifier = Modifier.fillMaxWidth()) {
-            Text("Wyniki (${results.size})")
-        }
-        OutlinedButton(
-            onClick = onExport,
-            enabled = results.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Eksport CSV")
-        }
-        TextButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
-            Text("Zmień klucz testu")
         }
         Spacer(modifier = Modifier.height(8.dp))
     }

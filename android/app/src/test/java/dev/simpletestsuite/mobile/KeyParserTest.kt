@@ -11,6 +11,7 @@ class KeyParserTest {
     @Test
     fun parsesTheDesktopExport() {
         val key = KeyParser.parse(raw)
+        org.junit.Assert.assertFalse(key.id.isBlank())
         assertEquals(4, key.copies.size)
         assertEquals(20, key.geometry.questionCount)
         assertEquals(4, key.geometry.markers.size)

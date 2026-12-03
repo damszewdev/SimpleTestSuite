@@ -1,0 +1,42 @@
+{
+  "name": "SimpleTestSuite",
+  "id": "dev.simpletestsuite.desktop",
+  "version": "0.9.0",
+  "build": 900,
+  "icon": "assets/icon.png",
+  "application": {
+    "quitMode": "lastWindowClosed"
+  },
+  "capabilities": {
+    "process": {
+      "execute": [
+        "sts"
+      ],
+      "env": [
+        "STS_OPEN_PDF",
+        "STS_DATA_DIR",
+        "STS_PORT",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XDG_RUNTIME_DIR",
+        "DBUS_SESSION_BUS_ADDRESS"
+      ]
+    },
+    "webview": {
+      "hosts": [
+        "127.0.0.1"
+      ]
+    },
+    "network": {
+      "hosts": [
+        "127.0.0.1"
+      ]
+    },
+    "windows": {
+      "kinds": [
+        "normal"
+      ],
+      "max": 1
+    }
+  }
+}

@@ -10,14 +10,15 @@ and grades scanned answer sheets with optical mark recognition (OMR).
 - Storage: one SQLite file under `STS_DATA_DIR`
 - Rendering: the `typst` Python wheel compiles in-process
 - UI: FastAPI + Jinja + a small vanilla-JS layer, bound to loopback
-- Desktop shell: Tauri v2 (WebKitGTK) launching the Python backend as a child
+- Desktop shell: NSH TSX app launching the Python backend as a child
 
 ## Runtime topology
 
 ```text
-Browser (localhost:8766)
-        |
-        v
+Browser (localhost:8766)      NSH WebView (desktop)
+        |                              |
+        +--------------+---------------+
+                       v
 FastAPI app (web/app.py)
         |
         +--> services/          business logic
@@ -76,11 +77,10 @@ src/simpletestsuite/
   builtin_templates/default.json
 tests/               pytest suite
 android/             standalone Compose + CameraX + OpenCV scanner
-desktop/            Tauri v2 shell (Rust) + WebKit window
-packaging/appimage/  Arch container + quick-sharun Python build scripts
-packaging/tauri/     Arch container + quick-sharun Tauri build scripts
-packaging/android/   Android SDK container build script
-scripts/             host AppImage/Android build, smoke and full verification
+desktop/            NSH TSX shell (WebView + backend)
+packaging/backend/  PyInstaller entry point for the bundled backend
+packaging/android/  Android SDK container build script
+scripts/             NSH AppImage/Android build, smoke and verification
 docs/                architecture, template format, OMR, review, AppImage, roadmap
 ```
 
@@ -270,6 +270,7 @@ foreign keys, WAL (except in-memory) and `synchronous=NORMAL`.
   still validated and its geometry still computed, but the override controls the
   pages.
 - Android has no manual correction UI yet; a wrong read is fixed by rescanning or editing the CSV.
+- Android keeps Gradle: NSH standalone has no live camera preview, and CameraX/OpenCV already provide the scanner.
 - No Windows/macOS packaging; CI currently builds only the Android APK.
 
 See `docs/TEMPLATE_FORMAT.md`, `docs/OMR.md`, `docs/REVIEW.md` and

@@ -29,6 +29,7 @@ def test_mobile_key_has_geometry_and_copies(client):
     payload = response.json()
     assert payload["format"] == "simpletestsuite.mobile-key"
     assert payload["version"] == 1
+    assert payload["id"].startswith("sts-")
     assert payload["exam"]["title"]
     assert payload["session"]["name"]
     assert payload["geometry"]["markers"]

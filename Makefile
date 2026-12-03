@@ -1,4 +1,4 @@
-.PHONY: install dev test run demo build appimage appimage-test appimage-verify android-apk clean
+.PHONY: install dev test run demo build appimage appimage-test backend android-apk clean
 
 install:
 	python3 -m venv .venv
@@ -17,18 +17,18 @@ demo:
 build:
 	.venv/bin/python -m build
 
+backend:
+	./scripts/build-backend.sh
+
 appimage:
-	./scripts/build-appimage.sh
+	./scripts/build-nsh-appimage.sh
 
 appimage-test:
-	./scripts/smoke-test-appimage.sh dist-appimage/SimpleTestSuite-$$(uname -m).AppImage
-
-appimage-verify:
-	./scripts/verify-appimage.sh
+	./scripts/smoke-test-nsh-appimage.sh dist-nsh/SimpleTestSuite-$$(uname -m).AppImage
 
 android-apk:
 	./scripts/build-android-apk.sh
 
 clean:
-	rm -rf build dist dist-appimage AppDir .pytest_cache src/*.egg-info
+	rm -rf build dist dist-nsh AppDir .pytest_cache src/*.egg-info desktop/.nsh desktop/target
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +

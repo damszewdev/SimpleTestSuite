@@ -1,7 +1,0 @@
-#!/bin/sh
-# Default AppImage action: when the user double-clicks the AppImage without
-# arguments, start the local web UI.  Explicit CLI arguments are passed through
-# unchanged, so `./SimpleTestSuite-x86_64.AppImage serve --port 9000` works.
-if [ "$#" -eq 0 ]; then
-	set -- serve --open
-fi

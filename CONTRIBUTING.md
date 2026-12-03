@@ -81,17 +81,24 @@ OMR tests generate their own markers, QR and sheets.
   migration. Do not silently drop user data.
 - SQLite foreign keys are enabled; cascades are declared on the parent side.
 
-## Tauri desktop
+## NSH desktop
 
-`desktop/` is a Tauri v2 shell that launches the Python backend.  Build it in the
-Arch container because the host may not have WebKitGTK 4.1:
+`desktop/` is an NSH TSX app (`App.tsx`, `nsh.json`). It starts the bundled
+Python backend with `process.spawn`, waits for `/api/health`, and shows the local
+web UI in a `WebView`. `nsh.json` grants only `sts`, loopback web/network access
+and one window.
 
 ```sh
-./scripts/build-tauri-appimage.sh
+./scripts/build-nsh-appimage.sh
+./scripts/smoke-test-nsh-appimage.sh dist-nsh/SimpleTestSuite-x86_64.AppImage
 ```
 
-The shell reads `STS_BACKEND` (default `sts`) and honors `STS_PORT` for tests.
-PDF opening is handled by the Python backend through `xdg-open`.
+The build first creates `dist/backend/sts` with PyInstaller, packages the NSH
+app, copies the backend into the AppDir, and rebuilds the AppImage with
+`appimagetool`. The NSH AppImage uses the system GTK 4.14+ and WebKitGTK 6.0;
+unlike the old Tauri image it does not bundle them. `STS_PORT` and
+`STS_DATA_DIR` are honored for tests; PDF opening is handled by the backend
+through `xdg-open`.
 
 ## Android
 

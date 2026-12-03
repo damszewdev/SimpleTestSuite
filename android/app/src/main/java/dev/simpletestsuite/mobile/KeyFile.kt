@@ -62,6 +62,7 @@ data class CopyKey(
 )
 
 data class MobileKey(
+    val id: String,
     val examTitle: String,
     val sessionName: String,
     val sessionDate: String,
@@ -123,7 +124,14 @@ object KeyParser {
                 )
             }
         }
+        val declaredId = text(root, "id")
+        val keyId = if (declaredId.matches(Regex("[A-Za-z0-9._-]{1,64}"))) {
+            declaredId
+        } else {
+            fallbackId(session)
+        }
         return MobileKey(
+            id = keyId,
             examTitle = text(exam, "title"),
             sessionName = text(session, "name"),
             sessionDate = text(session, "date"),
@@ -133,6 +141,13 @@ object KeyParser {
             copies = copies,
             students = students
         )
+    }
+
+    private fun fallbackId(session: JSONObject): String {
+        val raw = "${session.optInt("id")}|${text(session, "name")}|${text(session, "date")}"
+        val digest = java.security.MessageDigest.getInstance("SHA-1")
+            .digest(raw.toByteArray())
+        return "sts-" + digest.joinToString("") { "%02x".format(it) }.take(12)
     }
 
     private fun parseGeometry(json: JSONObject): SheetGeometry {

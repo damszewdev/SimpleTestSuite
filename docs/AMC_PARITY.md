@@ -1,7 +1,7 @@
 # AMC workflow coverage
 
 SimpleTestSuite is not a line-by-line port of AMC: Typst replaces LaTeX and the
-UI is a local web/Tauri app.  This matrix maps the AMC documentation workflow to
+UI is a local web/NSH app.  This matrix maps the AMC documentation workflow to
 what exists here, so a missing feature is visible instead of implied.
 
 | AMC workflow | Status here | Where |

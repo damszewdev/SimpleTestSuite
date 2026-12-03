@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 from datetime import date, datetime, timezone
@@ -237,9 +238,14 @@ def session_mobile_key(
         group=exam_session.group_name or None,
         active_only=True,
     )
+    key_id = "sts-" + hashlib.sha1(
+        f"{exam_session.id}|{exam_session.name}|{exam_session.session_date}|"
+        f"{exam_session.exam.title if exam_session.exam else ''}".encode("utf-8")
+    ).hexdigest()[:12]
     payload = {
         "format": "simpletestsuite.mobile-key",
         "version": 1,
+        "id": key_id,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "students": [
             {

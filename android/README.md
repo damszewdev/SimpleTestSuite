@@ -16,6 +16,9 @@ offline. It does not connect to the desktop server.
 
 ## Features
 
+- **Key library**: the home screen lists every imported key with its session,
+  date, group and scan progress; each key has its own **Skanuj** and **Wyniki**
+  actions and its own results file. Keys can be replaced or deleted independently.
 - CameraX preview with a sheet frame, torch, front/back camera and tap-to-focus.
 - Gallery fallback when camera permission is denied.
 - On-device OMR: ArUco marker detection, perspective warp, QR decoding, Otsu
@@ -31,6 +34,8 @@ offline. It does not connect to the desktop server.
 - CSV export with a UTF-8 BOM for Excel, including per-question answers.
 - Manual light/dark mode switch.
 - No network permission at all.
+- The scanner stays native (Compose + CameraX + OpenCV) and is built with
+  Gradle; NSH is used only for the desktop shell.
 
 ## Key file
 
@@ -42,8 +47,9 @@ The desktop export contains:
 - every copy with its code, student, group, external ID and answer key,
 - the student roster used to resolve an anonymous sheet's index number.
 
-The app validates the file before replacing the current key. Importing a new key
-clears the old results after confirmation.
+The app validates the file before saving it under its `id`. Importing a key with
+the same id replaces that key and keeps its results; a new key is added to the
+library. Results are stored per key.
 
 ## Build
 
@@ -97,6 +103,8 @@ of the repository.
 ## Tests
 
 - `KeyParserTest` — parses the desktop export and rejects foreign JSON.
+- `KeyStoreTest` — saves, lists, deletes and migrates keys between the old
+  single-key layout and the per-key library.
 - `GradingTest` — exact, wrong, blank, invalid and negative-point rules.
 - `CsvExportTest` — header, escaping and answer letters.
 - `OmrReaderTest` — runs the real OpenCV pipeline on a generated demo sheet and

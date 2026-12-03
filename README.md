@@ -9,7 +9,7 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.8.0 alpha**. Linux desktop and standalone Android scanner. Polish web UI. Local Python builds and a portable AppImage.
+> Status: **0.9.0 alpha**. Linux desktop and standalone Android scanner. Polish web UI. Local Python builds and an NSH AppImage.
 > The core workflow works end to end; accounts, migrations and Windows/macOS
 > packaging are not there yet.
 
@@ -45,10 +45,10 @@ the sheets it prints.
 - **Local data** — one SQLite file, backup and restore from the UI or CLI.
 - **Dark mode** — a persisted light/dark switch in the web UI and in the Android
   app.
-- **Tauri desktop app** — a native window around the local UI, with a bundled
-  Python backend, native file pickers and xdg-open for PDFs.
-- **Portable AppImage** — Python, Typst, OpenCV, templates and web assets in one
-  file, built with quick-sharun/Anylinux-AppImages.
+- **NSH desktop app** — a native shell with a WebView for the local UI, a
+  bundled PyInstaller backend and a Linux AppImage built by NSH.
+- **Portable NSH AppImage** — the NSH runtime plus the Python/Typst/OpenCV
+  backend in one file; it uses the system GTK 4.14+ and WebKitGTK 6.0.
 - **Android scanner** — a standalone CameraX/OpenCV app in [`android/`](android/)
   that imports a test key, scans sheets, grades offline and exports CSV.
 
@@ -199,16 +199,19 @@ the desktop server:
 4. The app grades the sheet locally, keeps the results and exports a CSV file
    through the Android file picker.
 
-The app also has a live camera preview with a sheet frame, torch, front/back
-switch and tap-to-focus, a dark-mode switch, a gallery fallback, overwrite
-protection for a sheet scanned twice, per-question details and a missing-sheets
-list. Everything works offline.
+The app keeps **many imported keys**: the home screen lists them with their
+session, date, group and scan progress; each key has its own **Skanuj** and
+**Wyniki** actions and its own results file. A key can be replaced or deleted
+independently. The scanner also has a live camera preview with a sheet frame,
+torch, front/back switch and tap-to-focus, a dark-mode switch, a gallery
+fallback, overwrite protection for a sheet scanned twice, per-question details
+and a missing-sheets list. Everything works offline.
 
-Build the debug APK with Podman/Docker (no Android Studio needed):
+The Android scanner stays on Gradle: NSH standalone exposes only the system camera, while the current CameraX + OpenCV stack keeps the live preview and on-device OMR. Build the debug APK with Podman/Docker (no Android Studio needed):
 
 ```sh
 ./scripts/build-android-apk.sh
-# dist-android/SimpleTestSuite-0.8.0-debug.apk
+# dist-android/SimpleTestSuite-0.9.0-debug.apk
 ```
 
 Or open `android/` in Android Studio and run the `app` configuration. The
@@ -243,48 +246,46 @@ src/simpletestsuite/
                 grading, templates, backup
   typst/        layout.py (geometry), render.py (Typst source + compile)
   web/          FastAPI app, routes, Jinja templates, static CSS/JS
-  builtin_templates/default.json
+  builtin_templates/*.json
 tests/
-android/
-docs/
+android/            native Compose/CameraX/OpenCV scanner
+desktop/            NSH TSX shell
+packaging/backend/  PyInstaller entry point
+packaging/android/  Android SDK container build
 ```
 
-## Tauri desktop
+## NSH desktop
 
-The primary desktop build is a Tauri v2 shell.  It starts the bundled Python
-backend on a free loopback port, opens the existing Polish web UI in a native
-window, and stops the backend when the window closes.  Every generated file
-(PDF, CSV export, CSV example, results CSV, SQLite backup, template preview,
-scan image) has an `Otwórz` action that uses `xdg-open`; download links remain
-available.
+The desktop build uses [NSH](https://nsh.dev) instead of Tauri. `desktop/` is a
+TSX app: it starts the bundled Python backend with `process.spawn`, waits for
+`/api/health`, and shows the existing Polish web UI in a native WebView. Quitting
+the app kills the backend process tree.
 
 ```sh
-./scripts/build-tauri-appimage.sh
-./scripts/smoke-test-tauri-appimage.sh dist-tauri/SimpleTestSuite-Tauri-x86_64.AppImage
+./scripts/build-nsh-appimage.sh
+./scripts/smoke-test-nsh-appimage.sh dist-nsh/SimpleTestSuite-x86_64.AppImage
 ```
 
-The Tauri AppImage is built in an Arch container with WebKitGTK 4.1 and
-quick-sharun; it bundles WebKit, GTK, Python and the application.  It is larger
-than the pure-Python AppImage (about 186 MiB) but needs no WebKit on the host.
+The script first builds the backend as a single executable with PyInstaller
+(`scripts/build-backend.sh`), then packages the NSH app, copies the backend into
+the AppDir and rebuilds the AppImage with `appimagetool`. The result is
+`dist-nsh/SimpleTestSuite-x86_64.AppImage` (about 162 MiB).
 
-## Python AppImage
+The NSH AppImage carries the app and the backend, but **not GTK 4 or
+WebKitGTK 6.0**; those must be installed on the target system (GTK 4.14+).
+`APPIMAGE_EXTRACT_AND_RUN=1` works without FUSE.
 
-The lightweight local-web build uses
-[quick-sharun](https://github.com/pkgforge-dev/Anylinux-AppImages) inside an Arch
-container. It bundles Python, FastAPI, Typst, OpenCV, SQLite, the web assets and
-the built-in templates.
+## Linux builds
+
+Local Python builds remain available:
 
 ```sh
-./scripts/build-appimage.sh
-./scripts/smoke-test-appimage.sh dist-appimage/SimpleTestSuite-x86_64.AppImage
-./scripts/verify-appimage.sh dist-appimage/SimpleTestSuite-x86_64.AppImage
+python -m build            # wheel + sdist in dist/
+pip install dist/*.whl
 ```
 
-The full verification runs `init`, `demo`, PDF build, a synthetic scan, grading,
-the web UI, the review page, a manual correction and CSV export against the
-AppImage itself. A successful run ends with `APPIMAGE E2E PASSED`. The current
-x86_64 image is about 98 MiB and needs no FUSE (`APPIMAGE_EXTRACT_AND_RUN=1` is
-supported). See [`docs/APPIMAGE.md`](docs/APPIMAGE.md).
+GitHub Actions covers the Android APK (`android.yml`). Desktop AppImages are
+built locally with the NSH script.
 
 ## Linux builds
 
