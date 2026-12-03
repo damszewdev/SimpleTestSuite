@@ -9,7 +9,7 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.6.0 alpha**. Linux desktop and Android scanner. Polish web UI. Local Python builds and a portable AppImage.
+> Status: **0.7.0 alpha**. Linux desktop and standalone Android scanner. Polish web UI. Local Python builds and a portable AppImage.
 > The core workflow works end to end; accounts, migrations and Windows/macOS
 > packaging are not there yet.
 
@@ -43,9 +43,8 @@ the sheets it prints.
   Python backend, native file pickers and xdg-open for PDFs.
 - **Portable AppImage** — Python, Typst, OpenCV, templates and web assets in one
   file, built with quick-sharun/Anylinux-AppImages.
-- **Android scanner** — a CameraX app in [`android/`](android/) that lists
-  sessions, photographs answer sheets and uploads them straight to the running
-  desktop server. A phone-friendly browser page is at `/mobile`.
+- **Android scanner** — a standalone CameraX/OpenCV app in [`android/`](android/)
+  that imports a test key, scans sheets, grades offline and exports CSV.
 
 | Dashboard | Layout editor |
 | --- | --- |
@@ -175,29 +174,30 @@ sts restore ~/backups/simpletestsuite.sqlite3
 
 ## Android scanner
 
-`android/` is a Jetpack Compose + CameraX app for fast phone scanning:
+`android/` is a **standalone** Jetpack Compose + CameraX app. It does not talk to
+the desktop server:
 
-- pick a session from the desktop database,
-- live camera preview with a sheet frame, torch, front/back switch and tap to
-  focus,
-- the photo is uploaded to `/api/sessions/{id}/scan` immediately and the page
-  summary (matched / manual / unknown / errors) is shown,
-- gallery fallback when camera permission is denied,
-- server address and last session are remembered.
+1. On the computer open a session and click **Klucz do telefonu**. The desktop
+   exports a JSON file with the sheet geometry, copy codes, students and answer
+   keys.
+2. Transfer the file to the phone (cable, cloud drive or e-mail) and import it
+   in the app.
+3. Scan sheets with the camera. OpenCV runs on the phone: it finds the four
+   ArUco markers, warps the photo, reads the QR copy code and samples the answer
+   bubbles.
+4. The app grades the sheet locally, keeps the results and exports a CSV file
+   through the Android file picker.
 
-The desktop server listens on the LAN so the phone can reach it. The Tauri app
-does this by default; `STS_LAN=0` keeps it loopback-only. A plain
-`sts serve --lan` does the same. There is no login, so only use it on a trusted
-home or school network. If the phone cannot connect, allow the app or its port
-through the computer's firewall. Open **Ustawienia → Skanowanie telefonem** on
-the computer to see the address and QR code, or use the browser page at
-`/mobile`.
+The app also has a live camera preview with a sheet frame, torch, front/back
+switch and tap-to-focus, a gallery fallback, overwrite protection for a sheet
+scanned twice, per-question details and a missing-sheets list. Everything works
+offline.
 
 Build the debug APK with Podman/Docker (no Android Studio needed):
 
 ```sh
 ./scripts/build-android-apk.sh
-# dist-android/SimpleTestSuite-0.6.0-debug.apk
+# dist-android/SimpleTestSuite-0.7.0-debug.apk
 ```
 
 Or open `android/` in Android Studio and run the `app` configuration. The
@@ -205,7 +205,8 @@ Gradle wrapper is committed. GitHub Actions builds, tests and lints the APK on
 every change under `android/` and attaches it to tagged releases. See
 [`android/README.md`](android/README.md) for details.
 
-The debug APK is signed with a committed public test key, so local and CI builds
+The APK is about 88 MiB because it bundles OpenCV for arm64 phones and x86_64
+emulators. It is signed with a committed public test key, so local and CI builds
 can update each other. It installs on a test phone but is not suitable for Play
 Store distribution.
 
@@ -244,8 +245,7 @@ backend on a free loopback port, opens the existing Polish web UI in a native
 window, and stops the backend when the window closes.  Every generated file
 (PDF, CSV export, CSV example, results CSV, SQLite backup, template preview,
 scan image) has an `Otwórz` action that uses `xdg-open`; download links remain
-available.  The backend also listens on the local network so the phone scanner
-can upload photos; set `STS_LAN=0` to keep it loopback-only.
+available.
 
 ```sh
 ./scripts/build-tauri-appimage.sh

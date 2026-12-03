@@ -65,11 +65,11 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * CameraX preview with a document frame.  The captured JPEG is handed back to
- * the caller, which uploads it straight to the session.
+ * the caller, which runs the local OMR pipeline on it.
  */
 @Composable
 fun CameraScanner(
-    uploading: Boolean,
+    processing: Boolean,
     onPhoto: (File) -> Unit,
     onError: (String) -> Unit,
 ) {
@@ -139,7 +139,7 @@ fun CameraScanner(
     }
 
     fun capture() {
-        if (uploading) return
+        if (processing) return
         imageCapture.targetRotation = displayRotation(context)
         val file = File(context.cacheDir, "scan-${System.currentTimeMillis()}.jpg")
         val options = ImageCapture.OutputFileOptions.Builder(file).build()
@@ -213,7 +213,7 @@ fun CameraScanner(
 
             Button(
                 onClick = { capture() },
-                enabled = granted && bindError == null && !uploading,
+                enabled = granted && bindError == null && !processing,
                 shape = CircleShape,
                 modifier = Modifier.size(76.dp)
             ) {
@@ -235,7 +235,7 @@ fun CameraScanner(
             }
         }
 
-        if (uploading) {
+        if (processing) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -245,7 +245,7 @@ fun CameraScanner(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = Color.White)
                     Text(
-                        text = "Wysyłam i odczytuję…",
+                        text = "Odczytuję arkusz…",
                         color = Color.White,
                         modifier = Modifier.padding(top = 14.dp)
                     )

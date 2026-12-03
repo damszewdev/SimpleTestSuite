@@ -44,22 +44,10 @@
 </div>
 
 <div class="card">
-  <div class="card-head"><h2>Skanowanie telefonem</h2></div>
-  {% if mobile_urls %}
-    <p class="muted">Otwórz ten adres na telefonie albo zeskanuj kod QR. Telefon i komputer muszą być w tej samej sieci Wi-Fi.</p>
-    <p class="hint">Serwer nie ma logowania. Udostępniaj go tylko w zaufanej sieci szkolnej lub domowej.</p>
-    <div class="split">
-      <div>
-        {% for url in mobile_urls %}<p><code>{{ url }}</code></p>{% endfor %}
-        <a class="btn primary" href="/mobile">Otwórz skaner w przeglądarce</a>
-        <p class="hint">W aplikacji Android wpisz adres serwera bez końcówki <code>/mobile</code>, np. <code>{{ mobile_urls[0].removesuffix('/mobile') }}</code>.</p>
-      </div>
-      <img src="/settings/mobile-qr.png" alt="Kod QR do skanera telefonem" style="width:180px;height:180px;image-rendering:pixelated">
-    </div>
-  {% else %}
-    <p class="muted">Udostępnianie w sieci lokalnej jest wyłączone. Uruchom serwer z <code>--lan</code> albo ustaw <code>STS_HOST=0.0.0.0</code>, żeby telefon mógł się połączyć.</p>
-    <p class="hint">Aplikacja desktopowa włącza dostęp w sieci domyślnie; wyłącza go <code>STS_LAN=0</code>.</p>
-  {% endif %}
+  <div class="card-head"><h2>Skaner Android</h2></div>
+  <p class="muted">Aplikacja na telefon działa samodzielnie: wczytuje klucz testu, skanuje arkusze, wystawia oceny i eksportuje CSV. Nie łączy się z tym serwerem.</p>
+  <p class="muted">Klucz znajdziesz w widoku sprawdzianu pod przyciskiem <strong>Klucz do telefonu</strong>. Przenieś plik JSON na telefon (kabel, chmura, e-mail) i wczytaj go w aplikacji.</p>
+  <p class="hint">APK jest dołączony do wydania na GitHubie i powstaje lokalnie przez <code>./scripts/build-android-apk.sh</code>.</p>
 </div>
 
 <div class="card">
@@ -73,7 +61,7 @@
 
 <div class="card">
   <div class="card-head"><h2>O programie</h2></div>
-  <p class="muted">SimpleTestSuite 0.6.0 · GPL-3.0-or-later · lokalny interfejs i skaner telefonem.</p>
-  <p class="muted small-text">Aplikacja Android jest w folderze <code>android/</code>; korzysta z <code>/api/sessions</code> i <code>/api/sessions/{id}/scan</code>.</p>
+  <p class="muted">SimpleTestSuite 0.7.0 · GPL-3.0-or-later · lokalny interfejs; skaner Android działa offline.</p>
+  <p class="muted small-text">Aplikacja Android jest w folderze <code>android/</code> i nie wymaga serwera.</p>
 </div>
 {% endblock %}

@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of the 0.6.0 alpha. No dates are promised. Items are ordered by
+Status as of the 0.7.0 alpha. No dates are promised. Items are ordered by
 dependency, not by appeal.
 
 Legend: `[done]` exists and is exercised by tests, `[partial]` exists but is
@@ -24,7 +24,7 @@ incomplete, `[planned]` not written yet.
 | CLI | `[done]` | `simpletestsuite/cli.py` |
 | SQLite backup/restore | `[done]` | `services/backup.py` |
 | Polish web UI | `[done]` | all templates, flash messages, demo content |
-| Android scanner | `[done]` | CameraX app, `/mobile`, `tests/test_mobile_api.py` |
+| Android scanner | `[done]` | standalone CameraX/OpenCV app, key export, CSV |
 | Migrations | `[planned]` | `create_all` only |
 | CI and release packaging | `[partial]` | Android GitHub Actions; AppImages built locally |
 | Manual mark correction + scan review | `[done]` | `/sessions/{id}/copies/{id}`, audit, tests |
@@ -85,17 +85,23 @@ UI without a Python toolchain.
 ## M5. Android
 
 Done:
-- CameraX preview with a sheet frame, torch, camera switch and tap-to-focus.
-- Session picker, server pairing card and QR code in the desktop settings.
-- Upload to `/api/sessions/{id}/scan` with a per-page result summary.
-- Gallery fallback, remembered server address, browser page at `/mobile`.
-- Gradle wrapper, unit tests, lint, container build script and GitHub Actions.
+- Standalone app: no server, no network permission.
+- Key export from the desktop session (`mobile-key.json`) with geometry,
+  students and per-copy answer keys.
+- On-device OpenCV OMR: ArUco markers, perspective warp, QR decoding, bubble
+  sampling and grading.
+- CameraX preview with a sheet frame, torch, camera switch, tap-to-focus and
+  gallery fallback.
+- Local results, overwrite protection, per-question details, missing-sheet list
+  and CSV export through the Android file picker.
+- JVM tests for key parsing, grading, CSV and the real OMR pipeline; Gradle
+  wrapper, lint, container build and GitHub Actions.
 
 Still open:
-- Automatic sheet-edge detection and crop before upload.
-- On-device marker/QR reading so the phone can show the student name instantly.
-- Offline queue for flaky school Wi-Fi.
-- Keep the Linux app as the source of truth; do not duplicate rendering.
+- Automatic sheet-edge detection and crop before OMR.
+- Manual correction of a single question on the phone.
+- Import several keys / a class archive and switch between tests.
+- Share a key or results as a QR code or Android share intent.
 
 ## Later / exploratory
 

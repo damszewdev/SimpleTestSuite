@@ -32,6 +32,11 @@ android {
         targetSdk = 35
         versionCode = versionCodeOf(appVersion)
         versionName = appVersion
+
+        // OpenCV ships four ABIs; phones are arm64 and emulators x86_64.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     // A committed test key keeps local and CI debug APKs update-compatible.
@@ -85,6 +90,16 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.opencv)
 
     testImplementation(libs.junit)
+    testImplementation(libs.json)
+    // Desktop OpenCV natives let the JVM tests exercise the OMR port.
+    testImplementation(libs.openpnp.opencv)
+}
+
+configurations.configureEach {
+    if (name.startsWith("test")) {
+        exclude(group = "org.opencv", module = "opencv")
+    }
 }

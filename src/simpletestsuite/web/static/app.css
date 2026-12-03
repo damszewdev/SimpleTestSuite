@@ -377,31 +377,3 @@ details.hint code { display: inline-block; margin-top: 6px; }
   .flash { animation: settle 180ms ease-out; }
   @keyframes settle { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
 }
-
-/* Phone scanner */
-.mobile-scan { max-width: 640px; }
-.scan-drop {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 28px 18px;
-  margin: 16px 0;
-  border: 2px dashed var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  text-align: center;
-  cursor: pointer;
-}
-.scan-drop:hover { border-color: var(--accent); background: var(--accent-soft); }
-.scan-drop strong { font-size: 1.05rem; }
-.scan-drop span { color: var(--muted); font-size: 0.9rem; }
-.scan-icon { font-size: 2.2rem; line-height: 1; color: var(--accent); }
-.scan-status { padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); }
-.scan-status.ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
-.scan-status.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
-.scan-preview { display: block; width: 100%; max-height: 46vh; object-fit: contain; margin-top: 14px; border-radius: 8px; border: 1px solid var(--line); background: #000; }
-.scan-result { display: grid; gap: 8px; margin-top: 14px; }
-.scan-summary { font-weight: 600; }
-.scan-page { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); font-size: 0.92rem; }
-.scan-bad { padding: 10px 12px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); }

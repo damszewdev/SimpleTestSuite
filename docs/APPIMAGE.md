@@ -8,7 +8,7 @@ SimpleTestSuite ships two Linux images:
   [`packaging/tauri`](../packaging/tauri) and quick-sharun; requires WebKitGTK
   4.1 at build time, but not on the target machine.
 - **Python web AppImage** (`dist-appimage/`): lightweight local-web build for a
-  browser at `127.0.0.1:8766`, with LAN listening for the phone scanner.
+  browser at `127.0.0.1:8766`.
 
 The rest of this document describes the Python web image; the Tauri image uses
 the same backend and the same verification steps, with the Tauri window as the
@@ -50,9 +50,8 @@ the source tree.
 ./dist-appimage/SimpleTestSuite-x86_64.AppImage
 ```
 
-With no arguments the `default-serve.hook` starts `sts serve --open --lan` and
-opens the UI at `http://127.0.0.1:8766/`.  LAN listening lets the phone scanner
-connect; set `STS_LAN=0` to keep it loopback-only.  CLI arguments pass through:
+With no arguments the `default-serve.hook` starts `sts serve --open` and opens
+the UI at `http://127.0.0.1:8766/`.  CLI arguments pass through:
 
 ```sh
 ./dist-appimage/SimpleTestSuite-x86_64.AppImage serve --port 9000
@@ -92,7 +91,7 @@ manual flag against the AppImage itself.  A successful run ends with
 packaging/appimage/
   build-in-container.sh   Arch container: install deps, install project, build
   make-appimage.sh         quick-sharun deployment + appimagetool
-  default-serve.hook       no-argument launch -> `serve --open --lan`
+  default-serve.hook       no-argument launch -> `serve --open`
   simpletestsuite.desktop  desktop integration
   simpletestsuite.svg/png  icon
 scripts/

@@ -1,0 +1,2720 @@
+{
+  "format": "simpletestsuite.mobile-key",
+  "version": 1,
+  "generated_at": "2026-12-03T13:16:51.183718+00:00",
+  "exam": {
+    "title": "Przykładowy test",
+    "negative_points": 0.0
+  },
+  "session": {
+    "id": 2,
+    "name": "Przykład: wypełniony sprawdzian",
+    "date": "2026-12-03",
+    "group": "1A"
+  },
+  "geometry": {
+    "page_mm": {
+      "width": 210.0,
+      "height": 297.0
+    },
+    "markers": [
+      {
+        "id": 0,
+        "x_mm": 17.0,
+        "y_mm": 17.0,
+        "size_mm": 10.0
+      },
+      {
+        "id": 1,
+        "x_mm": 193.0,
+        "y_mm": 17.0,
+        "size_mm": 10.0
+      },
+      {
+        "id": 2,
+        "x_mm": 193.0,
+        "y_mm": 280.0,
+        "size_mm": 10.0
+      },
+      {
+        "id": 3,
+        "x_mm": 17.0,
+        "y_mm": 280.0,
+        "size_mm": 10.0
+      }
+    ],
+    "bubbles": [
+      {
+        "question": 0,
+        "option": 0,
+        "x_mm": 37.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 0,
+        "option": 1,
+        "x_mm": 44.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 0,
+        "option": 2,
+        "x_mm": 51.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 0,
+        "option": 3,
+        "x_mm": 58.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 1,
+        "option": 0,
+        "x_mm": 37.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 1,
+        "option": 1,
+        "x_mm": 44.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 1,
+        "option": 2,
+        "x_mm": 51.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 1,
+        "option": 3,
+        "x_mm": 58.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 2,
+        "option": 0,
+        "x_mm": 37.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 2,
+        "option": 1,
+        "x_mm": 44.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 2,
+        "option": 2,
+        "x_mm": 51.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 2,
+        "option": 3,
+        "x_mm": 58.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 3,
+        "option": 0,
+        "x_mm": 37.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 3,
+        "option": 1,
+        "x_mm": 44.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 3,
+        "option": 2,
+        "x_mm": 51.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 3,
+        "option": 3,
+        "x_mm": 58.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 4,
+        "option": 0,
+        "x_mm": 37.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 4,
+        "option": 1,
+        "x_mm": 44.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 4,
+        "option": 2,
+        "x_mm": 51.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 4,
+        "option": 3,
+        "x_mm": 58.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 5,
+        "option": 0,
+        "x_mm": 76.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 5,
+        "option": 1,
+        "x_mm": 83.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 5,
+        "option": 2,
+        "x_mm": 90.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 5,
+        "option": 3,
+        "x_mm": 97.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 6,
+        "option": 0,
+        "x_mm": 76.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 6,
+        "option": 1,
+        "x_mm": 83.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 6,
+        "option": 2,
+        "x_mm": 90.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 6,
+        "option": 3,
+        "x_mm": 97.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 7,
+        "option": 0,
+        "x_mm": 76.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 7,
+        "option": 1,
+        "x_mm": 83.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 7,
+        "option": 2,
+        "x_mm": 90.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 7,
+        "option": 3,
+        "x_mm": 97.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 8,
+        "option": 0,
+        "x_mm": 76.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 8,
+        "option": 1,
+        "x_mm": 83.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 8,
+        "option": 2,
+        "x_mm": 90.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 8,
+        "option": 3,
+        "x_mm": 97.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 9,
+        "option": 0,
+        "x_mm": 76.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 9,
+        "option": 1,
+        "x_mm": 83.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 9,
+        "option": 2,
+        "x_mm": 90.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 9,
+        "option": 3,
+        "x_mm": 97.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 10,
+        "option": 0,
+        "x_mm": 115.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 10,
+        "option": 1,
+        "x_mm": 122.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 10,
+        "option": 2,
+        "x_mm": 129.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 10,
+        "option": 3,
+        "x_mm": 136.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 11,
+        "option": 0,
+        "x_mm": 115.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 11,
+        "option": 1,
+        "x_mm": 122.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 11,
+        "option": 2,
+        "x_mm": 129.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 11,
+        "option": 3,
+        "x_mm": 136.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 12,
+        "option": 0,
+        "x_mm": 115.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 12,
+        "option": 1,
+        "x_mm": 122.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 12,
+        "option": 2,
+        "x_mm": 129.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 12,
+        "option": 3,
+        "x_mm": 136.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 13,
+        "option": 0,
+        "x_mm": 115.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 13,
+        "option": 1,
+        "x_mm": 122.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 13,
+        "option": 2,
+        "x_mm": 129.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 13,
+        "option": 3,
+        "x_mm": 136.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 14,
+        "option": 0,
+        "x_mm": 115.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 14,
+        "option": 1,
+        "x_mm": 122.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 14,
+        "option": 2,
+        "x_mm": 129.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 14,
+        "option": 3,
+        "x_mm": 136.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 15,
+        "option": 0,
+        "x_mm": 154.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 15,
+        "option": 1,
+        "x_mm": 161.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 15,
+        "option": 2,
+        "x_mm": 168.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 15,
+        "option": 3,
+        "x_mm": 175.9,
+        "y_mm": 48.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 16,
+        "option": 0,
+        "x_mm": 154.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 16,
+        "option": 1,
+        "x_mm": 161.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 16,
+        "option": 2,
+        "x_mm": 168.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 16,
+        "option": 3,
+        "x_mm": 175.9,
+        "y_mm": 56.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 17,
+        "option": 0,
+        "x_mm": 154.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 17,
+        "option": 1,
+        "x_mm": 161.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 17,
+        "option": 2,
+        "x_mm": 168.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 17,
+        "option": 3,
+        "x_mm": 175.9,
+        "y_mm": 64.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 18,
+        "option": 0,
+        "x_mm": 154.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 18,
+        "option": 1,
+        "x_mm": 161.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 18,
+        "option": 2,
+        "x_mm": 168.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 18,
+        "option": 3,
+        "x_mm": 175.9,
+        "y_mm": 72.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 19,
+        "option": 0,
+        "x_mm": 154.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 19,
+        "option": 1,
+        "x_mm": 161.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 19,
+        "option": 2,
+        "x_mm": 168.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 19,
+        "option": 3,
+        "x_mm": 175.9,
+        "y_mm": 80.0,
+        "radius_mm": 1.9,
+        "label": "D"
+      }
+    ],
+    "labels": [
+      {
+        "x_mm": 27.0,
+        "y_mm": 48.0,
+        "text": "1",
+        "kind": "question"
+      },
+      {
+        "x_mm": 27.0,
+        "y_mm": 56.0,
+        "text": "2",
+        "kind": "question"
+      },
+      {
+        "x_mm": 27.0,
+        "y_mm": 64.0,
+        "text": "3",
+        "kind": "question"
+      },
+      {
+        "x_mm": 27.0,
+        "y_mm": 72.0,
+        "text": "4",
+        "kind": "question"
+      },
+      {
+        "x_mm": 27.0,
+        "y_mm": 80.0,
+        "text": "5",
+        "kind": "question"
+      },
+      {
+        "x_mm": 66.0,
+        "y_mm": 48.0,
+        "text": "6",
+        "kind": "question"
+      },
+      {
+        "x_mm": 66.0,
+        "y_mm": 56.0,
+        "text": "7",
+        "kind": "question"
+      },
+      {
+        "x_mm": 66.0,
+        "y_mm": 64.0,
+        "text": "8",
+        "kind": "question"
+      },
+      {
+        "x_mm": 66.0,
+        "y_mm": 72.0,
+        "text": "9",
+        "kind": "question"
+      },
+      {
+        "x_mm": 66.0,
+        "y_mm": 80.0,
+        "text": "10",
+        "kind": "question"
+      },
+      {
+        "x_mm": 105.0,
+        "y_mm": 48.0,
+        "text": "11",
+        "kind": "question"
+      },
+      {
+        "x_mm": 105.0,
+        "y_mm": 56.0,
+        "text": "12",
+        "kind": "question"
+      },
+      {
+        "x_mm": 105.0,
+        "y_mm": 64.0,
+        "text": "13",
+        "kind": "question"
+      },
+      {
+        "x_mm": 105.0,
+        "y_mm": 72.0,
+        "text": "14",
+        "kind": "question"
+      },
+      {
+        "x_mm": 105.0,
+        "y_mm": 80.0,
+        "text": "15",
+        "kind": "question"
+      },
+      {
+        "x_mm": 144.0,
+        "y_mm": 48.0,
+        "text": "16",
+        "kind": "question"
+      },
+      {
+        "x_mm": 144.0,
+        "y_mm": 56.0,
+        "text": "17",
+        "kind": "question"
+      },
+      {
+        "x_mm": 144.0,
+        "y_mm": 64.0,
+        "text": "18",
+        "kind": "question"
+      },
+      {
+        "x_mm": 144.0,
+        "y_mm": 72.0,
+        "text": "19",
+        "kind": "question"
+      },
+      {
+        "x_mm": 144.0,
+        "y_mm": 80.0,
+        "text": "20",
+        "kind": "question"
+      }
+    ],
+    "qr": {
+      "x_mm": 165.0,
+      "y_mm": 25.0,
+      "size_mm": 18.0
+    },
+    "header": {
+      "x_mm": 27.0,
+      "y_mm": 25.0,
+      "width_mm": 156.0,
+      "height_mm": 20.0
+    },
+    "grid": {
+      "left_mm": 27.0,
+      "right_mm": 183.0,
+      "top_mm": 48.0,
+      "bottom_mm": 269.0,
+      "columns": 4,
+      "rows": 5
+    }
+  },
+  "copies": [
+    {
+      "code": "DEMO-F0001",
+      "student": "Anna Kowalska",
+      "group": "1A",
+      "external_id": "S001",
+      "variant": 0,
+      "key": {
+        "questions": [
+          {
+            "number": 1,
+            "question_id": 1,
+            "points": 1.0,
+            "correct": [
+              0
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaka jest pochodna $x^2 + 1$ po $x$?",
+            "options": [
+              "$2x$",
+              "$x$",
+              "$2x + 1$",
+              "$x^2$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 2,
+            "question_id": 2,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Rozwiąż $x^2 - 5x + 6 = 0$.",
+            "options": [
+              "$x = 1$ lub $x = 6$",
+              "$x = 2$ lub $x = 3$",
+              "$x = -2$ lub $x = -3$",
+              "$x = 0$ lub $x = 5$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 3,
+            "question_id": 3,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Ile wynosi $2^4$?",
+            "options": [
+              "8",
+              "16",
+              "24",
+              "32"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 4,
+            "question_id": 4,
+            "points": 1.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Pole koła o promieniu $r$ to:",
+            "options": [
+              "$2pi r$",
+              "$pi r^2$",
+              "$2 r^2$",
+              "$pi r$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 5,
+            "question_id": 5,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Rozwiń $(a+b)^2$.",
+            "options": [
+              "$a^2 + b^2$",
+              "$a^2 + 2 a b + b^2$",
+              "$a^2 - 2 a b + b^2$",
+              "$2a + 2b$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 6,
+            "question_id": 6,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaka jednostka w SI mierzy siłę?",
+            "options": [
+              "*dżul*",
+              "*niuton*",
+              "*wat*",
+              "*paskal*"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 7,
+            "question_id": 7,
+            "points": 1.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Dla ciała o masie $m$ i przyspieszeniu $a$ druga zasada Newtona mówi, że siła to:",
+            "options": [
+              "$F = m/a$",
+              "$F = m a$",
+              "$F = a/m$",
+              "$F = m + a$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 8,
+            "question_id": 8,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Siła 10 N działa na masę 2 kg. Jakie jest przyspieszenie? Użyj $a = F/m$.",
+            "options": [
+              "2 m/s²",
+              "5 m/s²",
+              "10 m/s²",
+              "20 m/s²"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 9,
+            "question_id": 9,
+            "points": 2.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Energia kinetyczna poruszającego się ciała to:",
+            "options": [
+              "$m v$",
+              "$1/2 m v^2$",
+              "$m v^2$",
+              "$1/2 m^2 v$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 10,
+            "question_id": 10,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Która z tych wielkości jest *wektorem*?",
+            "options": [
+              "masa",
+              "temperatura",
+              "przemieszczenie",
+              "czas"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 11,
+            "question_id": 11,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Który organellum nazywamy *elektrownią komórki*?",
+            "options": [
+              "jądro",
+              "mitochondrium",
+              "rybosom",
+              "aparat Golgiego"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 12,
+            "question_id": 12,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaki gaz powstaje podczas fotosyntezy?",
+            "options": [
+              "dwutlenek węgla",
+              "azot",
+              "tlen",
+              "wodór"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 13,
+            "question_id": 13,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W DNA adenina łączy się z którą zasadą?",
+            "options": [
+              "guanina",
+              "cytozyna",
+              "tymina",
+              "uracil"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 14,
+            "question_id": 14,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaki jest największy narząd ciała człowieka?",
+            "options": [
+              "wątroba",
+              "skóra",
+              "płuca",
+              "mózg"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 15,
+            "question_id": 15,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Które krwinki głównie przenoszą tlen?",
+            "options": [
+              "białe krwinki",
+              "płytki krwi",
+              "czerwone krwinki",
+              "komórki osocza"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 16,
+            "question_id": 16,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym roku zaczęła się I wojna światowa?",
+            "options": [
+              "1912",
+              "1914",
+              "1918",
+              "1939"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 17,
+            "question_id": 17,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Kto był pierwszym prezydentem USA?",
+            "options": [
+              "Thomas Jefferson",
+              "George Washington",
+              "John Adams",
+              "Abraham Lincoln"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 18,
+            "question_id": 18,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Która starożytna cywilizacja zbudowała piramidy w Gizie?",
+            "options": [
+              "starożytni Grecy",
+              "starożytni Rzymianie",
+              "starożytni Egipcjanie",
+              "starożytni Persowie"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 19,
+            "question_id": 19,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym roku upadł mur berliński?",
+            "options": [
+              "1961",
+              "1979",
+              "1989",
+              "1991"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 20,
+            "question_id": 20,
+            "points": 2.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym kraju zaczęło się *odrodzenie*?",
+            "options": [
+              "Francja",
+              "Włochy",
+              "Anglia",
+              "Hiszpania"
+            ],
+            "kind": "single"
+          }
+        ],
+        "max_score": 31.5
+      }
+    },
+    {
+      "code": "DEMO-F0002",
+      "student": "Bartosz Nowak",
+      "group": "1A",
+      "external_id": "S002",
+      "variant": 1,
+      "key": {
+        "questions": [
+          {
+            "number": 1,
+            "question_id": 1,
+            "points": 1.0,
+            "correct": [
+              0
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaka jest pochodna $x^2 + 1$ po $x$?",
+            "options": [
+              "$2x$",
+              "$x$",
+              "$2x + 1$",
+              "$x^2$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 2,
+            "question_id": 2,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Rozwiąż $x^2 - 5x + 6 = 0$.",
+            "options": [
+              "$x = 1$ lub $x = 6$",
+              "$x = 2$ lub $x = 3$",
+              "$x = -2$ lub $x = -3$",
+              "$x = 0$ lub $x = 5$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 3,
+            "question_id": 3,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Ile wynosi $2^4$?",
+            "options": [
+              "8",
+              "16",
+              "24",
+              "32"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 4,
+            "question_id": 4,
+            "points": 1.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Pole koła o promieniu $r$ to:",
+            "options": [
+              "$2pi r$",
+              "$pi r^2$",
+              "$2 r^2$",
+              "$pi r$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 5,
+            "question_id": 5,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Rozwiń $(a+b)^2$.",
+            "options": [
+              "$a^2 + b^2$",
+              "$a^2 + 2 a b + b^2$",
+              "$a^2 - 2 a b + b^2$",
+              "$2a + 2b$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 6,
+            "question_id": 6,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaka jednostka w SI mierzy siłę?",
+            "options": [
+              "*dżul*",
+              "*niuton*",
+              "*wat*",
+              "*paskal*"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 7,
+            "question_id": 7,
+            "points": 1.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Dla ciała o masie $m$ i przyspieszeniu $a$ druga zasada Newtona mówi, że siła to:",
+            "options": [
+              "$F = m/a$",
+              "$F = m a$",
+              "$F = a/m$",
+              "$F = m + a$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 8,
+            "question_id": 8,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Siła 10 N działa na masę 2 kg. Jakie jest przyspieszenie? Użyj $a = F/m$.",
+            "options": [
+              "2 m/s²",
+              "5 m/s²",
+              "10 m/s²",
+              "20 m/s²"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 9,
+            "question_id": 9,
+            "points": 2.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Energia kinetyczna poruszającego się ciała to:",
+            "options": [
+              "$m v$",
+              "$1/2 m v^2$",
+              "$m v^2$",
+              "$1/2 m^2 v$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 10,
+            "question_id": 10,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Która z tych wielkości jest *wektorem*?",
+            "options": [
+              "masa",
+              "temperatura",
+              "przemieszczenie",
+              "czas"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 11,
+            "question_id": 11,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Który organellum nazywamy *elektrownią komórki*?",
+            "options": [
+              "jądro",
+              "mitochondrium",
+              "rybosom",
+              "aparat Golgiego"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 12,
+            "question_id": 12,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaki gaz powstaje podczas fotosyntezy?",
+            "options": [
+              "dwutlenek węgla",
+              "azot",
+              "tlen",
+              "wodór"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 13,
+            "question_id": 13,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W DNA adenina łączy się z którą zasadą?",
+            "options": [
+              "guanina",
+              "cytozyna",
+              "tymina",
+              "uracil"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 14,
+            "question_id": 14,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaki jest największy narząd ciała człowieka?",
+            "options": [
+              "wątroba",
+              "skóra",
+              "płuca",
+              "mózg"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 15,
+            "question_id": 15,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Które krwinki głównie przenoszą tlen?",
+            "options": [
+              "białe krwinki",
+              "płytki krwi",
+              "czerwone krwinki",
+              "komórki osocza"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 16,
+            "question_id": 16,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym roku zaczęła się I wojna światowa?",
+            "options": [
+              "1912",
+              "1914",
+              "1918",
+              "1939"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 17,
+            "question_id": 17,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Kto był pierwszym prezydentem USA?",
+            "options": [
+              "Thomas Jefferson",
+              "George Washington",
+              "John Adams",
+              "Abraham Lincoln"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 18,
+            "question_id": 18,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Która starożytna cywilizacja zbudowała piramidy w Gizie?",
+            "options": [
+              "starożytni Grecy",
+              "starożytni Rzymianie",
+              "starożytni Egipcjanie",
+              "starożytni Persowie"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 19,
+            "question_id": 19,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym roku upadł mur berliński?",
+            "options": [
+              "1961",
+              "1979",
+              "1989",
+              "1991"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 20,
+            "question_id": 20,
+            "points": 2.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym kraju zaczęło się *odrodzenie*?",
+            "options": [
+              "Francja",
+              "Włochy",
+              "Anglia",
+              "Hiszpania"
+            ],
+            "kind": "single"
+          }
+        ],
+        "max_score": 31.5
+      }
+    },
+    {
+      "code": "DEMO-F0003",
+      "student": "Celina Wiśniewska",
+      "group": "1A",
+      "external_id": "S003",
+      "variant": 0,
+      "key": {
+        "questions": [
+          {
+            "number": 1,
+            "question_id": 1,
+            "points": 1.0,
+            "correct": [
+              0
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaka jest pochodna $x^2 + 1$ po $x$?",
+            "options": [
+              "$2x$",
+              "$x$",
+              "$2x + 1$",
+              "$x^2$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 2,
+            "question_id": 2,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Rozwiąż $x^2 - 5x + 6 = 0$.",
+            "options": [
+              "$x = 1$ lub $x = 6$",
+              "$x = 2$ lub $x = 3$",
+              "$x = -2$ lub $x = -3$",
+              "$x = 0$ lub $x = 5$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 3,
+            "question_id": 3,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Ile wynosi $2^4$?",
+            "options": [
+              "8",
+              "16",
+              "24",
+              "32"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 4,
+            "question_id": 4,
+            "points": 1.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Pole koła o promieniu $r$ to:",
+            "options": [
+              "$2pi r$",
+              "$pi r^2$",
+              "$2 r^2$",
+              "$pi r$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 5,
+            "question_id": 5,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Rozwiń $(a+b)^2$.",
+            "options": [
+              "$a^2 + b^2$",
+              "$a^2 + 2 a b + b^2$",
+              "$a^2 - 2 a b + b^2$",
+              "$2a + 2b$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 6,
+            "question_id": 6,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaka jednostka w SI mierzy siłę?",
+            "options": [
+              "*dżul*",
+              "*niuton*",
+              "*wat*",
+              "*paskal*"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 7,
+            "question_id": 7,
+            "points": 1.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Dla ciała o masie $m$ i przyspieszeniu $a$ druga zasada Newtona mówi, że siła to:",
+            "options": [
+              "$F = m/a$",
+              "$F = m a$",
+              "$F = a/m$",
+              "$F = m + a$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 8,
+            "question_id": 8,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Siła 10 N działa na masę 2 kg. Jakie jest przyspieszenie? Użyj $a = F/m$.",
+            "options": [
+              "2 m/s²",
+              "5 m/s²",
+              "10 m/s²",
+              "20 m/s²"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 9,
+            "question_id": 9,
+            "points": 2.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Energia kinetyczna poruszającego się ciała to:",
+            "options": [
+              "$m v$",
+              "$1/2 m v^2$",
+              "$m v^2$",
+              "$1/2 m^2 v$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 10,
+            "question_id": 10,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Która z tych wielkości jest *wektorem*?",
+            "options": [
+              "masa",
+              "temperatura",
+              "przemieszczenie",
+              "czas"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 11,
+            "question_id": 11,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Który organellum nazywamy *elektrownią komórki*?",
+            "options": [
+              "jądro",
+              "mitochondrium",
+              "rybosom",
+              "aparat Golgiego"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 12,
+            "question_id": 12,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaki gaz powstaje podczas fotosyntezy?",
+            "options": [
+              "dwutlenek węgla",
+              "azot",
+              "tlen",
+              "wodór"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 13,
+            "question_id": 13,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W DNA adenina łączy się z którą zasadą?",
+            "options": [
+              "guanina",
+              "cytozyna",
+              "tymina",
+              "uracil"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 14,
+            "question_id": 14,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaki jest największy narząd ciała człowieka?",
+            "options": [
+              "wątroba",
+              "skóra",
+              "płuca",
+              "mózg"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 15,
+            "question_id": 15,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Które krwinki głównie przenoszą tlen?",
+            "options": [
+              "białe krwinki",
+              "płytki krwi",
+              "czerwone krwinki",
+              "komórki osocza"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 16,
+            "question_id": 16,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym roku zaczęła się I wojna światowa?",
+            "options": [
+              "1912",
+              "1914",
+              "1918",
+              "1939"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 17,
+            "question_id": 17,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Kto był pierwszym prezydentem USA?",
+            "options": [
+              "Thomas Jefferson",
+              "George Washington",
+              "John Adams",
+              "Abraham Lincoln"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 18,
+            "question_id": 18,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Która starożytna cywilizacja zbudowała piramidy w Gizie?",
+            "options": [
+              "starożytni Grecy",
+              "starożytni Rzymianie",
+              "starożytni Egipcjanie",
+              "starożytni Persowie"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 19,
+            "question_id": 19,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym roku upadł mur berliński?",
+            "options": [
+              "1961",
+              "1979",
+              "1989",
+              "1991"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 20,
+            "question_id": 20,
+            "points": 2.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym kraju zaczęło się *odrodzenie*?",
+            "options": [
+              "Francja",
+              "Włochy",
+              "Anglia",
+              "Hiszpania"
+            ],
+            "kind": "single"
+          }
+        ],
+        "max_score": 31.5
+      }
+    },
+    {
+      "code": "DEMO-F0004",
+      "student": "Dawid Lewandowski",
+      "group": "1A",
+      "external_id": "S004",
+      "variant": 1,
+      "key": {
+        "questions": [
+          {
+            "number": 1,
+            "question_id": 1,
+            "points": 1.0,
+            "correct": [
+              0
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaka jest pochodna $x^2 + 1$ po $x$?",
+            "options": [
+              "$2x$",
+              "$x$",
+              "$2x + 1$",
+              "$x^2$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 2,
+            "question_id": 2,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Rozwiąż $x^2 - 5x + 6 = 0$.",
+            "options": [
+              "$x = 1$ lub $x = 6$",
+              "$x = 2$ lub $x = 3$",
+              "$x = -2$ lub $x = -3$",
+              "$x = 0$ lub $x = 5$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 3,
+            "question_id": 3,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Ile wynosi $2^4$?",
+            "options": [
+              "8",
+              "16",
+              "24",
+              "32"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 4,
+            "question_id": 4,
+            "points": 1.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Pole koła o promieniu $r$ to:",
+            "options": [
+              "$2pi r$",
+              "$pi r^2$",
+              "$2 r^2$",
+              "$pi r$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 5,
+            "question_id": 5,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Rozwiń $(a+b)^2$.",
+            "options": [
+              "$a^2 + b^2$",
+              "$a^2 + 2 a b + b^2$",
+              "$a^2 - 2 a b + b^2$",
+              "$2a + 2b$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 6,
+            "question_id": 6,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaka jednostka w SI mierzy siłę?",
+            "options": [
+              "*dżul*",
+              "*niuton*",
+              "*wat*",
+              "*paskal*"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 7,
+            "question_id": 7,
+            "points": 1.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Dla ciała o masie $m$ i przyspieszeniu $a$ druga zasada Newtona mówi, że siła to:",
+            "options": [
+              "$F = m/a$",
+              "$F = m a$",
+              "$F = a/m$",
+              "$F = m + a$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 8,
+            "question_id": 8,
+            "points": 2.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Siła 10 N działa na masę 2 kg. Jakie jest przyspieszenie? Użyj $a = F/m$.",
+            "options": [
+              "2 m/s²",
+              "5 m/s²",
+              "10 m/s²",
+              "20 m/s²"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 9,
+            "question_id": 9,
+            "points": 2.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Energia kinetyczna poruszającego się ciała to:",
+            "options": [
+              "$m v$",
+              "$1/2 m v^2$",
+              "$m v^2$",
+              "$1/2 m^2 v$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 10,
+            "question_id": 10,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Która z tych wielkości jest *wektorem*?",
+            "options": [
+              "masa",
+              "temperatura",
+              "przemieszczenie",
+              "czas"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 11,
+            "question_id": 11,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Który organellum nazywamy *elektrownią komórki*?",
+            "options": [
+              "jądro",
+              "mitochondrium",
+              "rybosom",
+              "aparat Golgiego"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 12,
+            "question_id": 12,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaki gaz powstaje podczas fotosyntezy?",
+            "options": [
+              "dwutlenek węgla",
+              "azot",
+              "tlen",
+              "wodór"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 13,
+            "question_id": 13,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W DNA adenina łączy się z którą zasadą?",
+            "options": [
+              "guanina",
+              "cytozyna",
+              "tymina",
+              "uracil"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 14,
+            "question_id": 14,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Jaki jest największy narząd ciała człowieka?",
+            "options": [
+              "wątroba",
+              "skóra",
+              "płuca",
+              "mózg"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 15,
+            "question_id": 15,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Które krwinki głównie przenoszą tlen?",
+            "options": [
+              "białe krwinki",
+              "płytki krwi",
+              "czerwone krwinki",
+              "komórki osocza"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 16,
+            "question_id": 16,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym roku zaczęła się I wojna światowa?",
+            "options": [
+              "1912",
+              "1914",
+              "1918",
+              "1939"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 17,
+            "question_id": 17,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Kto był pierwszym prezydentem USA?",
+            "options": [
+              "Thomas Jefferson",
+              "George Washington",
+              "John Adams",
+              "Abraham Lincoln"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 18,
+            "question_id": 18,
+            "points": 1.5,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "Która starożytna cywilizacja zbudowała piramidy w Gizie?",
+            "options": [
+              "starożytni Grecy",
+              "starożytni Rzymianie",
+              "starożytni Egipcjanie",
+              "starożytni Persowie"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 19,
+            "question_id": 19,
+            "points": 2.0,
+            "correct": [
+              2
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym roku upadł mur berliński?",
+            "options": [
+              "1961",
+              "1979",
+              "1989",
+              "1991"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 20,
+            "question_id": 20,
+            "points": 2.5,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "text": "W którym kraju zaczęło się *odrodzenie*?",
+            "options": [
+              "Francja",
+              "Włochy",
+              "Anglia",
+              "Hiszpania"
+            ],
+            "kind": "single"
+          }
+        ],
+        "max_score": 31.5
+      }
+    }
+  ]
+}

@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Request, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -14,7 +14,6 @@ from ...db import Database
 from ...models import Exam, Question, Session as ExamSession, Student
 from ...seed import create_demo
 from ...services.backup import backup_database, restore_database
-from ...services.mobile import mobile_urls, qr_png
 from ...services.open import open_path
 from ..deps import get_db
 from ..errors import friendly_error
@@ -37,16 +36,7 @@ def settings_page(request: Request, db: Session = Depends(get_db)):
         "settings.html",
         settings=settings,
         counts=counts,
-        mobile_urls=mobile_urls(settings),
     )
-
-
-@router.get("/mobile-qr.png")
-def mobile_qr(request: Request):
-    urls = mobile_urls(request.app.state.settings)
-    if not urls:
-        return Response("LAN sharing is disabled", status_code=404)
-    return Response(qr_png(urls[0]), media_type="image/png")
 
 
 @router.get("/open-data")

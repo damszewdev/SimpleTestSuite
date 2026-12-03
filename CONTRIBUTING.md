@@ -95,8 +95,10 @@ PDF opening is handled by the Python backend through `xdg-open`.
 
 ## Android
 
-`android/` is the phone scanner, not part of the Linux build. The Gradle wrapper
-is committed; open it in Android Studio, run `./gradlew` with Android SDK 35, or
-use `./scripts/build-android-apk.sh` (Podman/Docker). Keep it on the `/api`
-contract; do not duplicate rendering or answer-sheet geometry. Run
-`testDebugUnitTest` and `lintDebug` before sending changes.
+`android/` is the standalone phone scanner, not part of the Linux build. The
+Gradle wrapper is committed; open it in Android Studio, run `./gradlew` with
+Android SDK 35, or use `./scripts/build-android-apk.sh` (Podman/Docker). It
+consumes the desktop `mobile-key.json` export; keep that schema and the OMR
+geometry in sync with `services/sessions.py` and `typst/layout.py` rather than
+duplicating layout rules. Run `testDebugUnitTest` and `lintDebug` before sending
+changes.

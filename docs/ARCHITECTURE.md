@@ -6,7 +6,7 @@ and grades scanned answer sheets with optical mark recognition (OMR).
 
 - Language: Python 3.11+ (`pyproject.toml`)
 - License: GPL-3.0-or-later
-- Platform: Linux desktop + an Android CameraX scanner in `android/`
+- Platform: Linux desktop + a standalone Android CameraX/OpenCV scanner
 - Storage: one SQLite file under `STS_DATA_DIR`
 - Rendering: the `typst` Python wheel compiles in-process
 - UI: FastAPI + Jinja + a small vanilla-JS layer, bound to loopback
@@ -15,10 +15,9 @@ and grades scanned answer sheets with optical mark recognition (OMR).
 ## Runtime topology
 
 ```text
-Browser (localhost:8766)      Phone camera (LAN, /mobile or APK)
-        |                              |
-        +--------------+---------------+
-                       v
+Browser (localhost:8766)
+        |
+        v
 FastAPI app (web/app.py)
         |
         +--> services/          business logic
@@ -34,10 +33,10 @@ FastAPI app (web/app.py)
                  builds/
 ```
 
-No queue, container, remote service or authentication. A plain `sts serve`
-binds to `127.0.0.1`; the desktop/Tauri and Python AppImage launchers bind to
-the LAN by default so the phone scanner can connect. Set `STS_LAN=0` to keep
-them loopback-only. Do not expose the port outside a trusted network.
+No queue, container, remote service or authentication. The server binds to
+`127.0.0.1` by default. The Android app is offline: the desktop exports a JSON
+key (`/sessions/{id}/mobile-key.json`), the phone imports it and runs OMR,
+grading and CSV export on device. No photo ever leaves the phone.
 
 ## Repository layout
 
@@ -74,7 +73,7 @@ src/simpletestsuite/
     static/          app.css, app.js
   builtin_templates/default.json
 tests/               pytest suite
-android/             Compose + CameraX phone scanner
+android/             standalone Compose + CameraX + OpenCV scanner
 desktop/            Tauri v2 shell (Rust) + WebKit window
 packaging/appimage/  Arch container + quick-sharun Python build scripts
 packaging/tauri/     Arch container + quick-sharun Tauri build scripts
@@ -238,9 +237,8 @@ records error rows for failed single pages, and matches codes to copies.
 | `/templates` | list, duplicate, visual editor, live preview |
 | `/exams` | question picker, shuffle/variant settings |
 | `/sessions` | create, build PDF, scan upload, results, CSV, copy review, manual answers, retake |
-| `/settings` | paths, SQLite backup/restore, demo data, phone pairing QR |
-| `/api` | health, session list/detail, questions, results, multipart scan (Android) |
-| `/mobile` | phone-first camera capture and upload page |
+| `/settings` | paths, SQLite backup/restore, demo data, Android scanner info |
+| `/api` | health, sessions, questions, results, multipart scan (scripts) |
 
 All mutating routes call the services layer and commit or roll back per request.
 The dependency `web.deps.get_db` yields one SQLAlchemy session per request.
@@ -269,7 +267,7 @@ foreign keys, WAL (except in-memory) and `synchronous=NORMAL`.
 - A raw `typst_override` must know the `spec.json` contract; the layout JSON is
   still validated and its geometry still computed, but the override controls the
   pages.
-- Android has no on-device OMR: it uploads the photo to the desktop server.
+- Android has no manual correction UI yet; a wrong read is fixed by rescanning or editing the CSV.
 - No Windows/macOS packaging; CI currently builds only the Android APK.
 
 See `docs/TEMPLATE_FORMAT.md`, `docs/OMR.md`, `docs/REVIEW.md` and

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import date
+import json
+from datetime import date, datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Request, UploadFile
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -33,6 +34,7 @@ from ...services.sessions import (
     grade_session,
     list_sessions,
     render_session,
+    session_geometry,
 )
 from ...services.students import list_students
 from ..deps import get_db
@@ -183,6 +185,77 @@ def session_open_question_cards(
     except (OSError, RuntimeError) as exc:
         return flash_redirect(f"/sessions/{session_id}", f"Nie udało się otworzyć kart: {exc}", "bad")
     return flash_redirect(f"/sessions/{session_id}", "Karty pytań otwarte.")
+
+
+@router.get("/{session_id}/mobile-key.json")
+def session_mobile_key(
+    session_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Portable answer key for the standalone Android scanner."""
+
+    exam_session = get_session(db, session_id)
+    if exam_session is None:
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
+    _layout, geometry = session_geometry(exam_session)
+    # The printed PDF may use a template that has changed since the build.
+    # Prefer the geometry stored next to that PDF.
+    spec_path = (
+        request.app.state.settings.builds_dir / f"session-{session_id}" / "spec.json"
+    )
+    if spec_path.exists():
+        try:
+            built = json.loads(spec_path.read_text())
+            geometry = built.get("geometry") or geometry
+        except (OSError, ValueError):
+            pass
+    copies = []
+    for copy in exam_session.copies:
+        if not copy.key_data:
+            continue
+        student = copy.student
+        copies.append(
+            {
+                "code": copy.code,
+                "student": student.full_name if student else None,
+                "group": student.group_name if student else None,
+                "external_id": student.external_id if student else None,
+                "variant": copy.variant,
+                "key": copy.key_data,
+            }
+        )
+    if not copies:
+        return flash_redirect(
+            f"/sessions/{session_id}",
+            "Najpierw zrób PDF, żeby powstały klucze arkuszy.",
+            "bad",
+        )
+    payload = {
+        "format": "simpletestsuite.mobile-key",
+        "version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "exam": {
+            "title": exam_session.exam.title if exam_session.exam else None,
+            "negative_points": (
+                exam_session.exam.negative_points if exam_session.exam else 0.0
+            ),
+        },
+        "session": {
+            "id": exam_session.id,
+            "name": exam_session.name,
+            "date": exam_session.session_date.isoformat(),
+            "group": exam_session.group_name,
+        },
+        "geometry": geometry,
+        "copies": copies,
+    }
+    return JSONResponse(
+        payload,
+        headers={
+            "Content-Disposition": f'attachment; filename="session-{session_id}-mobile-key.json"'
+        },
+    )
 
 
 @router.get("/{session_id}/pdf")

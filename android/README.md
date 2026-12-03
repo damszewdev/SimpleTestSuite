@@ -1,33 +1,45 @@
 # SimpleTestSuite Android scanner
 
-A small Jetpack Compose client for scanning answer sheets with a phone. It is a
-thin front end for the SimpleTestSuite server running on the teacher's computer.
+A standalone Android app that grades printed SimpleTestSuite answer sheets
+offline. It does not connect to the desktop server.
 
-## What it does
+## Workflow
 
-- Connects to a server address such as `http://192.168.1.10:8766` and checks
-  `GET /api/health`.
-- Lists sessions from `GET /api/sessions` with copy/scan/grade counts.
-- Opens a CameraX preview with a document frame, torch, front/back camera and
-  tap-to-focus.
-- Uploads each photo to `POST /api/sessions/{id}/scan` and shows the per-page
-  result: matched, manual, unknown, errors and copy codes.
-- Falls back to the system image picker when the camera permission is denied.
-- Remembers the server address and the last session.
+1. On the computer build the session PDF and click **Klucz do telefonu**
+   (`/sessions/{id}/mobile-key.json`).
+2. Transfer the JSON file to the phone.
+3. In the app tap **Wybierz plik klucza** and pick the file.
+4. Scan each sheet. The app finds the four ArUco markers, warps the photo,
+   decodes the QR copy code and samples the answer bubbles with OpenCV.
+5. The score is calculated on the phone. Results are stored locally.
+6. **Eksport CSV** writes the results through the Android file picker.
 
-## Pairing
+## Features
 
-1. Start the desktop app. It listens on the LAN by default; a plain server needs
-   `sts serve --lan`.
-2. On the computer open **Ustawienia → Skanowanie telefonem**. The page shows
-   the LAN address and a QR code.
-3. Put the phone on the same Wi-Fi, enter the address in the app and tap
-   **Połącz**.
+- CameraX preview with a sheet frame, torch, front/back camera and tap-to-focus.
+- Gallery fallback when camera permission is denied.
+- On-device OMR: ArUco marker detection, perspective warp, QR decoding, Otsu
+  threshold and bubble fill ratios.
+- Per-copy answer keys, multi-select questions, negative points, blank/invalid
+  answers.
+- One result per copy code; scanning the same sheet again asks before
+  overwriting.
+- Results screen with score, percentage, per-question details and a list of
+  sheets that have not been scanned.
+- CSV export with a UTF-8 BOM for Excel, including per-question answers.
+- No network permission at all.
 
-`STS_LAN=0` disables LAN listening in the Tauri app. The server has no
-authentication, so only use it on a trusted school/home network. If the phone
-cannot connect, allow the application or its port (8766 by default, random in
-the Tauri app) through the computer's firewall.
+## Key file
+
+The desktop export contains:
+
+- exam and session metadata, negative points,
+- the answer-sheet geometry in millimetres (page, four markers, bubbles,
+  labels),
+- every copy with its code, student, group, external ID and answer key.
+
+The app validates the file before replacing the current key. Importing a new key
+clears the old results after confirmation.
 
 ## Build
 
@@ -43,12 +55,12 @@ build-tools 35.0.0 and JDK 21.
 Output:
 
 ```text
-dist-android/SimpleTestSuite-0.6.0-debug.apk
-dist-android/SimpleTestSuite-0.6.0-debug.apk.sha256
+dist-android/SimpleTestSuite-0.7.0-debug.apk
+dist-android/SimpleTestSuite-0.7.0-debug.apk.sha256
 ```
 
-The script runs JVM unit tests, Android lint and `assembleDebug`, then verifies
-the APK with `aapt2` and `apksigner`.
+The script runs JVM unit tests (including the OpenCV OMR test), Android lint and
+`assembleDebug`, then verifies the APK with `aapt2` and `apksigner`.
 
 ### Android Studio
 
@@ -69,7 +81,7 @@ wrapper.
 ## Install on a phone
 
 ```sh
-adb install -r dist-android/SimpleTestSuite-0.6.0-debug.apk
+adb install -r dist-android/SimpleTestSuite-0.7.0-debug.apk
 ```
 
 The debug APK uses the committed public test key in `keystore/debug.keystore`.
@@ -77,6 +89,15 @@ Local and CI builds therefore share a signature and can update each other. It is
 fine for testing and sideloading, but not for Play Store distribution. For a
 store build, add a release signing config with your own keystore and keep it out
 of the repository.
+
+## Tests
+
+- `KeyParserTest` — parses the desktop export and rejects foreign JSON.
+- `GradingTest` — exact, wrong, blank, invalid and negative-point rules.
+- `CsvExportTest` — header, escaping and answer letters.
+- `OmrReaderTest` — runs the real OpenCV pipeline on a generated demo sheet and
+  checks the QR code, answers and full score. It uses the desktop OpenCV natives
+  from `org.openpnp:opencv` in the JVM test classpath.
 
 ## CI
 
@@ -91,9 +112,14 @@ of the repository.
 
 ```text
 app/src/main/java/dev/simpletestsuite/mobile/
-  MainActivity.kt      navigation, server setup, session list, result screen
+  MainActivity.kt      key import, camera, results, CSV export UI
   CameraCapture.kt     CameraX preview, permissions, capture, gallery fallback
-  ApiClient.kt         health, sessions and multipart scan upload
-  ServerAddress.kt     pure URL normalisation (unit tested)
-  Prefs.kt             server address and last session
+  KeyFile.kt           key/geometry model and JSON parser
+  OmrReader.kt         OpenCV ArUco + QR + bubble reading
+  ImageLoader.kt       JPEG decode and EXIF rotation
+  Grading.kt           answer-key scoring
+  ResultStore.kt       local results JSON
+  CsvExport.kt         results CSV
+  KeyStore.kt          imported key storage
+  ScannerApp.kt        OpenCV initialisation
 ```

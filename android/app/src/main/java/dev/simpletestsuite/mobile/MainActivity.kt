@@ -3,8 +3,10 @@ package dev.simpletestsuite.mobile
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,10 +26,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -44,13 +48,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.simpletestsuite.mobile.ui.theme.SimpleTestSuiteTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.util.Date
+import java.util.Locale
 
 private sealed interface Screen {
     data object Home : Screen
-    data class Scan(val session: SessionSummary) : Screen
-    data class Result(val session: SessionSummary, val response: ScanResponse) : Screen
+    data object Scanner : Screen
+    data class Result(val result: ScanResult, val replaced: Boolean) : Screen
+    data object Results : Screen
+    data class Detail(val result: ScanResult) : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -59,7 +71,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             SimpleTestSuiteTheme {
-                SimpleTestSuiteApp()
+                ScannerRoot()
             }
         }
     }
@@ -67,91 +79,163 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SimpleTestSuiteApp() {
+fun ScannerRoot() {
     val context = LocalContext.current
-    val prefs = remember { Prefs(context) }
     val scope = rememberCoroutineScope()
+    val keyStore = remember { KeyStore(context) }
+    val resultStore = remember { ResultStore(context) }
+    val snackbar = remember { SnackbarHostState() }
 
-    var serverUrl by remember { mutableStateOf(prefs.serverUrl) }
-    var sessions by remember { mutableStateOf<List<SessionSummary>>(emptyList()) }
+    var key by remember { mutableStateOf<MobileKey?>(null) }
+    var keyImportedAt by remember { mutableStateOf(0L) }
+    var results by remember { mutableStateOf<List<ScanResult>>(emptyList()) }
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
-    var loadingSessions by remember { mutableStateOf(false) }
-    var uploading by remember { mutableStateOf(false) }
+    var processing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var connectedVersion by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var pendingKey by remember { mutableStateOf<String?>(null) }
+    var pendingOverwrite by remember { mutableStateOf<ScanResult?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
 
-    fun loadSessions(baseUrl: String, quiet: Boolean = false) {
-        if (!quiet) loadingSessions = true
-        scope.launch {
-            try {
-                val normalized = ApiClient.normalizeBaseUrl(baseUrl)
-                val health = ApiClient.health(normalized)
-                val list = ApiClient.sessions(normalized)
-                serverUrl = normalized
-                prefs.serverUrl = normalized
-                connectedVersion = health.version
-                sessions = list
-                val current = (screen as? Screen.Scan)?.session
-                    ?: (screen as? Screen.Result)?.session
-                if (current != null) {
-                    list.firstOrNull { it.id == current.id }?.let { fresh ->
-                        screen = when (val active = screen) {
-                            is Screen.Scan -> Screen.Scan(fresh)
-                            is Screen.Result -> Screen.Result(fresh, active.response)
-                            else -> screen
-                        }
-                    }
-                }
-            } catch (exception: Exception) {
-                if (!quiet) {
-                    error = "Nie udało się połączyć: ${exception.message ?: "nieznany błąd"}"
-                    connectedVersion = null
-                }
-            } finally {
-                loadingSessions = false
-            }
+    LaunchedEffect(Unit) {
+        try {
+            key = keyStore.load()
+            keyImportedAt = keyStore.importedAt
+        } catch (exception: Exception) {
+            error = "Nie udało się wczytać klucza: ${exception.message ?: "nieznany błąd"}"
+        }
+        results = resultStore.load()
+    }
+
+    fun applyKey(raw: String) {
+        try {
+            key = keyStore.save(raw)
+            keyImportedAt = keyStore.importedAt
+            resultStore.clear()
+            results = emptyList()
+            screen = Screen.Home
+            notice = "Klucz testu wczytany."
+        } catch (exception: Exception) {
+            error = "Nie udało się wczytać klucza: ${exception.message ?: "nieznany błąd"}"
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (serverUrl.isNotBlank()) loadSessions(serverUrl)
+    fun saveResult(result: ScanResult, replaced: Boolean) {
+        results = resultStore.upsert(result)
+        screen = Screen.Result(result, replaced)
     }
 
-    fun upload(session: SessionSummary, file: File) {
-        uploading = true
+    fun processPhoto(file: File) {
+        val activeKey = key ?: return
+        processing = true
         scope.launch {
             try {
-                val response = ApiClient.scan(
-                    serverUrl,
-                    session.id,
-                    file.name,
-                    "image/jpeg",
-                    file.readBytes()
+                val bitmap = withContext(Dispatchers.IO) { ImageLoader.load(file) }
+                val page = try {
+                    withContext(Dispatchers.Default) { OmrImage.read(bitmap, activeKey.geometry) }
+                } finally {
+                    bitmap.recycle()
+                }
+                if (page.status != "ok" || page.copyCode == null) {
+                    error = page.message.ifBlank { "Nie udało się odczytać arkusza." }
+                    return@launch
+                }
+                val copy = activeKey.copy(page.copyCode)
+                if (copy == null) {
+                    error = "Kod ${page.copyCode} nie należy do wczytanego klucza."
+                    return@launch
+                }
+                val report = Grader.grade(copy, page.answers, activeKey.negativePoints)
+                val result = ScanResult(
+                    code = copy.code,
+                    student = copy.student,
+                    group = copy.group,
+                    externalId = copy.externalId,
+                    score = report.score,
+                    maxScore = report.maxScore,
+                    answers = page.answers,
+                    grades = report.questions,
+                    ambiguous = page.bubbles.count { it.ambiguous },
+                    scannedAt = Instant.now().toString()
                 )
-                if (response.status == "ok") {
-                    screen = Screen.Result(session, response)
-                    loadSessions(serverUrl, quiet = true)
+                val existing = results.firstOrNull { it.code == copy.code }
+                if (existing != null) {
+                    pendingOverwrite = result
                 } else {
-                    error = response.message ?: "Nie udało się odczytać arkusza. Spróbuj jeszcze raz."
+                    saveResult(result, replaced = false)
                 }
             } catch (exception: Exception) {
-                error = "Błąd wysyłania: ${exception.message ?: "nieznany błąd"}"
+                error = "Błąd odczytu: ${exception.message ?: "nieznany błąd"}"
             } finally {
-                uploading = false
+                processing = false
                 file.delete()
             }
         }
     }
 
-    val title = when (val current = screen) {
-        is Screen.Home -> "SimpleTestSuite Skaner"
-        is Screen.Scan -> current.session.name
-        is Screen.Result -> "Wynik skanu"
+    val importKey = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val raw = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)
+                            ?.bufferedReader()
+                            ?.use { it.readText() }
+                            ?: throw IllegalStateException("Nie można odczytać pliku.")
+                    }
+                    KeyParser.parse(raw)
+                    if (results.isEmpty()) {
+                        applyKey(raw)
+                    } else {
+                        pendingKey = raw
+                    }
+                } catch (exception: Exception) {
+                    error = "Nie udało się wczytać klucza: ${exception.message ?: "nieznany błąd"}"
+                }
+            }
+        }
     }
 
-    BackHandler(enabled = screen !is Screen.Home) {
-        screen = Screen.Home
+    val exportCsv = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            val snapshot = results
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            output.write(CsvExport.build(snapshot).toByteArray(Charsets.UTF_8))
+                        } ?: throw IllegalStateException("Nie można zapisać pliku.")
+                    }
+                    notice = "Wyniki zapisane w CSV."
+                } catch (exception: Exception) {
+                    error = "Nie udało się zapisać CSV: ${exception.message ?: "nieznany błąd"}"
+                }
+            }
+        }
     }
+
+    fun openImport() {
+        importKey.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
+    }
+
+    fun back() {
+        screen = when (screen) {
+            is Screen.Detail -> Screen.Results
+            else -> Screen.Home
+        }
+    }
+
+    val title = when (val current = screen) {
+        is Screen.Home -> "SimpleTestSuite Skaner"
+        is Screen.Scanner -> "Skanuj arkusz"
+        is Screen.Result -> "Wynik skanu"
+        is Screen.Results -> "Wyniki"
+        is Screen.Detail -> "Szczegóły"
+    }
+
+    BackHandler(enabled = screen !is Screen.Home) { back() }
 
     Scaffold(
         topBar = {
@@ -159,41 +243,64 @@ fun SimpleTestSuiteApp() {
                 title = { Text(title) },
                 navigationIcon = {
                     if (screen !is Screen.Home) {
-                        TextButton(onClick = { screen = Screen.Home }) { Text("Wróć") }
+                        TextButton(onClick = { back() }) { Text("Wróć") }
                     }
                 }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbar) }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when (val current = screen) {
                 is Screen.Home -> HomeScreen(
-                    serverUrl = serverUrl,
-                    onServerUrlChange = { serverUrl = it },
-                    sessions = sessions.filter { it.copies > 0 },
-                    loading = loadingSessions,
-                    version = connectedVersion,
-                    onConnect = { loadSessions(serverUrl) },
-                    onRefresh = { loadSessions(serverUrl) },
-                    onOpen = { session ->
-                        prefs.lastSessionId = session.id
-                        screen = Screen.Scan(session)
+                    key = key,
+                    results = results,
+                    importedAt = keyImportedAt,
+                    onImport = { openImport() },
+                    onScan = { screen = Screen.Scanner },
+                    onResults = { screen = Screen.Results },
+                    onExport = {
+                        key?.let { exportCsv.launch(csvFileName(it)) }
                     }
                 )
 
-                is Screen.Scan -> CameraScanner(
-                    uploading = uploading,
-                    onPhoto = { file -> upload(current.session, file) },
+                is Screen.Scanner -> CameraScanner(
+                    processing = processing,
+                    onPhoto = { file -> processPhoto(file) },
                     onError = { error = it }
                 )
 
                 is Screen.Result -> ResultScreen(
-                    session = current.session,
-                    response = current.response,
-                    onNext = { screen = Screen.Scan(current.session) },
+                    result = current.result,
+                    replaced = current.replaced,
+                    onNext = { screen = Screen.Scanner },
+                    onResults = { screen = Screen.Results },
                     onHome = { screen = Screen.Home }
                 )
+
+                is Screen.Results -> ResultsScreen(
+                    key = key,
+                    results = results,
+                    onOpen = { result -> screen = Screen.Detail(result) },
+                    onExport = {
+                        key?.let { exportCsv.launch(csvFileName(it)) }
+                    },
+                    onClear = { confirmClear = true },
+                    onHome = { screen = Screen.Home }
+                )
+
+                is Screen.Detail -> DetailScreen(
+                    result = current.result,
+                    onBack = { screen = Screen.Results }
+                )
             }
+        }
+    }
+
+    LaunchedEffect(notice) {
+        notice?.let {
+            snackbar.showSnackbar(it)
+            notice = null
         }
     }
 
@@ -207,18 +314,76 @@ fun SimpleTestSuiteApp() {
             }
         )
     }
+
+    pendingOverwrite?.let { result ->
+        AlertDialog(
+            onDismissRequest = { pendingOverwrite = null },
+            title = { Text("Arkusz już zeskanowany") },
+            text = {
+                Text(
+                    "${result.student.ifBlank { result.code }} ma już wynik " +
+                        "${formatScore(result.score)} / ${formatScore(result.maxScore)}. " +
+                        "Nadpisać go nowym skanem?"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingOverwrite = null
+                    saveResult(result, replaced = true)
+                }) { Text("Nadpisz") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingOverwrite = null }) { Text("Anuluj") }
+            }
+        )
+    }
+
+    pendingKey?.let { raw ->
+        AlertDialog(
+            onDismissRequest = { pendingKey = null },
+            title = { Text("Nowy klucz testu") },
+            text = { Text("Wczytanie nowego klucza usunie zapisane wyniki. Kontynuować?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingKey = null
+                    applyKey(raw)
+                }) { Text("Wczytaj") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingKey = null }) { Text("Anuluj") }
+            }
+        )
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Wyczyścić wyniki?") },
+            text = { Text("Usunięte zostaną wszystkie zapisane skany. Klucz testu zostanie.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    resultStore.clear()
+                    results = emptyList()
+                    confirmClear = false
+                    notice = "Wyniki wyczyszczone."
+                }) { Text("Wyczyść") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Anuluj") }
+            }
+        )
+    }
 }
 
 @Composable
 private fun HomeScreen(
-    serverUrl: String,
-    onServerUrlChange: (String) -> Unit,
-    sessions: List<SessionSummary>,
-    loading: Boolean,
-    version: String?,
-    onConnect: () -> Unit,
-    onRefresh: () -> Unit,
-    onOpen: (SessionSummary) -> Unit
+    key: MobileKey?,
+    results: List<ScanResult>,
+    importedAt: Long,
+    onImport: () -> Unit,
+    onScan: () -> Unit,
+    onResults: () -> Unit,
+    onExport: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -227,115 +392,115 @@ private fun HomeScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            text = "Skanuj arkusze telefonem",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            text = "Wybierz sprawdzian, zrób zdjęcie arkusza, a program odczyta kod QR, znaczniki i odpowiedzi.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Serwer", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = onServerUrlChange,
-                    label = { Text("Adres serwera") },
-                    placeholder = { Text("http://192.168.1.10:8766") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    text = "Adres znajdziesz na komputerze: Ustawienia → Skanowanie telefonem. Telefon musi być w tej samej sieci Wi-Fi.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onConnect, enabled = !loading) {
-                        Text(if (loading) "Łączę…" else "Połącz")
-                    }
-                    OutlinedButton(onClick = onRefresh, enabled = !loading) {
-                        Text("Odśwież")
-                    }
-                }
-                if (version != null) {
-                    Text(
-                        text = "Połączono · wersja $version",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Sprawdziany",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            if (loading) CircularProgressIndicator(modifier = Modifier.size(22.dp))
-        }
-
-        if (sessions.isEmpty() && !loading) {
+        if (key == null) {
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Brak sprawdzianów", fontWeight = FontWeight.SemiBold)
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
-                        "Zbuduj PDF sprawdzianu w aplikacji na komputerze, a potem odśwież tę listę.",
+                        "Wgraj klucz testu",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "W aplikacji na komputerze otwórz sprawdzian i kliknij " +
+                            "„Klucz do telefonu”. Wczytaj tutaj plik JSON.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-            }
-        }
-
-        sessions.forEach { session ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpen(session) }
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(session.name, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        listOfNotNull(session.exam, session.date, session.group)
-                            .joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text("Arkusze: ${session.copies}", style = MaterialTheme.typography.bodySmall)
-                        Text("Zeskanowane: ${session.scanned}", style = MaterialTheme.typography.bodySmall)
-                        Text("Oceny: ${session.graded}", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
+                        Text("Wybierz plik klucza")
                     }
                 }
             }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Jak to działa", fontWeight = FontWeight.SemiBold)
+                    Text("1. Wgraj klucz testu z komputera.")
+                    Text("2. Skanuj arkusze telefonem — aplikacja odczyta QR, odpowiedzi i wystawi ocenę.")
+                    Text("3. Wyeksportuj wyniki do CSV.")
+                }
+            }
+            return@Column
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        val scanned = results.count { result -> key.copy(result.code) != null }
+        val total = key.copies.size
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    key.examTitle.ifBlank { key.sessionName },
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    listOfNotNull(
+                        key.sessionName.takeIf { it.isNotBlank() },
+                        key.sessionDate.takeIf { it.isNotBlank() },
+                        key.group.takeIf { it.isNotBlank() }
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                Text("Arkusze: $scanned / $total", fontWeight = FontWeight.SemiBold)
+                LinearProgressIndicator(
+                    progress = { if (total > 0) scanned.toFloat() / total else 0f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "Maks. punktów: ${formatScore(key.maxScore)} · " +
+                        "pytań: ${key.geometry.questionCount}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (importedAt > 0L) {
+                    Text(
+                        "Klucz wczytany: ${formatDate(importedAt)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        Button(
+            onClick = onScan,
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) {
+            Text("Skanuj arkusz")
+        }
+        OutlinedButton(onClick = onResults, modifier = Modifier.fillMaxWidth()) {
+            Text("Wyniki (${results.size})")
+        }
+        OutlinedButton(
+            onClick = onExport,
+            enabled = results.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Eksport CSV")
+        }
+        TextButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
+            Text("Zmień klucz testu")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
 @Composable
 private fun ResultScreen(
-    session: SessionSummary,
-    response: ScanResponse,
+    result: ScanResult,
+    replaced: Boolean,
     onNext: () -> Unit,
+    onResults: () -> Unit,
     onHome: () -> Unit
 ) {
     Column(
@@ -346,77 +511,242 @@ private fun ResultScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            text = if (response.status == "ok") "Arkusz odczytany" else "Nie udało się odczytać",
+            if (replaced) "Wynik nadpisany" else "Arkusz odczytany",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = session.name,
-            style = MaterialTheme.typography.bodyMedium,
+            result.student.ifBlank { "Arkusz ${result.code}" },
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(
+            "Kod: ${result.code}" + if (result.group.isNotBlank()) " · ${result.group}" else "",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        if (response.message != null) {
-            Card(modifier = Modifier.fillMaxWidth()) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
-                    response.message,
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.error
+                    "${formatScore(result.score)} / ${formatScore(result.maxScore)}",
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "${formatScore(result.percent)}%",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CountTile("Strony", response.summary.pages, Modifier.weight(1f))
-            CountTile("Dopasowane", response.summary.matched, Modifier.weight(1f))
+            CountTile("Dobrze", result.correct, Modifier.weight(1f))
+            CountTile("Źle", result.wrong, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CountTile("Ręczne", response.summary.manual, Modifier.weight(1f))
-            CountTile("Nieznane", response.summary.unknown, Modifier.weight(1f))
-            CountTile("Błędy", response.summary.errors, Modifier.weight(1f))
+            CountTile("Puste", result.blank, Modifier.weight(1f))
+            CountTile("Niejasne", result.ambiguous, Modifier.weight(1f))
         }
 
-        if (response.pages.isNotEmpty()) {
-            Text("Strony", style = MaterialTheme.typography.titleMedium)
-            response.pages.forEach { page ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            "Strona ${page.page} · ${statusLabel(page.status)}",
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        if (page.student != null) {
-                            Text(page.student, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        if (page.score != null) {
-                            Text(
-                                "Wynik: ${formatScore(page.score)} / ${formatScore(page.maxScore)}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        if (page.copyCode != null) {
-                            Text("Kod: ${page.copyCode}", style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (page.message != null) {
-                            Text(
-                                page.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
+        if (result.ambiguous > 0) {
+            Text(
+                "Niejasne pola są liczone jak puste. Warto sprawdzić arkusz ręcznie.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
         }
 
         Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
             Text("Skanuj następny arkusz")
         }
+        OutlinedButton(onClick = onResults, modifier = Modifier.fillMaxWidth()) {
+            Text("Wyniki")
+        }
         OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) {
-            Text("Lista sprawdzianów")
+            Text("Strona główna")
+        }
+    }
+}
+
+@Composable
+private fun ResultsScreen(
+    key: MobileKey?,
+    results: List<ScanResult>,
+    onOpen: (ScanResult) -> Unit,
+    onExport: () -> Unit,
+    onClear: () -> Unit,
+    onHome: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        val total = key?.copies?.size ?: 0
+        val scanned = results.size
+        val average = if (results.isEmpty()) 0.0 else results.map { it.percent }.average()
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "Zeskanowano $scanned z $total",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                LinearProgressIndicator(
+                    progress = { if (total > 0) scanned.toFloat() / total else 0f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "Średni wynik: ${formatScore(average)}%",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (results.isEmpty()) {
+            Text(
+                "Nie ma jeszcze żadnego wyniku. Wróć i zeskanuj pierwszy arkusz.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        results
+            .sortedWith(compareBy({ it.student.ifBlank { it.code } }, { it.code }))
+            .forEach { result ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpen(result) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                result.student.ifBlank { "Arkusz ${result.code}" },
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "Kod: ${result.code}" +
+                                    if (result.group.isNotBlank()) " · ${result.group}" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                "${formatScore(result.score)} / ${formatScore(result.maxScore)}",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "${formatScore(result.percent)}%",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+
+        val missing = key?.copies?.filter { copy -> results.none { it.code == copy.code } }.orEmpty()
+        if (missing.isNotEmpty()) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("Brak skanu (${missing.size})", fontWeight = FontWeight.SemiBold)
+                    missing.forEach { copy ->
+                        Text(
+                            "${copy.student.ifBlank { copy.code }} · ${copy.code}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = onExport,
+            enabled = results.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Eksport CSV")
+        }
+        OutlinedButton(
+            onClick = onClear,
+            enabled = results.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Wyczyść wyniki")
+        }
+        OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) {
+            Text("Strona główna")
+        }
+    }
+}
+
+@Composable
+private fun DetailScreen(result: ScanResult, onBack: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            result.student.ifBlank { "Arkusz ${result.code}" },
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            "Kod: ${result.code} · Wynik: ${formatScore(result.score)} / " +
+                "${formatScore(result.maxScore)} (${formatScore(result.percent)}%)",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        HorizontalDivider()
+
+        result.grades.sortedBy { it.number }.forEach { grade ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        "Pytanie ${grade.number} · ${statusLabel(grade.status)}",
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusColor(grade.status)
+                    )
+                    Text(
+                        "Wybrano: ${optionsText(grade.selected)} · klucz: " +
+                            optionsText(grade.expected),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "${formatScore(grade.points)} / ${formatScore(grade.maxPoints)} pkt",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            Text("Wróć do wyników")
         }
     }
 }
@@ -435,19 +765,41 @@ private fun CountTile(label: String, value: Int, modifier: Modifier = Modifier) 
     }
 }
 
-private fun formatScore(value: Double?): String {
-    if (value == null) return "?"
-    return if (value % 1.0 == 0.0) {
+private fun formatScore(value: Double): String =
+    if (value % 1.0 == 0.0) {
         value.toInt().toString()
     } else {
-        String.format(java.util.Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+        String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
     }
+
+private fun formatDate(millis: Long): String =
+    SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(millis))
+
+private fun optionsText(options: List<Int>): String =
+    if (options.isEmpty()) "—" else options.joinToString(", ") { optionLetter(it) }
+
+private fun optionLetter(index: Int): String =
+    if (index in 0..25) ('A' + index).toString() else (index + 1).toString()
+
+private fun statusLabel(status: String): String = when (status) {
+    "correct" -> "dobrze"
+    "wrong" -> "źle"
+    "blank" -> "brak odpowiedzi"
+    "invalid" -> "błędna odpowiedź"
+    else -> status
 }
 
-private fun statusLabel(value: String): String = when (value) {
-    "ok" -> "dopasowana"
-    "manual" -> "ręczne odpowiedzi"
-    "unknown" -> "nieznany arkusz"
-    "error" -> "błąd"
-    else -> value
+@Composable
+private fun statusColor(status: String) = when (status) {
+    "correct" -> MaterialTheme.colorScheme.primary
+    "wrong", "invalid" -> MaterialTheme.colorScheme.error
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+private fun csvFileName(key: MobileKey): String {
+    val base = (key.sessionName.ifBlank { key.examTitle })
+        .replace(Regex("[^A-Za-z0-9._-]+"), "-")
+        .trim('-')
+        .ifBlank { "wyniki" }
+    return "$base.csv"
 }

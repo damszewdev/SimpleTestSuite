@@ -1,4 +1,4 @@
-"""JSON API used by the Android scanner and scripts."""
+"""JSON API for scripts and integrations."""
 
 from __future__ import annotations
 
