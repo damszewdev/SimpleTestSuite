@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from ...services.imports import export_students_csv, import_students_csv
+from ...services.open import open_path, write_generated
 from ...services.students import (
     create_student,
     delete_student,
@@ -138,8 +139,7 @@ def student_export(db: Session = Depends(get_db)):
     )
 
 
-@router.get("/template.csv")
-def student_template():
+def _student_sample_csv() -> str:
     import csv
 
     output = io.StringIO()
@@ -148,11 +148,44 @@ def student_template():
     writer.writerow(["S001", "Anna", "Kowalska", "anna@example.com", "1A"])
     writer.writerow(["S002", "Bartosz", "Nowak", "bartosz@example.com", "1A"])
     writer.writerow(["S003", "Celina", "Wiśniewska", "celina@example.com", "1B"])
+    return output.getvalue()
+
+
+@router.get("/template.csv")
+def student_template():
     return StreamingResponse(
-        io.BytesIO(output.getvalue().encode("utf-8")),
+        io.BytesIO(_student_sample_csv().encode("utf-8")),
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="przyklad-uczniowie.csv"'},
     )
+
+
+@router.get("/open-export.csv")
+def student_open_export(request: Request, db: Session = Depends(get_db)):
+    path = write_generated(
+        request.app.state.settings.builds_dir / "exports",
+        "uczniowie.csv",
+        export_students_csv(db),
+    )
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect("/students", f"Nie udało się otworzyć CSV: {exc}", "bad")
+    return flash_redirect("/students", "CSV uczniów otwarty.")
+
+
+@router.get("/open-sample.csv")
+def student_open_sample(request: Request):
+    path = write_generated(
+        request.app.state.settings.builds_dir / "exports",
+        "przyklad-uczniowie.csv",
+        _student_sample_csv(),
+    )
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect("/students", f"Nie udało się otworzyć przykładu: {exc}", "bad")
+    return flash_redirect("/students", "Przykład CSV otwarty.")
 
 
 @router.get("/import")

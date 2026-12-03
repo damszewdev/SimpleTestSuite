@@ -25,6 +25,7 @@ from ...typst.layout import (
     StudentInfoBlock,
     ThemeCfg,
 )
+from ...services.open import open_path, write_generated
 from ...typst.render import render_layout_preview, render_preview_png
 from ..deps import get_db
 from ..errors import friendly_error
@@ -224,6 +225,39 @@ def _preview_response(
     page = 0 if target != "answer" else len(document) - 1
     png = render_preview_png(pdf_path, page=page, dpi=100)
     return Response(content=png, media_type="image/png")
+
+
+@router.get("/{template_id}/open-preview")
+def template_open_preview(
+    template_id: int,
+    request: Request,
+    target: str = "answer",
+    db: Session = Depends(get_db),
+):
+    template = get_template(db, template_id)
+    if template is None:
+        return flash_redirect("/templates", "Nie znaleziono szablonu.", "bad")
+    pdf_path = _preview_pdf(
+        request,
+        layout_for_template(template),
+        f"tpl-{template_id}-open-{target}",
+        template.typst_override,
+    )
+    import pypdfium2 as pdfium
+
+    document = pdfium.PdfDocument(str(pdf_path))
+    page = 0 if target != "answer" else len(document) - 1
+    png = render_preview_png(pdf_path, page=page, dpi=110)
+    path = write_generated(
+        request.app.state.settings.builds_dir / "exports",
+        f"szablon-{template_id}-{target}.png",
+        png,
+    )
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect(f"/templates/{template_id}/editor", f"Nie udało się otworzyć podglądu: {exc}", "bad")
+    return flash_redirect(f"/templates/{template_id}/editor", "Podgląd otwarty.")
 
 
 @router.post("/{template_id}/editor")

@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from ...services.imports import export_questions_csv, import_questions_csv
+from ...services.open import open_path, write_generated
 from ...services.questions import (
     create_question,
     delete_question,
@@ -177,8 +178,7 @@ def question_export(db: Session = Depends(get_db)):
     )
 
 
-@router.get("/template.csv")
-def question_template():
+def _question_sample_csv() -> str:
     import csv
 
     output = io.StringIO()
@@ -259,11 +259,44 @@ def question_template():
             "A",
         ]
     )
+    return output.getvalue()
+
+
+@router.get("/template.csv")
+def question_template():
     return StreamingResponse(
-        io.BytesIO(output.getvalue().encode("utf-8")),
+        io.BytesIO(_question_sample_csv().encode("utf-8")),
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="przyklad-pytania.csv"'},
     )
+
+
+@router.get("/open-export.csv")
+def question_open_export(request: Request, db: Session = Depends(get_db)):
+    path = write_generated(
+        request.app.state.settings.builds_dir / "exports",
+        "pytania.csv",
+        export_questions_csv(db),
+    )
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect("/questions", f"Nie udało się otworzyć CSV: {exc}", "bad")
+    return flash_redirect("/questions", "CSV pytań otwarty.")
+
+
+@router.get("/open-sample.csv")
+def question_open_sample(request: Request):
+    path = write_generated(
+        request.app.state.settings.builds_dir / "exports",
+        "przyklad-pytania.csv",
+        _question_sample_csv(),
+    )
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect("/questions", f"Nie udało się otworzyć przykładu: {exc}", "bad")
+    return flash_redirect("/questions", "Przykład CSV otwarty.")
 
 
 @router.get("/import")

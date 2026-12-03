@@ -26,7 +26,7 @@
       {% if scan %}<span class="muted small-text">strona {{ scan.page }}</span>{% endif %}
     </div>
     {% if scan %}
-      <a href="/sessions/{{ session.id }}/scans/{{ scan.id }}/image" target="_blank" rel="noopener" title="Otwórz pełny rozmiar">
+      <a href="/sessions/{{ session.id }}/scans/{{ scan.id }}/open-image" title="Otwórz pełny rozmiar">
         <img class="preview-image" src="/sessions/{{ session.id }}/scans/{{ scan.id }}/image" alt="Zdjęcie arkusza {{ copy.code }}">
       </a>
       <dl class="details review-details">

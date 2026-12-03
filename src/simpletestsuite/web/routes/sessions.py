@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ...models import Scan
 from ...services.exams import list_exams
-from ...services.open import open_path
+from ...services.open import open_path, write_generated
 from ...typst.render import render_question_cards
 from ...services.templates import layout_for_template
 from ...services.retake import duplicate_session
@@ -305,16 +305,9 @@ async def copy_manual_answers(
     )
 
 
-@router.get("/{session_id}/scans/{scan_id}/image")
-def scan_image(
-    session_id: int,
-    scan_id: int,
-    request: Request,
-    db: Session = Depends(get_db),
-):
-    scan = db.get(Scan, scan_id)
+def _scan_path(request: Request, session_id: int, scan: Scan | None) -> Path | None:
     if scan is None or scan.session_id != session_id or not scan.image_path:
-        return Response("scan image not found", status_code=404)
+        return None
     uploads = request.app.state.settings.uploads_dir.resolve()
     stored = Path(scan.image_path)
     candidates = []
@@ -325,8 +318,38 @@ def scan_image(
         candidates.append(uploads / "scans" / f"session-{session_id}" / stored.name)
     path = next((item.resolve() for item in candidates if item.exists()), None)
     if path is None or not path.is_relative_to(uploads):
+        return None
+    return path
+
+
+@router.get("/{session_id}/scans/{scan_id}/image")
+def scan_image(
+    session_id: int,
+    scan_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    path = _scan_path(request, session_id, db.get(Scan, scan_id))
+    if path is None:
         return Response("scan image not found", status_code=404)
     return FileResponse(path, media_type="image/png")
+
+
+@router.get("/{session_id}/scans/{scan_id}/open-image")
+def scan_open_image(
+    session_id: int,
+    scan_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    path = _scan_path(request, session_id, db.get(Scan, scan_id))
+    if path is None:
+        return flash_redirect(f"/sessions/{session_id}", "Nie znaleziono zdjęcia arkusza.", "bad")
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect(f"/sessions/{session_id}", f"Nie udało się otworzyć zdjęcia: {exc}", "bad")
+    return flash_redirect(f"/sessions/{session_id}", "Zdjęcie arkusza otwarte.")
 
 
 @router.get("/{session_id}/results")
@@ -341,11 +364,7 @@ def session_results(session_id: int, request: Request, db: Session = Depends(get
     return render(request, "sessions/results.html", session=session, copies=copies)
 
 
-@router.get("/{session_id}/results.csv")
-def session_results_csv(session_id: int, db: Session = Depends(get_db)):
-    session = get_session(db, session_id)
-    if session is None:
-        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
+def _results_csv(session) -> str:
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(
@@ -365,13 +384,40 @@ def session_results_csv(session_id: int, db: Session = Depends(get_db)):
                 "yes" if copy.result and copy.result.manual else "",
             ]
         )
+    return output.getvalue()
+
+
+@router.get("/{session_id}/results.csv")
+def session_results_csv(session_id: int, db: Session = Depends(get_db)):
+    session = get_session(db, session_id)
+    if session is None:
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
     return StreamingResponse(
-        io.BytesIO(output.getvalue().encode("utf-8")),
+        io.BytesIO(_results_csv(session).encode("utf-8")),
         media_type="text/csv",
         headers={
             "Content-Disposition": f'attachment; filename="session-{session_id}-results.csv"'
         },
     )
+
+
+@router.get("/{session_id}/open-results.csv")
+def session_open_results_csv(
+    session_id: int, request: Request, db: Session = Depends(get_db)
+):
+    session = get_session(db, session_id)
+    if session is None:
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
+    path = write_generated(
+        request.app.state.settings.builds_dir / "exports",
+        f"wyniki-sesji-{session_id}.csv",
+        _results_csv(session),
+    )
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect(f"/sessions/{session_id}/results", f"Nie udało się otworzyć CSV: {exc}", "bad")
+    return flash_redirect(f"/sessions/{session_id}/results", "Wyniki CSV otwarte.")
 
 
 @router.post("/{session_id}/delete")

@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of the 0.5 alpha. No dates are promised. Items are ordered by
+Status as of the 0.5.1 alpha. No dates are promised. Items are ordered by
 dependency, not by appeal.
 
 Legend: `[done]` exists and is exercised by tests, `[partial]` exists but is

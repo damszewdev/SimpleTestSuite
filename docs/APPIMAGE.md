@@ -3,7 +3,8 @@
 SimpleTestSuite ships two Linux images:
 
 - **Tauri desktop AppImage** (`dist-tauri/`): native WebKit window, bundled
-  Python backend, xdg-open PDFs, native file pickers.  Built with
+  Python backend, xdg-open for every generated file (PDFs, CSV, SQLite backup,
+  previews, scans), native file pickers.  Built with
   [`packaging/tauri`](../packaging/tauri) and quick-sharun; requires WebKitGTK
   4.1 at build time, but not on the target machine.
 - **Python web AppImage** (`dist-appimage/`): lightweight local-web build for a

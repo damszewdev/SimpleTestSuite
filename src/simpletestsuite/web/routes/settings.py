@@ -49,16 +49,30 @@ def open_data(request: Request):
     return flash_redirect("/settings", "Folder danych otwarty.")
 
 
+def _backup_path(request: Request) -> Path:
+    return request.app.state.settings.builds_dir / "simpletestsuite-backup.sqlite3"
+
+
 @router.get("/backup")
 def backup(request: Request):
-    settings = request.app.state.settings
-    destination = settings.builds_dir / "simpletestsuite-backup.sqlite3"
-    backup_database(settings.db_path, destination)
+    destination = _backup_path(request)
+    backup_database(request.app.state.settings.db_path, destination)
     return FileResponse(
         destination,
         media_type="application/vnd.sqlite3",
         filename="simpletestsuite-backup.sqlite3",
     )
+
+
+@router.get("/open-backup")
+def open_backup(request: Request):
+    destination = _backup_path(request)
+    backup_database(request.app.state.settings.db_path, destination)
+    try:
+        open_path(destination)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect("/settings", f"Nie udało się otworzyć kopii: {exc}", "bad")
+    return flash_redirect("/settings", "Kopia bazy otwarta.")
 
 
 @router.post("/restore")

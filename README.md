@@ -9,7 +9,7 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.5 alpha**. Linux only. Polish web UI. Local Python builds and a portable AppImage.
+> Status: **0.5.1 alpha**. Linux only. Polish web UI. Local Python builds and a portable AppImage.
 > The core workflow works end to end; accounts, migrations and Windows/macOS
 > packaging are not there yet.
 
@@ -216,8 +216,10 @@ docs/
 
 The primary desktop build is a Tauri v2 shell.  It starts the bundled Python
 backend on a free loopback port, opens the existing Polish web UI in a native
-window, and stops the backend when the window closes.  PDF buttons use
-`xdg-open`, so the system PDF viewer opens immediately.
+window, and stops the backend when the window closes.  Every generated file
+(PDF, CSV export, CSV example, results CSV, SQLite backup, template preview,
+scan image) has an `Otwórz` action that uses `xdg-open`; download links remain
+available.
 
 ```sh
 ./scripts/build-tauri-appimage.sh
