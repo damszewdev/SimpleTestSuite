@@ -49,11 +49,17 @@ def cmd_serve(args) -> int:
     settings = _settings(args)
     if args.host:
         object.__setattr__(settings, "host", args.host)
+    elif getattr(args, "lan", False):
+        object.__setattr__(settings, "host", "0.0.0.0")
     if args.port:
         object.__setattr__(settings, "port", args.port)
     app = create_app(settings)
     url = f"http://{settings.host}:{settings.port}/"
     print(f"SimpleTestSuite {__version__} running at {url}")
+    from .services.mobile import mobile_urls
+
+    for mobile_url in mobile_urls(settings):
+        print(f"Phone scanner: {mobile_url}")
     if args.open:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     uvicorn.run(app, host=settings.host, port=settings.port, log_level="info")
@@ -136,6 +142,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve = sub.add_parser("serve", help="start the local web UI")
     serve.add_argument("--host", default=None)
     serve.add_argument("--port", type=int, default=None)
+    serve.add_argument(
+        "--lan",
+        action="store_true",
+        help="listen on all interfaces so a phone can scan over Wi-Fi",
+    )
     serve.add_argument("--open", action="store_true", help="open the browser")
     serve.set_defaults(func=cmd_serve)
 

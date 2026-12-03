@@ -1,4 +1,4 @@
-.PHONY: install dev test run demo build appimage appimage-test appimage-verify clean
+.PHONY: install dev test run demo build appimage appimage-test appimage-verify android-apk clean
 
 install:
 	python3 -m venv .venv
@@ -25,6 +25,9 @@ appimage-test:
 
 appimage-verify:
 	./scripts/verify-appimage.sh
+
+android-apk:
+	./scripts/build-android-apk.sh
 
 clean:
 	rm -rf build dist dist-appimage AppDir .pytest_cache src/*.egg-info

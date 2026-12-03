@@ -35,8 +35,14 @@ fn wait_for_backend(port: u16, timeout: Duration) -> bool {
 
 fn spawn_backend(port: u16) -> std::io::Result<Child> {
     let binary = std::env::var("STS_BACKEND").unwrap_or_else(|_| "sts".to_string());
-    Command::new(binary)
-        .args(["serve", "--port", &port.to_string()])
+    let mut command = Command::new(binary);
+    command.args(["serve", "--port", &port.to_string()]);
+    // The phone scanner needs the backend on the LAN.  STS_LAN=0 keeps the
+    // desktop app loopback-only.
+    if std::env::var("STS_LAN").as_deref() != Ok("0") {
+        command.arg("--lan");
+    }
+    command
         .env("STS_OPEN_PDF", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::inherit())

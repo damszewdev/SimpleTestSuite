@@ -2,10 +2,10 @@ package dev.simpletestsuite.mobile.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+val Blue80 = Color(0xFFA9C9E8)
+val BlueGrey80 = Color(0xFFC3CCD8)
+val Teal80 = Color(0xFFA7D8D2)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val Blue40 = Color(0xFF1F4E79)
+val BlueGrey40 = Color(0xFF4A5A6A)
+val Teal40 = Color(0xFF1F6F68)

@@ -95,6 +95,8 @@ PDF opening is handled by the Python backend through `xdg-open`.
 
 ## Android
 
-`android/` is a prototype, not part of the Linux build. No Gradle wrapper JAR is
-committed. Open it in Android Studio or run `gradle wrapper` in `android/`. Keep
-it on the `/api` contract; do not duplicate rendering or answer-sheet geometry.
+`android/` is the phone scanner, not part of the Linux build. The Gradle wrapper
+is committed; open it in Android Studio, run `./gradlew` with Android SDK 35, or
+use `./scripts/build-android-apk.sh` (Podman/Docker). Keep it on the `/api`
+contract; do not duplicate rendering or answer-sheet geometry. Run
+`testDebugUnitTest` and `lintDebug` before sending changes.

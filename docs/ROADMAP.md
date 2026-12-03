@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of the 0.5.1 alpha. No dates are promised. Items are ordered by
+Status as of the 0.6.0 alpha. No dates are promised. Items are ordered by
 dependency, not by appeal.
 
 Legend: `[done]` exists and is exercised by tests, `[partial]` exists but is
@@ -24,9 +24,9 @@ incomplete, `[planned]` not written yet.
 | CLI | `[done]` | `simpletestsuite/cli.py` |
 | SQLite backup/restore | `[done]` | `services/backup.py` |
 | Polish web UI | `[done]` | all templates, flash messages, demo content |
-| Android prototype | `[partial]` | `android/`, no camera/on-device OMR |
+| Android scanner | `[done]` | CameraX app, `/mobile`, `tests/test_mobile_api.py` |
 | Migrations | `[planned]` | `create_all` only |
-| CI and release packaging | `[planned]` | local builds only |
+| CI and release packaging | `[partial]` | Android GitHub Actions; AppImages built locally |
 | Manual mark correction + scan review | `[done]` | `/sessions/{id}/copies/{id}`, audit, tests |
 | Group variants + separate cards | `[done]` | `test_group_workflow.py`, question-cards PDF |
 | Tauri desktop shell | `[done]` | `desktop/`, `packaging/tauri/`, Tauri AppImage |
@@ -84,10 +84,17 @@ UI without a Python toolchain.
 
 ## M5. Android
 
-- Camera preview with automatic sheet-edge detection.
-- On-device marker/QR reading; upload the crop and the answers, not the full
-  photo.
-- Session picker and result list.
+Done:
+- CameraX preview with a sheet frame, torch, camera switch and tap-to-focus.
+- Session picker, server pairing card and QR code in the desktop settings.
+- Upload to `/api/sessions/{id}/scan` with a per-page result summary.
+- Gallery fallback, remembered server address, browser page at `/mobile`.
+- Gradle wrapper, unit tests, lint, container build script and GitHub Actions.
+
+Still open:
+- Automatic sheet-edge detection and crop before upload.
+- On-device marker/QR reading so the phone can show the student name instantly.
+- Offline queue for flaky school Wi-Fi.
 - Keep the Linux app as the source of truth; do not duplicate rendering.
 
 ## Later / exploratory

@@ -2,6 +2,13 @@
 # Default AppImage action: when the user double-clicks the AppImage without
 # arguments, start the local web UI.  Explicit CLI arguments are passed through
 # unchanged, so `./SimpleTestSuite-x86_64.AppImage serve --port 9000` works.
+#
+# LAN listening is on by default so the phone scanner can connect; set
+# STS_LAN=0 to keep the server loopback-only, or pass --host explicitly.
 if [ "$#" -eq 0 ]; then
-	set -- serve --open
+	if [ "${STS_LAN:-1}" = "0" ] || [ -n "${STS_HOST:-}" ]; then
+		set -- serve --open
+	else
+		set -- serve --open --lan
+	fi
 fi

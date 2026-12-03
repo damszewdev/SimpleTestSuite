@@ -1,3 +1,3 @@
 """SimpleTestSuite - multiple-choice tests with Typst templates and OMR."""
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"

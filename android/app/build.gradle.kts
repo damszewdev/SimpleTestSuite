@@ -4,6 +4,24 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The Python package version is the single source of truth.  When the Android
+// project is opened on its own the fallback keeps Gradle configuration valid.
+val versionFile = rootProject.layout.projectDirectory.file("../pyproject.toml")
+val appVersion = if (versionFile.asFile.exists()) {
+    Regex("""(?m)^version\s*=\s*"([^"]+)"""")
+        .find(versionFile.asFile.readText())
+        ?.groupValues
+        ?.get(1)
+        ?: "0.0.0"
+} else {
+    "0.0.0"
+}
+
+fun versionCodeOf(version: String): Int =
+    version.split(".", "-").take(3).fold(0) { code, part ->
+        code * 100 + (part.toIntOrNull() ?: 0).coerceIn(0, 99)
+    }
+
 android {
     namespace = "dev.simpletestsuite.mobile"
     compileSdk = 35
@@ -12,8 +30,8 @@ android {
         applicationId = "dev.simpletestsuite.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = versionCodeOf(appVersion)
+        versionName = appVersion
     }
 
     buildTypes {
@@ -43,6 +61,7 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
@@ -50,5 +69,11 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(libs.junit)
 }

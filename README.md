@@ -9,11 +9,11 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.5.1 alpha**. Linux only. Polish web UI. Local Python builds and a portable AppImage.
+> Status: **0.6.0 alpha**. Linux desktop and Android scanner. Polish web UI. Local Python builds and a portable AppImage.
 > The core workflow works end to end; accounts, migrations and Windows/macOS
 > packaging are not there yet.
 
-**[Download the latest AppImage](https://github.com/damszewdev/SimpleTestSuite/releases/latest)**
+**[Download the latest AppImage or Android APK](https://github.com/damszewdev/SimpleTestSuite/releases/latest)**
 · [`docs/APPIMAGE.md`](docs/APPIMAGE.md)
 
 ## What works
@@ -43,8 +43,9 @@ the sheets it prints.
   Python backend, native file pickers and xdg-open for PDFs.
 - **Portable AppImage** — Python, Typst, OpenCV, templates and web assets in one
   file, built with quick-sharun/Anylinux-AppImages.
-- **Android prototype** — a small Jetpack Compose app in [`android/`](android/)
-  that checks the API and uploads a scan.
+- **Android scanner** — a CameraX app in [`android/`](android/) that lists
+  sessions, photographs answer sheets and uploads them straight to the running
+  desktop server. A phone-friendly browser page is at `/mobile`.
 
 | Dashboard | Layout editor |
 | --- | --- |
@@ -172,17 +173,40 @@ sts backup ~/backups/simpletestsuite.sqlite3
 sts restore ~/backups/simpletestsuite.sqlite3
 ```
 
-## Android prototype
+## Android scanner
 
-`android/` contains a minimal Jetpack Compose app:
+`android/` is a Jetpack Compose + CameraX app for fast phone scanning:
 
-- health check against `http://10.0.2.2:8766/api/health`,
-- image picker and multipart upload to `/api/sessions/{id}/scan`,
-- JSON result screen.
+- pick a session from the desktop database,
+- live camera preview with a sheet frame, torch, front/back switch and tap to
+  focus,
+- the photo is uploaded to `/api/sessions/{id}/scan` immediately and the page
+  summary (matched / manual / unknown / errors) is shown,
+- gallery fallback when camera permission is denied,
+- server address and last session are remembered.
 
-Open it in Android Studio. No Gradle wrapper JAR is committed; run
-`gradle wrapper` in `android/` if you want `./gradlew`. The prototype is not part
-of the Linux build.
+The desktop server listens on the LAN so the phone can reach it. The Tauri app
+does this by default; `STS_LAN=0` keeps it loopback-only. A plain
+`sts serve --lan` does the same. There is no login, so only use it on a trusted
+home or school network. If the phone cannot connect, allow the app or its port
+through the computer's firewall. Open **Ustawienia → Skanowanie telefonem** on
+the computer to see the address and QR code, or use the browser page at
+`/mobile`.
+
+Build the debug APK with Podman/Docker (no Android Studio needed):
+
+```sh
+./scripts/build-android-apk.sh
+# dist-android/SimpleTestSuite-0.6.0-debug.apk
+```
+
+Or open `android/` in Android Studio and run the `app` configuration. The
+Gradle wrapper is committed. GitHub Actions builds, tests and lints the APK on
+every change under `android/` and attaches it to tagged releases. See
+[`android/README.md`](android/README.md) for details.
+
+The debug APK is signed with the standard Android debug key, so it installs on
+a test phone but is not suitable for Play Store distribution.
 
 ## Development
 
@@ -219,7 +243,8 @@ backend on a free loopback port, opens the existing Polish web UI in a native
 window, and stops the backend when the window closes.  Every generated file
 (PDF, CSV export, CSV example, results CSV, SQLite backup, template preview,
 scan image) has an `Otwórz` action that uses `xdg-open`; download links remain
-available.
+available.  The backend also listens on the local network so the phone scanner
+can upload photos; set `STS_LAN=0` to keep it loopback-only.
 
 ```sh
 ./scripts/build-tauri-appimage.sh
@@ -258,8 +283,8 @@ python -m build            # wheel + sdist in dist/
 pip install dist/*.whl
 ```
 
-CI is intentionally absent at this stage; the AppImage scripts are the release
-path.
+AppImage releases are still built locally with the scripts above. GitHub Actions
+covers the Android APK (`android.yml`).
 
 ## License
 

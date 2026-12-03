@@ -11,7 +11,17 @@ from .. import __version__
 from ..config import Settings, get_settings
 from ..db import Database, open_database
 from ..services.templates import ensure_builtin_templates
-from .routes import api, dashboard, exams, questions, sessions, settings as settings_routes, students, templates
+from .routes import (
+    api,
+    dashboard,
+    exams,
+    mobile,
+    questions,
+    sessions,
+    settings as settings_routes,
+    students,
+    templates,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -43,6 +53,7 @@ def create_app(
     app.include_router(exams.router)
     app.include_router(sessions.router)
     app.include_router(settings_routes.router)
+    app.include_router(mobile.router)
     app.include_router(api.router)
 
     if seed_builtin_templates:

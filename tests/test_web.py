@@ -24,7 +24,7 @@ def client(tmp_path):
 
 
 def test_pages_render(client):
-    for path in ["/", "/questions", "/students", "/exams", "/sessions", "/templates", "/settings"]:
+    for path in ["/", "/questions", "/students", "/exams", "/sessions", "/templates", "/settings", "/mobile"]:
         response = client.get(path)
         assert response.status_code == 200, path
     health = client.get("/api/health")
