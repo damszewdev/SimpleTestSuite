@@ -9,22 +9,8 @@
   },
   "capabilities": {
     "process": {
-      "execute": [
-        "sts"
-      ],
       "env": [
-        "STS_OPEN_PDF",
-        "STS_DATA_DIR",
-        "STS_PORT",
-        "DISPLAY",
-        "WAYLAND_DISPLAY",
-        "XDG_RUNTIME_DIR",
-        "DBUS_SESSION_BUS_ADDRESS"
-      ]
-    },
-    "webview": {
-      "hosts": [
-        "127.0.0.1"
+        "STS_PORT"
       ]
     },
     "network": {
@@ -32,6 +18,7 @@
         "127.0.0.1"
       ]
     },
+    "picker": true,
     "windows": {
       "kinds": [
         "normal"

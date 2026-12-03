@@ -1,4 +1,4 @@
-"""Static checks for the NSH desktop packaging assets."""
+"""Static checks for the native NSH desktop packaging assets."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DESKTOP = ROOT / "desktop"
 SCRIPTS = [
     ROOT / "scripts" / "build-backend.sh",
+    ROOT / "scripts" / "build-gpui-host.sh",
     ROOT / "scripts" / "build-nsh-appimage.sh",
     ROOT / "scripts" / "smoke-test-nsh-appimage.sh",
 ]
@@ -23,17 +24,38 @@ def test_nsh_project_and_capabilities():
     assert config["id"] == "dev.simpletestsuite.desktop"
     assert config["icon"] == "assets/icon.png"
     capabilities = config["capabilities"]
-    assert "sts" in capabilities["process"]["execute"]
-    assert "127.0.0.1" in capabilities["webview"]["hosts"]
+    assert "webview" not in capabilities
+    assert "127.0.0.1" in capabilities["network"]["hosts"]
+    assert capabilities["picker"] is True
     assert capabilities["windows"]["max"] >= 1
 
 
-def test_nsh_app_starts_backend_and_shows_webview():
+def test_nsh_app_uses_the_native_api_and_no_webview():
     source = (DESKTOP / "App.tsx").read_text()
-    assert 'process.spawn("sts"' in source
-    assert "WebView" in source
-    assert 'Application.on("quit"' in source
-    assert "/api/health" in source
+    assert "WebView" not in source
+    assert "process.spawn" not in source
+    assert "/api/native/" in source
+    assert "STS_PORT" in source
+    for screen in ("Pulpit", "Pytania", "Uczniowie", "Testy", "Sprawdziany", "Szablony"):
+        assert screen in source
+
+
+def test_gpui_host_has_no_webview_or_video():
+    manifest = (ROOT / "packaging" / "gpui-host" / "Cargo.toml").read_text()
+    assert "default-features = false" in manifest
+    assert '"webview"' not in manifest
+    assert '"video"' not in manifest
+    script = (ROOT / "scripts" / "build-gpui-host.sh").read_text()
+    assert "RUST_FONTCONFIG_DLOPEN=1" in script
+    assert "lib(gtk|webkit|gstreamer)" in script
+
+
+def test_appimage_launcher_runs_and_stops_the_backend():
+    script = (ROOT / "scripts" / "build-nsh-appimage.sh").read_text()
+    assert '"$LIB/backend/sts" serve' in script
+    assert "sts-gpui-host" in script
+    assert "kill \"$BACKEND\"" in script
+    assert "bundle.nshc" in script
 
 
 def test_icon_is_a_256_png():

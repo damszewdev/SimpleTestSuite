@@ -1,0 +1,19 @@
+[package]
+name = "sts-gpui-host"
+version = "0.9.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# Pinned to the NSH release the CLI builds bundles with.
+nsh-base = { git = "https://github.com/longbridge/nsh", rev = "9a8afffa70042b74600217e0862ae7e364635e61", default-features = false }
+nsh-platform-gpui = { git = "https://github.com/longbridge/nsh", rev = "9a8afffa70042b74600217e0862ae7e364635e61", default-features = false, features = [
+  "js", "zlib", "crypto", "svg", "net",
+] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+[workspace]

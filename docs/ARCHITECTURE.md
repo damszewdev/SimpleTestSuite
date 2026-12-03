@@ -10,12 +10,12 @@ and grades scanned answer sheets with optical mark recognition (OMR).
 - Storage: one SQLite file under `STS_DATA_DIR`
 - Rendering: the `typst` Python wheel compiles in-process
 - UI: FastAPI + Jinja + a small vanilla-JS layer, bound to loopback
-- Desktop shell: NSH TSX app launching the Python backend as a child
+- Desktop UI: native NSH TSX screens on GPUI over the local JSON API
 
 ## Runtime topology
 
 ```text
-Browser (localhost:8766)      NSH WebView (desktop)
+Browser (localhost:8766)      NSH GPUI desktop (native)
         |                              |
         +--------------+---------------+
                        v
@@ -77,7 +77,7 @@ src/simpletestsuite/
   builtin_templates/default.json
 tests/               pytest suite
 android/             standalone Compose + CameraX + OpenCV scanner
-desktop/            NSH TSX shell (WebView + backend)
+desktop/            NSH TSX native screens (GPUI + backend)
 packaging/backend/  PyInstaller entry point for the bundled backend
 packaging/android/  Android SDK container build script
 scripts/             NSH AppImage/Android build, smoke and verification

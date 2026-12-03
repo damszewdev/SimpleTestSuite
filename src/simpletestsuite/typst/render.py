@@ -97,9 +97,9 @@ def _student_block(block: StudentInfoBlock, meta: dict[str, str]) -> str:
         label, value = fields.get(name, (name.title(), ""))
         if block.style == "box":
             cells.append(
-                f"#box(stroke: 0.5pt, inset: 5pt, width: 100%)["
+                f"[#box(stroke: 0.5pt, inset: 5pt, width: 100%)["
                 f"#text(size: 7pt, fill: luma(90))[{label}] #linebreak() "
-                f"{value if value else '#h(1fr)'}]"
+                f"{value if value else '#h(1fr)'}]]"
             )
         else:
             cells.append(

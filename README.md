@@ -9,7 +9,7 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.9.0 alpha**. Linux desktop and standalone Android scanner. Polish web UI. Local Python builds and an NSH AppImage.
+> Status: **0.9.0 alpha**. Native NSH/GPUI Linux desktop, Polish web UI and a standalone Android scanner. Local Python builds and an AppImage.
 > The core workflow works end to end; accounts, migrations and Windows/macOS
 > packaging are not there yet.
 
@@ -45,10 +45,10 @@ the sheets it prints.
 - **Local data** — one SQLite file, backup and restore from the UI or CLI.
 - **Dark mode** — a persisted light/dark switch in the web UI and in the Android
   app.
-- **NSH desktop app** — a native shell with a WebView for the local UI, a
-  bundled PyInstaller backend and a Linux AppImage built by NSH.
-- **Portable NSH AppImage** — the NSH runtime plus the Python/Typst/OpenCV
-  backend in one file; it uses the system GTK 4.14+ and WebKitGTK 6.0.
+- **NSH desktop app** — native NSH/GPUI screens, a bundled PyInstaller backend
+  and a Linux AppImage built by NSH. No WebView, GTK or WebKit.
+- **Portable NSH AppImage** — the GPUI host, the native TSX bundle and the
+  Python/Typst/OpenCV backend in one file.
 - **Android scanner** — a standalone CameraX/OpenCV app in [`android/`](android/)
   that imports a test key, scans sheets, grades offline and exports CSV.
 
@@ -249,17 +249,18 @@ src/simpletestsuite/
   builtin_templates/*.json
 tests/
 android/            native Compose/CameraX/OpenCV scanner
-desktop/            NSH TSX shell
+desktop/            NSH TSX native screens
 packaging/backend/  PyInstaller entry point
 packaging/android/  Android SDK container build
 ```
 
 ## NSH desktop
 
-The desktop build uses [NSH](https://nsh.dev) instead of Tauri. `desktop/` is a
-TSX app: it starts the bundled Python backend with `process.spawn`, waits for
-`/api/health`, and shows the existing Polish web UI in a native WebView. Quitting
-the app kills the backend process tree.
+The desktop build uses [NSH](https://nsh.dev) on GPUI instead of Tauri.
+`desktop/` is a TSX app of native screens (dashboard, questions, students,
+exams, sessions, templates, settings) talking to `/api/native`. The AppImage's
+`AppRun` starts the bundled Python backend, waits for `/api/health`, then opens
+the GPUI window; closing it stops the backend.
 
 ```sh
 ./scripts/build-nsh-appimage.sh
@@ -267,12 +268,14 @@ the app kills the backend process tree.
 ```
 
 The script first builds the backend as a single executable with PyInstaller
-(`scripts/build-backend.sh`), then packages the NSH app, copies the backend into
-the AppDir and rebuilds the AppImage with `appimagetool`. The result is
-`dist-nsh/SimpleTestSuite-x86_64.AppImage` (about 162 MiB).
+(`scripts/build-backend.sh`), builds the GPUI host without NSH's WebView and
+video features (`scripts/build-gpui-host.sh`), builds the TSX bundle, assembles
+the AppDir and runs `appimagetool`. The result is
+`dist-nsh/SimpleTestSuite-x86_64.AppImage`.
 
-The NSH AppImage carries the app and the backend, but **not GTK 4 or
-WebKitGTK 6.0**; those must be installed on the target system (GTK 4.14+).
+The host links no GTK, WebKitGTK or GStreamer. It needs a Vulkan driver, X11 or
+Wayland with `libxkbcommon`, and `libfontconfig.so.1`, which every desktop has.
+Building the host needs Rust 1.100+ (`rustup update stable`).
 `APPIMAGE_EXTRACT_AND_RUN=1` works without FUSE.
 
 ## Linux builds

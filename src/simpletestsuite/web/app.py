@@ -15,6 +15,7 @@ from .routes import (
     api,
     dashboard,
     exams,
+    native,
     questions,
     sessions,
     settings as settings_routes,
@@ -53,6 +54,7 @@ def create_app(
     app.include_router(sessions.router)
     app.include_router(settings_routes.router)
     app.include_router(api.router)
+    app.include_router(native.router)
 
     if seed_builtin_templates:
         with db.session() as session:

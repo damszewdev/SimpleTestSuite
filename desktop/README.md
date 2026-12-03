@@ -1,19 +1,24 @@
 # SimpleTestSuite desktop (NSH)
 
-The desktop shell is a TSX app built with [NSH](https://nsh.dev). It starts the
-bundled Python backend, waits for `/api/health`, and loads the local UI in a
-WebView. Closing the window kills the backend process tree.
+The desktop UI is a TSX app built with [NSH](https://nsh.dev) on GPUI. It has
+native screens, not a WebView, and talks to the local Python backend over
+`http://127.0.0.1:8766/api/native`. The AppImage's `AppRun` starts the backend,
+waits for `/api/health`, runs the GPUI host and stops the backend on exit.
 
 ## Run from the checkout
 
 ```sh
 ./scripts/build-backend.sh
+./scripts/build-gpui-host.sh
+STS_DATA_DIR=/tmp/sts-dev ./dist/backend/sts serve &
 cd desktop
-PATH="$PWD/../dist/backend:$PATH" STS_DATA_DIR=/tmp/sts-dev nsh run
+nsh build App.tsx --release
+../dist/gpui-host/sts-gpui-host --bundle .nsh/out/bundle.nshc --window-size 1280x900
 ```
 
-`STS_PORT` selects the backend port (default `8766`). The app grants `sts`, the
-loopback web view and network access in `nsh.json`.
+`STS_PORT` selects the backend port (default `8766`); the app reads it through
+`process.env`. `nsh.json` grants loopback network access, the file picker and
+`STS_PORT`; it grants no WebView and no process spawning.
 
 ## Build the AppImage
 
@@ -22,5 +27,6 @@ loopback web view and network access in `nsh.json`.
 ./scripts/smoke-test-nsh-appimage.sh dist-nsh/SimpleTestSuite-x86_64.AppImage
 ```
 
-The AppImage carries the NSH runtime and `backend/sts`, but uses the system
-GTK 4.14+ and WebKitGTK 6.0.
+The AppImage carries the GPUI host, the bundle and `backend/sts`. It links no
+GTK, WebKitGTK or GStreamer; it uses the system's Vulkan, X11/Wayland,
+`libxkbcommon` and `libfontconfig.so.1`.

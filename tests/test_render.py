@@ -5,8 +5,14 @@ from datetime import date
 import pytest
 
 from simpletestsuite.models import Answer, Copy, Exam, ExamQuestion, Question, Session, Student
-from simpletestsuite.typst.layout import default_layout
-from simpletestsuite.typst.render import RenderError, render_exam, render_preview_png
+from simpletestsuite.typst.layout import default_layout, parse_layout
+from simpletestsuite.typst.render import (
+    RenderError,
+    render_exam,
+    render_layout_preview,
+    render_preview_png,
+)
+from simpletestsuite.services.templates import BUILTIN_DIR, BUILTIN_PACKAGE
 
 
 def _make_exam(session, count: int = 3):
@@ -102,3 +108,21 @@ def test_render_rejects_question_without_correct_answer(db_session, tmp_path):
     db_session.flush()
     with pytest.raises(RenderError, match="no correct answer"):
         render_exam(exam, exam_session, copies, default_layout(), tmp_path)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["anonimowy", "default", "egzaminacyjny", "klasyczny", "kolorowy", "kompakt", "nowoczesny"],
+)
+def test_every_builtin_template_previews(name, tmp_path):
+    import json
+    from importlib import resources
+
+    source = (
+        resources.files(BUILTIN_PACKAGE)
+        .joinpath(BUILTIN_DIR, f"{name}.json")
+        .read_text()
+    )
+    layout = parse_layout(json.loads(source))
+    pdf = render_layout_preview(layout, tmp_path)
+    assert pdf.exists()

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Smoke-test the NSH AppImage; the backend health check is the objective signal.
+# Smoke-test the native NSH AppImage: the backend health check and the native
+# JSON API are the objective signals; the GPUI host must stay up.
 set -eu
 APP=${1:?usage: smoke-test-nsh-appimage.sh /path/to/AppImage}
 PORT=${2:-8877}
@@ -39,5 +40,16 @@ if [ "$ready" != 1 ]; then
 	exit 1
 fi
 echo "health: $(cat /tmp/simpletestsuite-nsh-health.json)"
-curl -fsS "http://127.0.0.1:$PORT/" | grep -q "Twój warsztat"
+
+curl -fsS "http://127.0.0.1:$PORT/api/native/bootstrap" >/tmp/simpletestsuite-nsh-bootstrap.json
+grep -q '"version"' /tmp/simpletestsuite-nsh-bootstrap.json
+grep -q '"sessions"' /tmp/simpletestsuite-nsh-bootstrap.json
+
+sleep 5
+if ! pgrep -f sts-gpui-host >/dev/null 2>&1; then
+	echo "GPUI host did not stay running" >&2
+	cat "$LOG" >&2
+	exit 1
+fi
+curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null
 echo "NSH AppImage smoke test passed."
