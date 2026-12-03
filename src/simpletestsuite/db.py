@@ -56,16 +56,26 @@ def _ensure_columns(engine: Engine) -> None:
     """Add columns introduced after the first alpha to existing databases."""
 
     additions = {
-        "variant_mode": "VARCHAR(16) NOT NULL DEFAULT 'student'",
-        "group_variants": "JSON",
-        "separate_answer_sheet": "BOOLEAN NOT NULL DEFAULT 0",
+        "exams": {
+            "variant_mode": "VARCHAR(16) NOT NULL DEFAULT 'student'",
+            "group_variants": "JSON",
+            "separate_answer_sheet": "BOOLEAN NOT NULL DEFAULT 0",
+            "force_unit_points": "BOOLEAN NOT NULL DEFAULT 0",
+        },
+        "scans": {
+            "student_id": "VARCHAR(64)",
+            "group_name": "VARCHAR(128)",
+        },
     }
     with engine.begin() as connection:
-        rows = connection.exec_driver_sql("PRAGMA table_info(exams)").fetchall()
-        columns = {row[1] for row in rows}
-        for name, ddl in additions.items():
-            if name not in columns:
-                connection.exec_driver_sql(f"ALTER TABLE exams ADD COLUMN {name} {ddl}")
+        for table, columns_to_add in additions.items():
+            rows = connection.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()
+            columns = {row[1] for row in rows}
+            for name, ddl in columns_to_add.items():
+                if name not in columns:
+                    connection.exec_driver_sql(
+                        f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"
+                    )
 
 
 def open_database(path: str | Path, create: bool = True) -> Database:

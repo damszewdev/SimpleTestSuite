@@ -15,10 +15,11 @@
   <div>
     <p class="eyebrow">Edytor wyglądu</p>
     <h1>{{ template.name }}</h1>
-    <p class="lede">Zmień ustawienia po lewej i odśwież podgląd. Zapisz, gdy wydruk wygląda dobrze.</p>
+    <p class="lede">Zmiany wczytują się automatycznie. Zapisz, gdy wydruk wygląda dobrze.</p>
   </div>
   <div class="actions">
     <a class="link" href="/templates">Wróć do szablonów</a>
+    <span class="muted small-text" id="preview-status" role="status"></span>
     <a class="btn" href="/templates/{{ template.id }}/open-preview?target=answer">Otwórz arkusz PNG</a>
   </div>
 </section>
@@ -138,6 +139,18 @@
         <div class="field"><label for="marker_size_mm">Rozmiar znaczka (mm)</label><input id="marker_size_mm" type="number" step="0.5" name="marker_size_mm" value="{{ val('marker_size_mm', 10) }}"></div>
       </div>
       <div class="field"><label for="answer_title">Tytuł arkusza</label><input id="answer_title" name="answer_title" value="{{ val('answer_title', 'Arkusz odpowiedzi') }}"></div>
+      <div class="grid two">
+        <div class="field">
+          <label for="student_id_digits">Cyfry numeru indeksu (0 = brak)</label>
+          <input id="student_id_digits" type="number" min="0" max="10" name="student_id_digits" value="{{ val('student_id_digits', 0) }}">
+          <p class="hint">Np. 6 — student zamalowuje 6 cyfr numeru indeksu; OpenCV je odczyta.</p>
+        </div>
+        <div class="field">
+          <label for="group_digits">Cyfry numeru grupy (0 = brak)</label>
+          <input id="group_digits" type="number" min="0" max="4" name="group_digits" value="{{ val('group_digits', 0) }}">
+          <p class="hint">Np. 2 — student zamalowuje numer grupy na arkuszu.</p>
+        </div>
+      </div>
       <div class="check-row">
         <label class="check"><input type="checkbox" name="sheet_show_name" {{ checked('sheet_show_name', true) }}> Pokaż imię i nazwisko</label>
         <label class="check"><input type="checkbox" name="sheet_show_code" {{ checked('sheet_show_code', true) }}> Pokaż kod arkusza</label>

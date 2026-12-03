@@ -45,6 +45,8 @@ class PageRead:
     status: str = "ok"
     message: str = ""
     warped: np.ndarray | None = None
+    student_id: str | None = None
+    group_number: str | None = None
 
     @property
     def confidence(self) -> float:
@@ -137,6 +139,33 @@ def _bubble_fill(binary: np.ndarray, x: float, y: float, radius: float) -> float
     return float(cv2.countNonZero(cv2.bitwise_and(binary, mask))) / total
 
 
+def _read_digits(
+    binary: np.ndarray, field: dict[str, Any], px_per_mm: float
+) -> str | None:
+    digits = int(field.get("digits", 0) or 0)
+    if digits <= 0:
+        return None
+    result: list[str] = []
+    for position in range(digits):
+        best_digit = ""
+        best_fill = 0.0
+        for bubble in field.get("bubbles", []):
+            if int(bubble.get("position", -1)) != position:
+                continue
+            fill = _bubble_fill(
+                binary,
+                bubble["x_mm"] * px_per_mm + 8,
+                bubble["y_mm"] * px_per_mm + 8,
+                bubble["radius_mm"] * px_per_mm * 0.72,
+            )
+            if fill > best_fill:
+                best_fill = fill
+                best_digit = str(bubble["digit"])
+        result.append(best_digit if best_fill >= FILL_THRESHOLD else "")
+    value = "".join(result).strip()
+    return value or None
+
+
 def read_page(
     image: np.ndarray,
     geometry: dict[str, Any],
@@ -197,6 +226,12 @@ def read_page(
         if filled:
             by_question.setdefault(int(bubble["question"]), []).append(int(bubble["option"]))
 
+    identity = geometry.get("identity") or {}
+    student_id = _read_digits(
+        binary, identity.get("student_id") or {}, px_per_mm
+    )
+    group_number = _read_digits(binary, identity.get("group") or {}, px_per_mm)
+
     question_count = len(geometry["labels"])
     answers = {str(index + 1): sorted(by_question.get(index, [])) for index in range(question_count)}
     return PageRead(
@@ -207,6 +242,8 @@ def read_page(
         qr_found=code is not None,
         status="ok",
         warped=warped,
+        student_id=student_id,
+        group_number=group_number,
     )
 
 

@@ -5,7 +5,7 @@
   <div>
     <p class="eyebrow">Lista uczniów</p>
     <h1>Uczniowie</h1>
-    <p class="lede">Liczba uczniów: {{ students|length }}. Grupa to dowolny tekst; sprawdzian tworzy arkusze dla wybranej grupy.</p>
+    <p class="lede">Liczba uczniów: {{ students|length }}. Grupy są hierarchiczne: rok → wykład → ćwiczenia → klinika. Wybór grupy obejmuje jej podgrupy.</p>
   </div>
   <div class="actions">
     <a class="btn primary" href="/students/new">Nowy uczeń</a>
@@ -37,7 +37,11 @@
     <tr>
       <td><a class="strong" href="/students/{{ student.id }}/edit">{{ student.full_name }}</a></td>
       <td class="muted">{{ student.external_id or "—" }}</td>
-      <td>{{ student.group_name or "—" }}</td>
+      <td>
+        {% if student.group_name %}
+          {% for part in student.group_name.split(' / ') %}<span class="pill">{{ part }}</span>{% endfor %}
+        {% else %}—{% endif %}
+      </td>
       <td class="muted">{{ student.email or "—" }}</td>
       <td><span class="badge {{ 'ok' if student.active else 'muted' }}">{{ status_label('active' if student.active else 'inactive') }}</span></td>
       <td class="row-actions">

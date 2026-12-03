@@ -32,7 +32,9 @@ data class OmrPage(
     val markersFound: Int,
     val qrFound: Boolean,
     val status: String,
-    val message: String
+    val message: String,
+    val studentId: String? = null,
+    val group: String? = null
 )
 
 /**
@@ -147,6 +149,12 @@ object OmrReader {
             val answers = (0 until geometry.questionCount).associate { index ->
                 (index + 1) to (byQuestion[index]?.sorted() ?: emptyList())
             }
+            val studentId = readDigits(
+                binary,
+                geometry.identity["student_id"],
+                pxPerMm
+            )
+            val group = readDigits(binary, geometry.identity["group"], pxPerMm)
             return OmrPage(
                 copyCode = code,
                 answers = answers,
@@ -154,7 +162,9 @@ object OmrReader {
                 markersFound = found.size,
                 qrFound = code != null,
                 status = "ok",
-                message = ""
+                message = "",
+                studentId = studentId,
+                group = group
             )
         } finally {
             matrix.release()
@@ -223,6 +233,34 @@ object OmrReader {
         QRCodeDetector().detectAndDecode(image)?.trim()?.ifBlank { null }
     } catch (_: Exception) {
         null
+    }
+
+    private fun readDigits(
+        binary: Mat,
+        field: IdentityField?,
+        pxPerMm: Double
+    ): String? {
+        if (field == null || field.digits <= 0) return null
+        val result = StringBuilder()
+        for (position in 0 until field.digits) {
+            var bestDigit = ""
+            var bestFill = 0.0
+            for (bubble in field.bubbles) {
+                if (bubble.position != position) continue
+                val fill = bubbleFill(
+                    binary,
+                    bubble.xMm * pxPerMm + 8.0,
+                    bubble.yMm * pxPerMm + 8.0,
+                    bubble.radiusMm * pxPerMm * 0.72
+                )
+                if (fill > bestFill) {
+                    bestFill = fill
+                    bestDigit = bubble.digit.toString()
+                }
+            }
+            if (bestFill >= FILL_THRESHOLD) result.append(bestDigit)
+        }
+        return result.toString().ifBlank { null }
     }
 
     private fun bubbleFill(binary: Mat, x: Double, y: Double, radius: Double): Double {

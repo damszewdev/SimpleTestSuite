@@ -10,9 +10,26 @@ import cv2
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Copy, Result, Scan
+from ..models import Copy, Result, Scan, Student
 from .omr import read_document
 from .sessions import get_session, session_geometry
+
+
+def _normalized_digits(value: str | None) -> str:
+    digits = "".join(character for character in (value or "") if character.isdigit())
+    return digits.lstrip("0") or ("0" if digits else "")
+
+
+def _student_by_index(session: Session, scanned_id: str | None) -> Student | None:
+    wanted = _normalized_digits(scanned_id)
+    if not wanted:
+        return None
+    for student in session.scalars(
+        select(Student).where(Student.external_id.is_not(None))
+    ):
+        if _normalized_digits(student.external_id) == wanted:
+            return student
+    return None
 
 
 def scan_document(
@@ -44,6 +61,8 @@ def scan_document(
             page=index,
             status="error",
             message=page.message or None,
+            student_id=page.student_id or None,
+            group_name=page.group_number or None,
         )
         copy = copies.get(page.copy_code) if page.copy_code else None
         if image_dir is not None and page.warped is not None:
@@ -60,9 +79,30 @@ def scan_document(
         if copy is not None:
             scan.copy_id = copy.id
             scan.status = "ok"
+            identity = []
+            if page.student_id:
+                identity.append(f"ID {page.student_id}")
+            if page.group_number:
+                identity.append(f"grupa {page.group_number}")
+            note = ""
+            if copy.student is None and page.student_id:
+                student = _student_by_index(session, page.student_id)
+                if student is not None:
+                    copy.student = student
+                    copy.student_id = student.id
+                    note = " · dopasowano ucznia po numerze indeksu"
+                else:
+                    note = " · nie znaleziono ucznia o tym numerze indeksu"
+            elif copy.student is not None and page.student_id:
+                if _normalized_digits(copy.student.external_id) != _normalized_digits(
+                    page.student_id
+                ):
+                    note = " · uwaga: numer indeksu nie zgadza się z uczniem arkusza"
             scan.message = (
                 f"znaczniki {page.markers_found}/4"
                 + ("" if page.qr_found else ", brak kodu QR")
+                + (" · " + " · ".join(identity) if identity else "")
+                + note
             )
             if copy.result is not None and copy.result.manual:
                 # Do not silently destroy a teacher's correction and audit
@@ -98,6 +138,10 @@ def scan_document(
         elif page.copy_code:
             scan.status = "unknown"
             scan.message = "Ten kod arkusza nie pasuje do tego sprawdzianu."
+            if page.student_id:
+                scan.message += f" · ID {page.student_id}"
+            if page.group_number:
+                scan.message += f" · grupa {page.group_number}"
         else:
             scan.status = "error"
             scan.message = page.message or "Brak kodu arkusza."

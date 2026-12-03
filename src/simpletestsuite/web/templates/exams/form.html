@@ -38,7 +38,8 @@
       <label for="description">Opis</label>
       <textarea id="description" name="description" rows="2">{{ v.get('description', exam.description if exam else '') }}</textarea>
     </div>
-    <p class="hint">„Wersje według grup” daje całej grupie tę samą kolejność odpowiedzi, a różnym grupom różne. „Osobne karty odpowiedzi” tworzy anonimowe karty pytań i imienne arkusze odpowiedzi.</p>
+    <p class="hint">„Wymuś 1 pytanie = 1 punkt” zastępuje punktację poszczególnych pytań w tym teście.</p>
+    <p class="hint">„Wersje według grup” oznacza: cała wybrana grupa (wraz z podgrupami) dostaje tę samą wersję, a inne grupy inne wersje. Bez tego każdy uczeń może dostać inną kolejność pytań i odpowiedzi. „Osobne karty pytań (anonimowe)” tworzy karty pytań bez danych ucznia oraz osobne arkusze odpowiedzi.</p>
     <div class="grid four">
       <div class="field">
         <label for="variants">Ile wersji</label>
@@ -51,7 +52,8 @@
       <label class="check tall"><input type="checkbox" name="shuffle_questions" {{ 'checked' if shuffle_q in ['on', 'true', '1', True] else '' }}> Pomieszaj pytania</label>
       <label class="check tall"><input type="checkbox" name="shuffle_answers" {{ 'checked' if shuffle_a in ['on', 'true', '1', True] else '' }}> Pomieszaj odpowiedzi</label>
       <label class="check tall"><input type="checkbox" name="variants_by_group" {{ 'checked' if (exam and exam.variant_mode == 'group') or v.get('variants_by_group') == 'on' else '' }}> Wersje według grup</label>
-      <label class="check tall"><input type="checkbox" name="separate_answer_sheet" {{ 'checked' if (exam and exam.separate_answer_sheet) or v.get('separate_answer_sheet') == 'on' else '' }}> Osobne karty odpowiedzi</label>
+      <label class="check tall"><input type="checkbox" name="separate_answer_sheet" {{ 'checked' if (exam and exam.separate_answer_sheet) or v.get('separate_answer_sheet') == 'on' else '' }}> Osobne karty pytań (anonimowe) + karty odpowiedzi</label>
+      <label class="check tall"><input type="checkbox" name="force_unit_points" {{ 'checked' if (exam and exam.force_unit_points) or v.get('force_unit_points') == 'on' else '' }}> Wymuś 1 pytanie = 1 punkt</label>
     </div>
   </div>
 
@@ -59,18 +61,39 @@
     <div class="card-head">
       <h2>Pytania <span class="muted" id="selected-count"></span></h2>
       <div class="actions">
-        <button class="btn small" type="button" id="select-all">Zaznacz wszystkie</button>
+        <button class="btn small" type="button" id="select-all">Zaznacz widoczne</button>
         <button class="btn small" type="button" id="select-none">Wyczyść</button>
       </div>
     </div>
     {% if questions %}
+    <div class="picker-filters">
+      <input type="search" id="picker-search" placeholder="Szukaj pytania" autocomplete="off">
+      <select id="picker-category">
+        <option value="">Wszystkie działy</option>
+        {% for item in categories or [] %}<option value="{{ item }}">{{ item }}</option>{% endfor %}
+      </select>
+      <select id="picker-topic">
+        <option value="">Wszystkie tematy</option>
+        {% for item in topics or [] %}<option value="{{ item }}">{{ item }}</option>{% endfor %}
+      </select>
+      <label class="picker-random">
+        <span>Losowo</span>
+        <input id="picker-count" type="number" min="1" max="200" value="5">
+      </label>
+      <button class="btn small primary" type="button" id="picker-random">Wybierz losowe</button>
+      <span class="muted small-text" id="picker-visible"></span>
+    </div>
+    <p class="hint">„Wybierz losowe” zastępuje obecny wybór pytaniami z aktualnego filtra.</p>
     <div class="question-picker">
       {% for question in questions %}
-      <label class="picker-row">
+      <label class="picker-row" data-picker-row
+             data-text="{{ question.text|lower }}"
+             data-category="{{ question.category or '' }}"
+             data-tags="{{ (question.tags or [])|join('|')|lower }}">
         <input type="checkbox" name="question_ids" value="{{ question.id }}" {{ 'checked' if question.id in selected else '' }}>
         <span class="picker-number">{{ loop.index }}</span>
         <span class="picker-text">{{ question.text|plain|truncate(110) }}</span>
-        <span class="muted small-text">{{ question.category or '—' }} · {{ question.points|points }} pkt</span>
+        <span class="muted small-text">{{ question.category or '—' }}{% if question.tags %} · {{ question.tags|join(', ') }}{% endif %} · {{ question.points|points }} pkt</span>
       </label>
       {% endfor %}
     </div>

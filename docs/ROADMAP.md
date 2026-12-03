@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of the 0.7.0 alpha. No dates are promised. Items are ordered by
+Status as of the 0.8.0 alpha. No dates are promised. Items are ordered by
 dependency, not by appeal.
 
 Legend: `[done]` exists and is exercised by tests, `[partial]` exists but is
@@ -25,10 +25,14 @@ incomplete, `[planned]` not written yet.
 | SQLite backup/restore | `[done]` | `services/backup.py` |
 | Polish web UI | `[done]` | all templates, flash messages, demo content |
 | Android scanner | `[done]` | standalone CameraX/OpenCV app, key export, CSV |
-| Migrations | `[planned]` | `create_all` only |
+| Migrations | `[partial]` | idempotent column additions in `db.py`; no Alembic yet |
 | CI and release packaging | `[partial]` | Android GitHub Actions; AppImages built locally |
 | Manual mark correction + scan review | `[done]` | `/sessions/{id}/copies/{id}`, audit, tests |
 | Group variants + separate cards | `[done]` | `test_group_workflow.py`, question-cards PDF |
+| Hierarchical groups | `[done]` | group paths, prefix filters, `test_exam_builder_changes.py` |
+| Anonymous index/group bubbles | `[done]` | digit grids, OMR reading, student matching, `test_anonymous_sheet.py` |
+| Template library | `[done]` | seven built-in JSON layouts |
+| Dark mode | `[done]` | web toggle + Android switch |
 | Tauri desktop shell | `[done]` | `desktop/`, `packaging/tauri/`, Tauri AppImage |
 | Retake session | `[done]` | `services/retake.py`, `/sessions/{id}/duplicate` |
 
@@ -89,11 +93,11 @@ Done:
 - Key export from the desktop session (`mobile-key.json`) with geometry,
   students and per-copy answer keys.
 - On-device OpenCV OMR: ArUco markers, perspective warp, QR decoding, bubble
-  sampling and grading.
+  sampling, index/group digit reading and grading.
 - CameraX preview with a sheet frame, torch, camera switch, tap-to-focus and
   gallery fallback.
-- Local results, overwrite protection, per-question details, missing-sheet list
-  and CSV export through the Android file picker.
+- Local results, overwrite protection, per-question details, missing-sheet list,
+  dark mode and CSV export through the Android file picker.
 - JVM tests for key parsing, grading, CSV and the real OMR pipeline; Gradle
   wrapper, lint, container build and GitHub Actions.
 

@@ -14,7 +14,9 @@ from ...services.students import (
     create_student,
     delete_student,
     get_student,
+    group_options,
     list_students,
+    split_group,
     update_student,
 )
 from ..deps import get_db
@@ -24,10 +26,25 @@ from ..templating import flash_redirect, render
 router = APIRouter(prefix="/students", tags=["students"])
 
 
+def _group_from_form(form) -> str | None:
+    parts = [str(form.get(f"group_level_{index}", "")).strip() for index in range(1, 5)]
+    if any(parts):
+        return " / ".join(part for part in parts if part) or None
+    return str(form.get("group_name", "")).strip() or None
+
+
+def _group_levels(group_name: str | None) -> list[str]:
+    parts = split_group(group_name)
+    levels = parts[:4]
+    if len(parts) > 4:
+        levels[3] = " / ".join(parts[3:])
+    return levels + [""] * (4 - len(levels))
+
+
 @router.get("")
 def student_list(request: Request, q: str = "", group: str = "", db: Session = Depends(get_db)):
     students = list_students(db, query=q or None, group=group or None, active_only=False)
-    groups = sorted({s.group_name for s in students if s.group_name})
+    groups = group_options(db, active_only=False)
     return render(
         request,
         "students/list.html",
@@ -53,7 +70,7 @@ async def student_create(request: Request, db: Session = Depends(get_db)):
             last_name=str(form.get("last_name", "")),
             external_id=str(form.get("external_id", "")).strip() or None,
             email=str(form.get("email", "")).strip() or None,
-            group_name=str(form.get("group_name", "")).strip() or None,
+            group_name=_group_from_form(form),
             active=form.get("active", "on") == "on",
         )
         db.commit()
@@ -64,6 +81,7 @@ async def student_create(request: Request, db: Session = Depends(get_db)):
             "students/form.html",
             student=None,
             form=dict(form),
+            group_levels=_group_levels(_group_from_form(form)),
             error=friendly_error(exc),
         )
     return flash_redirect(f"/students/{student.id}/edit", "Uczeń zapisany.")
@@ -86,6 +104,7 @@ def student_edit(student_id: int, request: Request, db: Session = Depends(get_db
             "group_name": student.group_name or "",
             "active": student.active,
         },
+        group_levels=_group_levels(student.group_name),
         error=None,
     )
 
@@ -101,7 +120,7 @@ async def student_update(student_id: int, request: Request, db: Session = Depend
             last_name=str(form.get("last_name", "")),
             external_id=str(form.get("external_id", "")).strip() or None,
             email=str(form.get("email", "")).strip() or None,
-            group_name=str(form.get("group_name", "")).strip() or None,
+            group_name=_group_from_form(form),
             active=form.get("active", "on") == "on",
         )
         db.commit()
@@ -113,6 +132,7 @@ async def student_update(student_id: int, request: Request, db: Session = Depend
             "students/form.html",
             student=student,
             form=dict(form),
+            group_levels=_group_levels(_group_from_form(form)),
             error=friendly_error(exc),
         )
     return flash_redirect("/students", "Uczeń zapisany.")

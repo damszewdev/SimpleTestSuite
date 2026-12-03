@@ -5,7 +5,7 @@
   <div>
     <p class="eyebrow">Sprawdziany</p>
     <h1>Nowy sprawdzian</h1>
-    <p class="lede">Arkusze powstaną dla aktywnych uczniów w wybranej grupie. Puste pole oznacza wszystkich.</p>
+    <p class="lede">Arkusze powstaną dla aktywnych uczniów w wybranej grupie (wraz z podgrupami). Puste pole oznacza wszystkich. Możesz też wydrukować arkusze anonimowe.</p>
   </div>
   <a class="link" href="/sessions">Wróć do sprawdzianów</a>
 </section>
@@ -41,6 +41,11 @@
       <label for="session_date">Data</label>
       <input id="session_date" type="date" name="session_date" value="{{ today }}">
     </div>
+  </div>
+  <div class="field">
+    <label for="anonymous_count">Liczba anonimowych arkuszy</label>
+    <input id="anonymous_count" type="number" min="0" max="200" name="anonymous_count" value="0">
+    <p class="hint">0 = arkusze dla uczniów z wybranej grupy. Większa liczba = tyle anonimowych arkuszy; uczeń wpisuje numer indeksu i grupę, a skaner je odczyta. Wybierz szablon „Anonimowy” albo włącz cyfry w edytorze szablonu.</p>
   </div>
   <div class="field">
     <label for="notes">Notatki</label>

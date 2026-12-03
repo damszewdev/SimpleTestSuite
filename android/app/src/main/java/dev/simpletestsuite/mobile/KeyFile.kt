@@ -15,12 +15,33 @@ data class BubbleSpec(
     val radiusMm: Double
 )
 
+data class DigitBubble(
+    val position: Int,
+    val digit: Int,
+    val xMm: Double,
+    val yMm: Double,
+    val radiusMm: Double
+)
+
+data class IdentityField(
+    val label: String,
+    val digits: Int,
+    val bubbles: List<DigitBubble>
+)
+
 data class SheetGeometry(
     val pageWidthMm: Double,
     val pageHeightMm: Double,
     val markers: List<MarkerSpec>,
     val bubbles: List<BubbleSpec>,
-    val questionCount: Int
+    val questionCount: Int,
+    val identity: Map<String, IdentityField> = emptyMap()
+)
+
+data class KeyStudent(
+    val externalId: String,
+    val name: String,
+    val group: String
 )
 
 data class QuestionKey(
@@ -47,7 +68,8 @@ data class MobileKey(
     val group: String,
     val negativePoints: Double,
     val geometry: SheetGeometry,
-    val copies: List<CopyKey>
+    val copies: List<CopyKey>,
+    val students: List<KeyStudent> = emptyList()
 ) {
     fun copy(code: String): CopyKey? = copies.firstOrNull { it.code == code }
 
@@ -88,6 +110,19 @@ object KeyParser {
         if (copies.isEmpty()) {
             throw KeyFormatException("Klucz nie zawiera żadnego arkusza.")
         }
+        val studentsJson = root.optJSONArray("students") ?: JSONArray()
+        val students = buildList {
+            for (index in 0 until studentsJson.length()) {
+                val item = studentsJson.getJSONObject(index)
+                add(
+                    KeyStudent(
+                        externalId = text(item, "external_id"),
+                        name = text(item, "name"),
+                        group = text(item, "group")
+                    )
+                )
+            }
+        }
         return MobileKey(
             examTitle = text(exam, "title"),
             sessionName = text(session, "name"),
@@ -95,7 +130,8 @@ object KeyParser {
             group = text(session, "group"),
             negativePoints = exam.optDouble("negative_points", 0.0),
             geometry = geometry,
-            copies = copies
+            copies = copies,
+            students = students
         )
     }
 
@@ -155,8 +191,38 @@ object KeyParser {
             pageHeightMm = height,
             markers = markers,
             bubbles = bubbles,
-            questionCount = labels
+            questionCount = labels,
+            identity = parseIdentity(json.optJSONObject("identity"))
         )
+    }
+
+    private fun parseIdentity(json: JSONObject?): Map<String, IdentityField> {
+        if (json == null) return emptyMap()
+        val fields = mutableMapOf<String, IdentityField>()
+        for (name in listOf("student_id", "group")) {
+            val field = json.optJSONObject(name) ?: continue
+            val bubblesJson = field.optJSONArray("bubbles") ?: JSONArray()
+            val bubbles = buildList {
+                for (index in 0 until bubblesJson.length()) {
+                    val item = bubblesJson.getJSONObject(index)
+                    add(
+                        DigitBubble(
+                            position = item.optInt("position"),
+                            digit = item.optInt("digit"),
+                            xMm = item.optDouble("x_mm"),
+                            yMm = item.optDouble("y_mm"),
+                            radiusMm = item.optDouble("radius_mm", 1.2)
+                        )
+                    )
+                }
+            }
+            fields[name] = IdentityField(
+                label = text(field, "label"),
+                digits = field.optInt("digits", 0),
+                bubbles = bubbles
+            )
+        }
+        return fields
     }
 
     private fun parseCopy(json: JSONObject): CopyKey {

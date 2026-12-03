@@ -6,7 +6,7 @@ import hashlib
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..models import (
@@ -72,23 +72,33 @@ def create_session(
     if not exam.questions:
         raise ValueError("exam has no questions")
 
-    if student_ids is None:
+    if anonymous_count is not None and anonymous_count > 0:
+        students = []
+    elif student_ids is None:
         query = select(Student).where(Student.active.is_(True))
         if group_name:
-            query = query.where(Student.group_name == group_name)
+            query = query.where(
+                or_(
+                    Student.group_name == group_name,
+                    Student.group_name.like(f"{group_name} / %"),
+                )
+            )
         students = list(session.scalars(query.order_by(Student.last_name, Student.first_name)))
     else:
         students = [session.get(Student, sid) for sid in student_ids]
         students = [s for s in students if s is not None]
 
     if exam.variant_mode == "group":
-        groups = sorted(
-            {
-                (student.group_name or "wszyscy")
-                for student in students
-            }
-            or {"wszyscy"}
-        )
+        if group_name:
+            groups = [group_name]
+        else:
+            groups = sorted(
+                {
+                    (student.group_name or "wszyscy")
+                    for student in students
+                }
+                or {"wszyscy"}
+            )
         mapping = dict(exam.group_variants or {})
         for position, group in enumerate(groups):
             mapping.setdefault(group, position % max(1, exam.variants))
@@ -124,7 +134,7 @@ def create_session(
         for index, student in enumerate(students):
             code = f"STS-{exam_session.id:04d}-{index + 1:04d}"
             if exam.variant_mode == "group":
-                key = student.group_name or "wszyscy"
+                key = group_name or student.group_name or "wszyscy"
                 variant = int((exam.group_variants or {}).get(key, 0)) % max(1, exam.variants)
                 seed = _seed(exam_session.id, None, variant)
             else:

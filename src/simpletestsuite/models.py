@@ -128,6 +128,7 @@ class Exam(Base):
     shuffle_answers: Mapped[bool] = mapped_column(Boolean, default=True)
     variants: Mapped[int] = mapped_column(Integer, default=1)
     negative_points: Mapped[float] = mapped_column(Float, default=0.0)
+    force_unit_points: Mapped[bool] = mapped_column(Boolean, default=False)
     variant_mode: Mapped[str] = mapped_column(String(16), default="student")
     group_variants: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
     separate_answer_sheet: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -148,6 +149,8 @@ class Exam(Base):
 
     @property
     def max_score(self) -> float:
+        if self.force_unit_points:
+            return float(len(self.questions))
         return sum(q.effective_points for q in self.questions)
 
 
@@ -212,6 +215,14 @@ class Copy(Base):
     )
     scans: Mapped[list[Scan]] = relationship(back_populates="copy")
 
+    @property
+    def identity_scan(self):
+        scans = sorted(self.scans, key=lambda item: item.id or 0, reverse=True)
+        return next(
+            (scan for scan in scans if scan.student_id or scan.group_name),
+            None,
+        )
+
 
 class Scan(Base):
     __tablename__ = "scans"
@@ -223,6 +234,8 @@ class Scan(Base):
     page: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[str] = mapped_column(String(16), default="pending")
     message: Mapped[str | None] = mapped_column(Text)
+    student_id: Mapped[str | None] = mapped_column(String(64))
+    group_name: Mapped[str | None] = mapped_column(String(128))
     image_path: Mapped[str | None] = mapped_column(String(512))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

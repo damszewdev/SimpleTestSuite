@@ -36,6 +36,10 @@ def _answer_payload(form) -> list[dict]:
     return answers
 
 
+def _kind_from_form(form) -> str:
+    return "multiple" if len(set(form.getlist("answer_correct"))) > 1 else "single"
+
+
 def _form_state(form) -> dict:
     texts = form.getlist("answer_text")
     correct = set(form.getlist("answer_correct"))
@@ -48,7 +52,7 @@ def _form_state(form) -> dict:
         answers = [{"text": "", "is_correct": False} for _ in range(4)]
     return {
         "text": form.get("text", ""),
-        "kind": form.get("kind", "single"),
+        "kind": _kind_from_form(form),
         "category": form.get("category", ""),
         "tags": form.get("tags", ""),
         "difficulty": form.get("difficulty", 1),
@@ -64,17 +68,24 @@ def question_list(
     request: Request,
     q: str = "",
     category: str = "",
+    tag: str = "",
     db: Session = Depends(get_db),
 ):
-    questions = list_questions(db, query=q or None, category=category or None)
-    categories = sorted({row.category for row in questions if row.category})
+    questions = list_questions(
+        db, query=q or None, category=category or None, tag=tag or None
+    )
+    all_questions = list_questions(db)
+    categories = sorted({row.category for row in all_questions if row.category})
+    topics = sorted({item for row in all_questions for item in (row.tags or [])})
     return render(
         request,
         "questions/list.html",
         questions=questions,
         q=q,
         category=category,
+        tag=tag,
         categories=categories,
+        topics=topics,
     )
 
 
@@ -92,7 +103,7 @@ async def question_create(request: Request, db: Session = Depends(get_db)):
             text=str(form.get("text", "")),
             answers=_answer_payload(form),
             external_id=str(form.get("external_id", "")).strip() or None,
-            kind=str(form.get("kind", "single")),
+            kind=_kind_from_form(form),
             category=str(form.get("category", "")).strip() or None,
             tags=[t.strip() for t in str(form.get("tags", "")).replace(";", ",").split(",") if t.strip()],
             difficulty=int(form.get("difficulty", 1) or 1),
@@ -136,7 +147,7 @@ async def question_update(question_id: int, request: Request, db: Session = Depe
             text=str(form.get("text", "")),
             answers=_answer_payload(form),
             external_id=str(form.get("external_id", "")).strip() or None,
-            kind=str(form.get("kind", "single")),
+            kind=_kind_from_form(form),
             category=str(form.get("category", "")).strip() or None,
             tags=[t.strip() for t in str(form.get("tags", "")).replace(";", ",").split(",") if t.strip()],
             difficulty=int(form.get("difficulty", 1) or 1),

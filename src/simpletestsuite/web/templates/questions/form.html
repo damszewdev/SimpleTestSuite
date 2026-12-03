@@ -6,7 +6,7 @@
   {% set answers = [{'text': '', 'is_correct': false}, {'text': '', 'is_correct': false}, {'text': '', 'is_correct': false}, {'text': '', 'is_correct': false}] %}
 {% endif %}
 {% set tags_value = form.get('tags', '') %}
-{% if tags_value is not string %}{% set tags_value = tags_value|join(', ') %}{% endif %}
+{% if tags_value is not string %}{% set tags_value = tags_value|join(',') %}{% endif %}
 
 <section class="page-head">
   <div>
@@ -26,21 +26,26 @@
     <p class="hint">Przykład: <code>Ile to $2+2$?</code></p>
   </div>
 
-  <div class="grid three">
-    <div class="field">
-      <label for="kind">Rodzaj odpowiedzi</label>
-      <select id="kind" name="kind">
-        <option value="single" {{ 'selected' if form.get('kind', 'single') == 'single' else '' }}>Jedna poprawna odpowiedź</option>
-        <option value="multiple" {{ 'selected' if form.get('kind') == 'multiple' else '' }}>Kilka poprawnych odpowiedzi</option>
-      </select>
+  <div class="grid two">
+    <div class="tag-field" data-tag-field data-tag-single="true">
+      <label>Dział</label>
+      <div class="tag-list" data-tag-list></div>
+      <div class="tag-add">
+        <input type="text" data-tag-text placeholder="np. matematyka" autocomplete="off">
+        <button class="btn small primary" type="button" data-tag-add aria-label="Dodaj dział">+</button>
+      </div>
+      <input type="hidden" name="category" value="{{ form.get('category', '') }}">
+      <p class="hint">Jeden dział. Dodaj plusem, usuń krzyżykiem.</p>
     </div>
-    <div class="field">
-      <label for="category">Dział</label>
-      <input id="category" name="category" value="{{ form.get('category', '') }}" placeholder="matematyka">
-    </div>
-    <div class="field">
-      <label for="tags">Tematy</label>
-      <input id="tags" name="tags" value="{{ tags_value }}" placeholder="algebra, pochodne">
+    <div class="tag-field" data-tag-field>
+      <label>Tematy</label>
+      <div class="tag-list" data-tag-list></div>
+      <div class="tag-add">
+        <input type="text" data-tag-text placeholder="np. pochodne" autocomplete="off">
+        <button class="btn small primary" type="button" data-tag-add aria-label="Dodaj temat">+</button>
+      </div>
+      <input type="hidden" name="tags" value="{{ tags_value }}">
+      <p class="hint">Dodawaj tematy pojedynczo plusem; usuń krzyżykiem.</p>
     </div>
   </div>
 
@@ -54,14 +59,15 @@
       <input id="points" type="number" name="points" min="0" step="0.25" value="{{ form.get('points', 1) }}">
     </div>
     <div class="field">
-      <label for="external_id">Numer pytania</label>
-      <input id="external_id" name="external_id" value="{{ form.get('external_id') or '' }}" placeholder="opcjonalnie">
+      <label for="external_id">Kod pytania</label>
+      <input id="external_id" name="external_id" value="{{ form.get('external_id') or '' }}" placeholder="np. MAT-001">
+      <p class="hint">Opcjonalny identyfikator pytania; nie jest numerem indeksu.</p>
     </div>
   </div>
 
   <fieldset class="answers">
     <legend>Odpowiedzi</legend>
-    <p class="hint">Zaznacz poprawne odpowiedzi. Przy jednej poprawnej zaznacz dokładnie jedną.</p>
+    <p class="hint">Zaznacz wszystkie poprawne odpowiedzi. Jedna zaznaczona = pytanie jednokrotnego wyboru, kilka = wielokrotnego.</p>
     <div id="answer-rows">
       {% for answer in answers %}
       <div class="answer-row">

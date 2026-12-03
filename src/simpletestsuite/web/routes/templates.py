@@ -79,6 +79,8 @@ def layout_from_form(form) -> Layout:
             marker_size_mm=float(form.get("marker_size_mm", 10) or 10),
             show_name=_checked(form, "sheet_show_name", True),
             show_code=_checked(form, "sheet_show_code", True),
+            student_id_digits=int(form.get("student_id_digits", 0) or 0),
+            group_digits=int(form.get("group_digits", 0) or 0),
             title=str(form.get("answer_title", "Arkusz odpowiedzi")),
         ),
         FooterBlock(text=str(form.get("footer_text", "{exam_title} · strona {page}"))),
@@ -133,6 +135,8 @@ def _layout_values(layout: Layout) -> dict:
         "marker_size_mm": getattr(sheet, "marker_size_mm", 10),
         "sheet_show_name": getattr(sheet, "show_name", True),
         "sheet_show_code": getattr(sheet, "show_code", True),
+        "student_id_digits": getattr(sheet, "student_id_digits", 0),
+        "group_digits": getattr(sheet, "group_digits", 0),
         "answer_title": getattr(sheet, "title", "Arkusz odpowiedzi"),
         "footer_text": getattr(footer, "text", "{exam_title} · strona {page}"),
     }

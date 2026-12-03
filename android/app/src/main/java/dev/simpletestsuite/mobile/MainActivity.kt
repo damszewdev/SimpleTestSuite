@@ -70,8 +70,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SimpleTestSuiteTheme {
-                ScannerRoot()
+            val context = LocalContext.current
+            val prefs = remember { ThemePrefs(context) }
+            var dark by remember { mutableStateOf(prefs.dark) }
+            SimpleTestSuiteTheme(darkTheme = dark, dynamicColor = false) {
+                ScannerRoot(
+                    darkMode = dark,
+                    onToggleTheme = {
+                        dark = !dark
+                        prefs.dark = dark
+                    }
+                )
             }
         }
     }
@@ -79,7 +88,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScannerRoot() {
+fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val keyStore = remember { KeyStore(context) }
@@ -146,11 +155,29 @@ fun ScannerRoot() {
                     return@launch
                 }
                 val report = Grader.grade(copy, page.answers, activeKey.negativePoints)
+                var studentName = copy.student
+                var groupName = copy.group
+                var externalId = copy.externalId
+                if (studentName.isBlank() && page.studentId != null) {
+                    val match = activeKey.students.firstOrNull {
+                        normalizeDigits(it.externalId) == normalizeDigits(page.studentId)
+                    }
+                    if (match != null) {
+                        studentName = match.name
+                        groupName = match.group
+                        externalId = match.externalId
+                    } else {
+                        studentName = "ID ${page.studentId}"
+                    }
+                }
+                if (groupName.isBlank() && page.group != null) {
+                    groupName = page.group
+                }
                 val result = ScanResult(
                     code = copy.code,
-                    student = copy.student,
-                    group = copy.group,
-                    externalId = copy.externalId,
+                    student = studentName,
+                    group = groupName,
+                    externalId = externalId,
                     score = report.score,
                     maxScore = report.maxScore,
                     answers = page.answers,
@@ -244,6 +271,11 @@ fun ScannerRoot() {
                 navigationIcon = {
                     if (screen !is Screen.Home) {
                         TextButton(onClick = { back() }) { Text("Wróć") }
+                    }
+                },
+                actions = {
+                    TextButton(onClick = onToggleTheme) {
+                        Text(if (darkMode) "Jasny" else "Ciemny")
                     }
                 }
             )
@@ -763,6 +795,12 @@ private fun CountTile(label: String, value: Int, modifier: Modifier = Modifier) 
             )
         }
     }
+}
+
+private fun normalizeDigits(value: String): String {
+    val digits = value.filter { it.isDigit() }
+    if (digits.isEmpty()) return ""
+    return digits.trimStart('0').ifBlank { "0" }
 }
 
 private fun formatScore(value: Double): String =

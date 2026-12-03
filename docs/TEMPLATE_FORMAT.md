@@ -6,9 +6,10 @@ A template is a JSON document validated by the Pydantic models in
 coordinates that OMR will sample.
 
 Status: validation, rendering, geometry, database storage and the visual editor
-are implemented. Built-in templates are seeded from
+are implemented. Seven built-in layouts are seeded from
 `src/simpletestsuite/builtin_templates/` on `sts init` and when the web app
-starts. The editor is at `/templates/{id}/editor`; it edits the common knobs and
+starts: Domyślny, Anonimowy, Klasyczny, Nowoczesny, Kompakt, Egzaminacyjny and
+Kolorowy. The editor is at `/templates/{id}/editor`; it edits the common knobs and
 saves a full layout document. There is no template import/export UI yet, but
 templates can be duplicated from the list page.
 
@@ -26,6 +27,25 @@ templates can be duplicated from the list page.
 Parsing entry points: `parse_layout(dict | str)` and `Layout.model_validate`.
 Validation failures raise Pydantic `ValidationError`; geometry failures raise
 `LayoutError`.
+
+## Index and group grids
+
+`AnswerSheetBlock` can print two OMR digit grids on the answer sheet:
+
+```json
+{
+  "type": "answer_sheet",
+  "student_id_digits": 6,
+  "group_digits": 2
+}
+```
+
+`student_id_digits` is 0–10 and `group_digits` is 0–4. Each position has ten
+bubbles (0–9); `answer_sheet_geometry` returns their millimetre coordinates
+under `geometry.identity.student_id` and `geometry.identity.group`. The desktop
+reader and the Android app sample those bubbles and match the digits to
+`Student.external_id` (leading zeros are ignored). The editor exposes both
+fields under **Arkusz odpowiedzi**.
 
 ## Raw Typst override
 

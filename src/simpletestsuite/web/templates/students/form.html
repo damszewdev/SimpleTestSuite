@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Edytuj ucznia' if student else 'Nowy uczeń' }} · {{ app_name }}{% endblock %}
 {% block content %}
+{% set levels = group_levels or ['', '', '', ''] %}
 <section class="page-head">
   <div>
     <p class="eyebrow">Lista uczniów</p>
@@ -25,14 +26,33 @@
   </div>
   <div class="grid two">
     <div class="field">
-      <label for="external_id">Numer pytania</label>
-      <input id="external_id" name="external_id" value="{{ form.get('external_id') or '' }}" placeholder="S001">
-    </div>
-    <div class="field">
-      <label for="group_name">Grupa</label>
-      <input id="group_name" name="group_name" value="{{ form.get('group_name') or '' }}" placeholder="1A">
+      <label for="external_id">Numer indeksu</label>
+      <input id="external_id" name="external_id" value="{{ form.get('external_id') or '' }}" placeholder="np. 123456">
+      <p class="hint">Używany do dopasowania CSV i do odczytu z arkusza anonimowego.</p>
     </div>
   </div>
+  <fieldset class="group-levels">
+    <legend>Grupy hierarchiczne</legend>
+    <p class="hint">Wypełnij tylko potrzebne poziomy. Puste poziomy są pomijane; ścieżka powstaje od lewej do prawej.</p>
+    <div class="grid two">
+      <div class="field">
+        <label for="group_level_1">Zakres lat studiów</label>
+        <input id="group_level_1" name="group_level_1" value="{{ form.get('group_level_1', levels[0]) }}" placeholder="np. Rok 1–3">
+      </div>
+      <div class="field">
+        <label for="group_level_2">Grupa wykładowa</label>
+        <input id="group_level_2" name="group_level_2" value="{{ form.get('group_level_2', levels[1]) }}" placeholder="np. Wykład A">
+      </div>
+      <div class="field">
+        <label for="group_level_3">Grupa ćwiczeniowa</label>
+        <input id="group_level_3" name="group_level_3" value="{{ form.get('group_level_3', levels[2]) }}" placeholder="np. Ćwiczenia 1">
+      </div>
+      <div class="field">
+        <label for="group_level_4">Grupa kliniczna</label>
+        <input id="group_level_4" name="group_level_4" value="{{ form.get('group_level_4', levels[3]) }}" placeholder="np. Klinika X">
+      </div>
+    </div>
+  </fieldset>
   <div class="field">
     <label for="email">E-mail</label>
     <input id="email" type="email" name="email" value="{{ form.get('email') or '' }}" placeholder="opcjonalnie">

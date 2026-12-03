@@ -5,6 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("sts-theme");
+        if (saved === "dark" || saved === "light") {
+          document.documentElement.dataset.theme = saved;
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          document.documentElement.dataset.theme = "dark";
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   {% set path = request.url.path %}
@@ -14,6 +26,7 @@
         <span class="brand-mark">ST</span>
         <span class="brand-name">SimpleTestSuite</span>
       </a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Przełącz tryb ciemny" title="Tryb ciemny">◐</button>
       <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav">Menu</button>
       <nav class="nav" id="main-nav" aria-label="Menu główne">
         <a class="{{ 'active' if path == '/' else '' }}" href="/">Start</a>
@@ -36,7 +49,7 @@
   </main>
 
   <footer class="footer">
-    <span>SimpleTestSuite 0.7.0</span>
+    <span>SimpleTestSuite 0.8.0</span>
     <span>Działa lokalnie · SQLite · Typst · OpenCV</span>
   </footer>
   <script src="{{ url_for('static', path='app.js') }}"></script>

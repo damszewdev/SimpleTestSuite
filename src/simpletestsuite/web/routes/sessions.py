@@ -36,7 +36,7 @@ from ...services.sessions import (
     render_session,
     session_geometry,
 )
-from ...services.students import list_students
+from ...services.students import group_options, list_students
 from ..deps import get_db
 from ..errors import friendly_error
 from ..templating import flash_redirect, render
@@ -56,7 +56,7 @@ def session_new(request: Request, exam_id: int | None = None, db: Session = Depe
         "sessions/form.html",
         exams=list_exams(db),
         students=list_students(db, active_only=True),
-        groups=sorted({s.group_name for s in list_students(db, active_only=True) if s.group_name}),
+        groups=group_options(db),
         selected_exam=exam_id,
         today=date.today().isoformat(),
         error=None,
@@ -75,6 +75,7 @@ async def session_create(request: Request, db: Session = Depends(get_db)):
             name=str(form.get("name", "")),
             group_name=str(form.get("group_name", "")).strip() or None,
             session_date=session_date,
+            anonymous_count=int(form.get("anonymous_count", 0) or 0) or None,
             notes=str(form.get("notes", "")).strip() or None,
         )
         db.commit()
@@ -85,7 +86,7 @@ async def session_create(request: Request, db: Session = Depends(get_db)):
             "sessions/form.html",
             exams=list_exams(db),
             students=list_students(db, active_only=True),
-            groups=sorted({s.group_name for s in list_students(db, active_only=True) if s.group_name}),
+            groups=group_options(db),
             selected_exam=int(form.get("exam_id", 0) or 0),
             today=date.today().isoformat(),
             error=friendly_error(exc),
@@ -231,10 +232,24 @@ def session_mobile_key(
             "Najpierw zrób PDF, żeby powstały klucze arkuszy.",
             "bad",
         )
+    roster = list_students(
+        db,
+        group=exam_session.group_name or None,
+        active_only=True,
+    )
     payload = {
         "format": "simpletestsuite.mobile-key",
         "version": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "students": [
+            {
+                "external_id": student.external_id,
+                "name": student.full_name,
+                "group": student.group_name,
+            }
+            for student in roster
+            if student.external_id
+        ],
         "exam": {
             "title": exam_session.exam.title if exam_session.exam else None,
             "negative_points": (
@@ -445,11 +460,19 @@ def _results_csv(session) -> str:
     )
     for copy in session.copies:
         student = copy.student
+        identity_scan = next(
+            (
+                scan
+                for scan in sorted(copy.scans, key=lambda item: item.id or 0, reverse=True)
+                if scan.student_id or scan.group_name
+            ),
+            None,
+        )
         writer.writerow(
             [
                 student.full_name if student else "",
-                student.external_id if student else "",
-                student.group_name if student else "",
+                student.external_id if student else (identity_scan.student_id if identity_scan else ""),
+                student.group_name if student else (identity_scan.group_name if identity_scan else ""),
                 copy.code,
                 copy.status,
                 copy.result.score if copy.result else "",

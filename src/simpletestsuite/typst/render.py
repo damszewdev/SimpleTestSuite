@@ -87,7 +87,7 @@ def _student_block(block: StudentInfoBlock, meta: dict[str, str]) -> str:
     fields = {
         "name": ("Imię i nazwisko", "#eval(c.student_name, mode: \"markup\")"),
         "group": ("Grupa", "#eval(c.group, mode: \"markup\")"),
-        "student_id": ("ID studenta", "#eval(c.student_id, mode: \"markup\")"),
+        "student_id": ("Numer indeksu", "#eval(c.student_id, mode: \"markup\")"),
         "code": ("Kod", "#c.code"),
         "date": ("Data", _markup(meta.get("date", ""))),
         "signature": ("Podpis", ""),
@@ -182,21 +182,50 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
         )
     header = geometry["header"]
     qr = geometry["qr"]
+    header_bits: list[str] = []
+    if block.show_name:
+        header_bits.extend(
+            [
+                '#eval(c.student_name, mode: "markup")',
+                '#if c.group != "" [· grupa #eval(c.group, mode: "markup")]',
+                '#if c.student_id != "" [· nr indeksu: #eval(c.student_id, mode: "markup")]',
+            ]
+        )
+    header_bits.append("· wersja #(c.variant + 1)")
+    if block.show_code:
+        header_bits.append('#if c.code != "" [· #c.code]')
     parts.append(
         f"#place(dx: {header['x_mm']:.3f}mm, dy: {header['y_mm']:.3f}mm)["
         f"#text(size: 12pt, weight: \"bold\")[{_markup(block.title)}]"
         "#linebreak()#text(size: 8pt, fill: luma(80))["
-        "#eval(c.student_name, mode: \"markup\")"
-        " #if c.group != \"\" [· grupa #eval(c.group, mode: \"markup\")]"
-        " #if c.student_id != \"\" [· ID: #eval(c.student_id, mode: \"markup\")]"
-        " · wersja #(c.variant + 1)"
-        " #if c.code != \"\" [· #c.code]"
-        "]]"
+        + " ".join(header_bits)
+        + "]]"
     )
     parts.append(
         f"#place(dx: {qr['x_mm']:.3f}mm, dy: {qr['y_mm']:.3f}mm)["
         f"#image(\"qr/\" + c.code + \".png\", width: {qr['size_mm']:.3f}mm)]"
     )
+    for field in (geometry.get("identity") or {}).values():
+        if int(field.get("digits", 0)) <= 0:
+            continue
+        parts.append(
+            f"#place(dx: {field['label_x_mm']:.3f}mm, dy: {field['label_y_mm']:.3f}mm)["
+            f"#text(size: 7pt, weight: \"bold\")[{_markup(field['label'])}]]"
+        )
+        for position in range(int(field["digits"])):
+            x = field["x_mm"] + position * field["column_gap_mm"] - 1.5
+            parts.append(
+                f"#place(dx: {x:.3f}mm, dy: {field['header_y_mm']:.3f}mm)["
+                f"#text(size: 6pt, fill: luma(90))[{position + 1}]]"
+            )
+        for bubble in field["bubbles"]:
+            x = bubble["x_mm"] - bubble["radius_mm"]
+            y = bubble["y_mm"] - bubble["radius_mm"]
+            parts.append(
+                f"#place(dx: {x:.3f}mm, dy: {y:.3f}mm)["
+                f"#circle(radius: {bubble['radius_mm']:.3f}mm, stroke: 0.5pt + rgb({_lit(accent)}))"
+                f"#place(center + horizon)[#text(size: 4pt, fill: luma(40))[{bubble['digit']}]]]"
+            )
     for label in geometry["labels"]:
         parts.append(
             f"#place(dx: {label['x_mm']:.3f}mm, dy: {label['y_mm']:.3f}mm)["
@@ -247,7 +276,7 @@ def build_copy_specs(exam, session, copies: Iterable) -> tuple[list[CopySpec], i
                     "number": number,
                     "question_id": link.question_id,
                     "text": link.question.text,
-                    "points": float(link.effective_points),
+                    "points": 1.0 if exam.force_unit_points else float(link.effective_points),
                     "options": [
                         {
                             "letter": chr(ord("A") + i) if i < 26 else str(i + 1),
@@ -261,7 +290,7 @@ def build_copy_specs(exam, session, copies: Iterable) -> tuple[list[CopySpec], i
                 {
                     "number": number,
                     "question_id": link.question_id,
-                    "points": float(link.effective_points),
+                    "points": 1.0 if exam.force_unit_points else float(link.effective_points),
                     "correct": correct,
                     "option_count": len(answers),
                     "original_positions": [a.position for a in answers],

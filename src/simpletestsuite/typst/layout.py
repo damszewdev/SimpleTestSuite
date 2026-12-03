@@ -107,6 +107,8 @@ class AnswerSheetBlock(_Model):
     marker_size_mm: float = Field(default=10.0, ge=6.0, le=20.0)
     show_name: bool = True
     show_code: bool = True
+    student_id_digits: int = Field(default=0, ge=0, le=10)
+    group_digits: int = Field(default=0, ge=0, le=4)
     title: str = "Arkusz odpowiedzi"
 
 
@@ -208,7 +210,7 @@ def answer_sheet_geometry(
     m = sheet.margin_mm
     s = sheet.marker_size_mm
     r = sheet.bubble_radius_mm
-    header_h = 20.0 if (sheet.show_name or sheet.show_code) else 4.0
+    header_h = 20.0 if (sheet.show_name or sheet.show_code or sheet.student_id_digits or sheet.group_digits) else 4.0
 
     markers = [
         {"id": 0, "x_mm": _r(m + s / 2), "y_mm": _r(m + s / 2), "size_mm": s},
@@ -219,10 +221,62 @@ def answer_sheet_geometry(
 
     left = m + s + 5.0
     right = page_w - m - s - 5.0
-    top = m + s + 6.0 + header_h
+    base_top = m + s + 6.0 + header_h
+    top = base_top
     bottom = page_h - m - s - 6.0
     if right <= left or bottom <= top:
         raise LayoutError("answer sheet margins leave no room for the grid")
+
+    identity: dict[str, dict] = {}
+    id_digits = sheet.student_id_digits
+    group_digits = sheet.group_digits
+    if id_digits or group_digits:
+        column_gap = 7.0
+        row_gap = 2.4
+        digit_radius = 1.2
+        identity_label_width = 30.0
+        bubble_y0 = base_top + 7.0
+
+        def digit_field(name: str, label: str, x: float, digits: int) -> dict:
+            entries = []
+            for position in range(digits):
+                for digit in range(10):
+                    entries.append(
+                        {
+                            "field": name,
+                            "position": position,
+                            "digit": digit,
+                            "x_mm": _r(x + position * column_gap),
+                            "y_mm": _r(bubble_y0 + digit * row_gap),
+                            "radius_mm": digit_radius,
+                        }
+                    )
+            return {
+                "label": label,
+                "digits": digits,
+                "x_mm": _r(x),
+                "y_mm": _r(bubble_y0),
+                "column_gap_mm": column_gap,
+                "row_gap_mm": row_gap,
+                "radius_mm": digit_radius,
+                "label_x_mm": _r(left if name == "student_id" else x),
+                "label_y_mm": _r(base_top),
+                "header_y_mm": _r(base_top + 3.8),
+                "bubbles": entries,
+            }
+
+        student_x = left + identity_label_width
+        identity["student_id"] = digit_field(
+            "student_id", "Numer indeksu", student_x, id_digits
+        )
+        group_x = student_x + max(id_digits, 1) * column_gap + 14.0
+        identity["group"] = digit_field("group", "Grupa", group_x, group_digits)
+        if group_x + max(group_digits, 1) * column_gap > right:
+            raise LayoutError(
+                "answer sheet is too narrow for the index/group digit grids; "
+                "reduce the number of digits or use a larger page"
+            )
+        top = bubble_y0 + 9 * row_gap + 6.0
 
     rows = ceil(question_count / sheet.columns)
     grid_height = rows * sheet.row_gap_mm
@@ -285,6 +339,7 @@ def answer_sheet_geometry(
         "markers": markers,
         "bubbles": bubbles,
         "labels": labels,
+        "identity": identity,
         "qr": qr,
         "header": header,
         "grid": {

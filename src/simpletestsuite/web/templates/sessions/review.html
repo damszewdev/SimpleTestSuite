@@ -7,8 +7,8 @@
     <h1>{{ copy.student.full_name if copy.student else "Anonimowy arkusz" }}</h1>
     <p class="lede">
       <code>{{ copy.code }}</code>
-      {% if copy.student and copy.student.external_id %}· ID: {{ copy.student.external_id }}{% endif %}
-      {% if copy.student and copy.student.group_name %}· {{ copy.student.group_name }}{% endif %}
+      {% if copy.student and copy.student.external_id %}· ID: {{ copy.student.external_id }}{% elif scan and scan.student_id %}· ID: {{ scan.student_id }}{% endif %}
+      {% if copy.student and copy.student.group_name %}· {{ copy.student.group_name }}{% elif scan and scan.group_name %}· {{ scan.group_name }}{% endif %}
       · <span class="badge {{ copy.status }}">{{ status_label(copy.status) }}</span>
       {% if copy.result and copy.result.manual %}<span class="badge warning">ręcznie</span>{% endif %}
     </p>
@@ -33,6 +33,8 @@
         <dt>Plik</dt><dd>{{ scan.filename }}</dd>
         <dt>Stan</dt><dd><span class="badge {{ scan.status }}">{{ status_label(scan.status) }}</span></dd>
         <dt>Informacja</dt><dd>{{ scan.message or "—" }}</dd>
+        <dt>Numer indeksu</dt><dd>{{ scan.student_id or "—" }}</dd>
+        <dt>Numer grupy</dt><dd>{{ scan.group_name or "—" }}</dd>
       </dl>
     {% else %}
       <div class="empty-state">

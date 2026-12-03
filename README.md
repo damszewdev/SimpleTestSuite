@@ -9,7 +9,7 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.7.0 alpha**. Linux desktop and standalone Android scanner. Polish web UI. Local Python builds and a portable AppImage.
+> Status: **0.8.0 alpha**. Linux desktop and standalone Android scanner. Polish web UI. Local Python builds and a portable AppImage.
 > The core workflow works end to end; accounts, migrations and Windows/macOS
 > packaging are not there yet.
 
@@ -18,27 +18,33 @@ the sheets it prints.
 
 ## What works
 
-- **Question bank** — Typst markup, single or multiple correct answers,
-  categories, tags, difficulty, points, explanations, CSV import/export.
-- **Student roster** — groups, external IDs, CSV import/export.
-- **Typst templates** — JSON layout model, built-in `Default` template, and a
-  simple visual editor with live test-page and answer-sheet previews.
-- **Exams and sessions** — pick questions, shuffle questions/answers, print
-  variants, create one copy per student, deterministic seeds. Wrong answers
-  deduct `negative_points`; the total is floored at zero.
+- **Question bank** — Typst markup, single or multiple correct answers derived
+  from the marked options, category and topic pills, difficulty, points,
+  explanations, CSV import/export.
+- **Student roster** — hierarchical groups (year → lecture → exercise →
+  clinical), index numbers, CSV import/export.
+- **Typst templates** — seven built-in looks, a JSON layout model, and an editor
+  whose test and answer-sheet previews refresh automatically while you type.
+- **Exams and sessions** — search/filter questions by category and topic, pick
+  X random questions, shuffle questions/answers, print variants, create one copy
+  per student, deterministic seeds. Optional “1 question = 1 point” override.
+  Wrong answers deduct `negative_points`; the total is floored at zero.
 - **Printable PDFs** — per-copy QR code, four ArUco corner markers, absolute
   millimetre bubble geometry.
 - **OMR** — reads PDFs or phone photos, corrects perspective with the ArUco
   markers, decodes the copy QR, samples the bubbles, and grades against the
   per-copy answer key.
-- **Group sets** — one answer order per class group, evenly assigned variants,
-  anonymous question cards and named answer sheets with student ID and group.
+- **Group sets** — hierarchical groups, one answer version per selected group
+  (including its subgroups), anonymous question cards, and anonymous answer
+  sheets where OpenCV reads the filled index and group number.
 - **Scan review** — every answer-sheet page that was read is stored as a warped
   image beside its detected answers; a teacher can correct marks manually and
   the correction is audited.
-- **Results** — per-question breakdown, CSV export, re-grading, and retakes with
-  fresh copy codes.
+- **Results** — per-question breakdown, CSV export with index/group fallback for
+  anonymous sheets, re-grading, and retakes with fresh copy codes.
 - **Local data** — one SQLite file, backup and restore from the UI or CLI.
+- **Dark mode** — a persisted light/dark switch in the web UI and in the Android
+  app.
 - **Tauri desktop app** — a native window around the local UI, with a bundled
   Python backend, native file pickers and xdg-open for PDFs.
 - **Portable AppImage** — Python, Typst, OpenCV, templates and web assets in one
@@ -68,7 +74,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 
-sts init          # create the database and built-in template
+sts init          # create the database and built-in templates
 sts demo          # optional: 20 questions, 8 students, one ready session
 sts serve --open  # http://127.0.0.1:8766/
 ```
@@ -79,12 +85,17 @@ The server binds to loopback by default. All state lives under
 ### First real workflow
 
 1. **Questions** → add or import a CSV.
-2. **Students** → add a group, or import `external_id,first_name,last_name,email,group`.
-3. **Exams** → choose questions, a template, variants and shuffle settings.
-4. **Sessions** → create a session for a group; one copy per active student.
-5. **Build PDF** → download `session-<id>.pdf` and print it.  In group mode,
-   `Karty pytań` are anonymous and `Arkusze odpowiedzi` are named.
-6. **Scan** → upload a PDF or a photo of each answer sheet.
+2. **Students** → fill the four group levels (year → lecture → exercise →
+   clinical), or import `external_id,first_name,last_name,email,group`.
+3. **Exams** → filter by category/topic, pick random questions if you want, choose
+   a template, variants and shuffle settings. You can force 1 point per question.
+4. **Sessions** → create a session for a group (subgroups are included); one copy
+   per active student. Set “anonymous sheets” to print N sheets where students
+   fill their index and group number.
+5. **Build PDF** → download `session-<id>.pdf` and print it. Separate question
+   cards are anonymous; answer sheets can be named or anonymous.
+6. **Scan** → upload a PDF or a photo of each answer sheet. OpenCV reads the QR,
+   answers and, on anonymous sheets, the filled index/group digits.
 7. **Results** → review scores and per-question marks, open a copy to inspect the
    warped scan and correct marks, then export CSV.
 8. **Retake** → duplicate the session; new codes and seeds are generated.
@@ -183,21 +194,21 @@ the desktop server:
 2. Transfer the file to the phone (cable, cloud drive or e-mail) and import it
    in the app.
 3. Scan sheets with the camera. OpenCV runs on the phone: it finds the four
-   ArUco markers, warps the photo, reads the QR copy code and samples the answer
-   bubbles.
+   ArUco markers, warps the photo, reads the QR copy code, samples the answer
+   bubbles and, for anonymous sheets, reads the filled index and group digits.
 4. The app grades the sheet locally, keeps the results and exports a CSV file
    through the Android file picker.
 
 The app also has a live camera preview with a sheet frame, torch, front/back
-switch and tap-to-focus, a gallery fallback, overwrite protection for a sheet
-scanned twice, per-question details and a missing-sheets list. Everything works
-offline.
+switch and tap-to-focus, a dark-mode switch, a gallery fallback, overwrite
+protection for a sheet scanned twice, per-question details and a missing-sheets
+list. Everything works offline.
 
 Build the debug APK with Podman/Docker (no Android Studio needed):
 
 ```sh
 ./scripts/build-android-apk.sh
-# dist-android/SimpleTestSuite-0.7.0-debug.apk
+# dist-android/SimpleTestSuite-0.8.0-debug.apk
 ```
 
 Or open `android/` in Android Studio and run the `app` configuration. The

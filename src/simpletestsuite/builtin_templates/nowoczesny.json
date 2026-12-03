@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "page": {"size": "a4", "orientation": "portrait", "margin_mm": 15},
+  "theme": {"font": "Liberation Sans", "font_size_pt": 10, "accent": "#0f766e", "show_borders": true},
+  "blocks": [
+    {"type": "header", "title": "{exam_title}", "subtitle": "{session_name} · {date}", "align": "left", "show_rule": true},
+    {"type": "student_info", "fields": ["name", "group", "student_id", "code"], "style": "box", "columns": 2},
+    {"type": "instructions", "title": "Zasady", "text": "Jedna odpowiedź może być wielokrotna. Zamaluj wszystkie poprawne kółka. Brak odpowiedzi nie daje punktów."},
+    {"type": "questions", "columns": 1, "show_points": true, "show_option_letters": true, "spacing_mm": 3.5},
+    {"type": "page_break"},
+    {"type": "answer_sheet", "columns": 4, "bubble_radius_mm": 1.8, "bubble_gap_mm": 7.5, "row_gap_mm": 8.5, "margin_mm": 12, "marker_size_mm": 10, "show_name": true, "show_code": true, "title": "Karta odpowiedzi"},
+    {"type": "footer", "text": "{session_name} · {date} · strona {page}"}
+  ]
+}

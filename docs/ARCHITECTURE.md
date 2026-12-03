@@ -24,7 +24,7 @@ FastAPI app (web/app.py)
         |       |
         |       +--> SQLAlchemy 2 --> SQLite
         |       +--> typst wheel  --> PDF
-        |       +--> OpenCV       --> ArUco + bubble sampling
+        |       +--> OpenCV       --> ArUco + bubble + index sampling
         |       +--> segno        --> copy QR
         |
         +--> data_dir/
@@ -36,7 +36,9 @@ FastAPI app (web/app.py)
 No queue, container, remote service or authentication. The server binds to
 `127.0.0.1` by default. The Android app is offline: the desktop exports a JSON
 key (`/sessions/{id}/mobile-key.json`), the phone imports it and runs OMR,
-grading and CSV export on device. No photo ever leaves the phone.
+grading and CSV export on device. No photo ever leaves the phone. Anonymous
+answer sheets use printed index/group digit grids; the desktop reader and the
+Android key both carry that geometry.
 
 ## Repository layout
 
@@ -49,7 +51,7 @@ src/simpletestsuite/
   cli.py             sts entry point
   services/
     questions.py     question CRUD + validation
-    students.py      roster CRUD
+    students.py      roster CRUD, hierarchical group paths
     imports.py       CSV import/export + ImportReport
     exams.py         exam CRUD, ordered questions
     sessions.py      copies, build, grade
@@ -237,7 +239,7 @@ records error rows for failed single pages, and matches codes to copies.
 | `/templates` | list, duplicate, visual editor, live preview |
 | `/exams` | question picker, shuffle/variant settings |
 | `/sessions` | create, build PDF, scan upload, results, CSV, copy review, manual answers, retake |
-| `/settings` | paths, SQLite backup/restore, demo data, Android scanner info |
+| `/settings` | paths, SQLite backup/restore, demo data, Android scanner info, dark mode |
 | `/api` | health, sessions, questions, results, multipart scan (scripts) |
 
 All mutating routes call the services layer and commit or roll back per request.

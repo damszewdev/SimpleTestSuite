@@ -27,8 +27,13 @@
     {% set grades = copy.result.details.get('questions', []) if copy.result else [] %}
     <tr id="copy-{{ copy.id }}">
       <td>
+        {% set identity = copy.identity_scan %}
         <strong>{{ copy.student.full_name if copy.student else "Anonim" }}</strong>
-        <div class="muted small-text">{{ copy.student.group_name if copy.student and copy.student.group_name else "—" }}</div>
+        <div class="muted small-text">
+          {% if copy.student and copy.student.external_id %}ID: {{ copy.student.external_id }}{% elif identity and identity.student_id %}ID: {{ identity.student_id }}{% endif %}
+          {% if copy.student and copy.student.group_name %} · {{ copy.student.group_name }}{% elif identity and identity.group_name %} · {{ identity.group_name }}{% endif %}
+          {% if not copy.student and not identity %}—{% endif %}
+        </div>
       </td>
       <td><code>{{ copy.code }}</code></td>
       <td>

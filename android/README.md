@@ -20,6 +20,8 @@ offline. It does not connect to the desktop server.
 - Gallery fallback when camera permission is denied.
 - On-device OMR: ArUco marker detection, perspective warp, QR decoding, Otsu
   threshold and bubble fill ratios.
+- Anonymous sheets: reads the filled index number and group digits, then matches
+  the index against the student roster in the key.
 - Per-copy answer keys, multi-select questions, negative points, blank/invalid
   answers.
 - One result per copy code; scanning the same sheet again asks before
@@ -27,6 +29,7 @@ offline. It does not connect to the desktop server.
 - Results screen with score, percentage, per-question details and a list of
   sheets that have not been scanned.
 - CSV export with a UTF-8 BOM for Excel, including per-question answers.
+- Manual light/dark mode switch.
 - No network permission at all.
 
 ## Key file
@@ -35,8 +38,9 @@ The desktop export contains:
 
 - exam and session metadata, negative points,
 - the answer-sheet geometry in millimetres (page, four markers, bubbles,
-  labels),
-- every copy with its code, student, group, external ID and answer key.
+  labels, optional index/group digit grids),
+- every copy with its code, student, group, external ID and answer key,
+- the student roster used to resolve an anonymous sheet's index number.
 
 The app validates the file before replacing the current key. Importing a new key
 clears the old results after confirmation.
@@ -55,8 +59,8 @@ build-tools 35.0.0 and JDK 21.
 Output:
 
 ```text
-dist-android/SimpleTestSuite-0.7.0-debug.apk
-dist-android/SimpleTestSuite-0.7.0-debug.apk.sha256
+dist-android/SimpleTestSuite-0.8.0-debug.apk
+dist-android/SimpleTestSuite-0.8.0-debug.apk.sha256
 ```
 
 The script runs JVM unit tests (including the OpenCV OMR test), Android lint and
@@ -81,7 +85,7 @@ wrapper.
 ## Install on a phone
 
 ```sh
-adb install -r dist-android/SimpleTestSuite-0.7.0-debug.apk
+adb install -r dist-android/SimpleTestSuite-0.8.0-debug.apk
 ```
 
 The debug APK uses the committed public test key in `keystore/debug.keystore`.

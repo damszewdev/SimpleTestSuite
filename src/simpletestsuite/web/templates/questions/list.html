@@ -24,8 +24,14 @@
       <option value="{{ item }}" {{ 'selected' if item == category else '' }}>{{ item }}</option>
     {% endfor %}
   </select>
+  <select name="tag">
+    <option value="">Wszystkie tematy</option>
+    {% for item in topics %}
+      <option value="{{ item }}" {{ 'selected' if item == tag else '' }}>{{ item }}</option>
+    {% endfor %}
+  </select>
   <button class="btn" type="submit">Filtruj</button>
-  {% if q or category %}<a class="link" href="/questions">Wyczyść</a>{% endif %}
+  {% if q or category or tag %}<a class="link" href="/questions">Wyczyść</a>{% endif %}
 </form>
 
 {% if questions %}
@@ -41,7 +47,7 @@
         <a class="strong" href="/questions/{{ question.id }}/edit">{{ question.text|plain|truncate(90) }}</a>
         {% if question.kind == 'multiple' %}<span class="pill">wielokrotny</span>{% endif %}
       </td>
-      <td class="muted">{{ question.category or "—" }}</td>
+      <td>{% if question.category %}<span class="pill">{{ question.category }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
       <td>
         {% for tag in question.tags or [] %}<span class="pill">{{ tag }}</span>{% endfor %}
       </td>

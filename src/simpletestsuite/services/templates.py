@@ -111,6 +111,7 @@ def ensure_builtin_templates(session: Session) -> int:
     created = 0
     try:
         entries = resources.files(BUILTIN_PACKAGE).joinpath(BUILTIN_DIR).iterdir()
+        entries = sorted(entries, key=lambda entry: (entry.name != "default.json", entry.name))
     except (ModuleNotFoundError, FileNotFoundError):
         entries = []
     for entry in entries:

@@ -51,6 +51,7 @@ templates.env.globals["status_label"] = status_label
 FIELD_PL = {
     "name": "Imię i nazwisko",
     "group": "Grupa",
+    "student_id": "Numer indeksu",
     "code": "Kod",
     "date": "Data",
     "signature": "Podpis",

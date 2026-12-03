@@ -32,6 +32,32 @@ def _find_external(session: Session, external_id: str, exclude_id: int | None = 
     return session.scalar(stmt)
 
 
+GROUP_SEPARATOR = " / "
+
+
+def split_group(group_name: str | None) -> list[str]:
+    return [part.strip() for part in (group_name or "").split(GROUP_SEPARATOR) if part.strip()]
+
+
+def join_group(parts: list[str] | tuple[str, ...]) -> str | None:
+    cleaned = [str(part).strip() for part in parts if str(part).strip()]
+    return GROUP_SEPARATOR.join(cleaned) or None
+
+
+def group_options(session: Session, active_only: bool = True) -> list[str]:
+    """Every leaf group path plus its ancestors, for hierarchical selects."""
+
+    stmt = select(Student.group_name).where(Student.group_name.is_not(None))
+    if active_only:
+        stmt = stmt.where(Student.active.is_(True))
+    options: set[str] = set()
+    for path in session.scalars(stmt):
+        parts = split_group(path)
+        for index in range(1, len(parts) + 1):
+            options.add(GROUP_SEPARATOR.join(parts[:index]))
+    return sorted(options, key=str.casefold)
+
+
 def list_students(
     session: Session,
     query: str | None = None,
@@ -41,8 +67,13 @@ def list_students(
     stmt = select(Student).order_by(Student.id)
     if active_only:
         stmt = stmt.where(Student.active.is_(True))
-    if group is not None:
-        stmt = stmt.where(Student.group_name == group)
+    if group:
+        stmt = stmt.where(
+            or_(
+                Student.group_name == group,
+                Student.group_name.like(f"{group}{GROUP_SEPARATOR}%"),
+            )
+        )
     if query:
         pattern = f"%{query}%"
         stmt = stmt.where(

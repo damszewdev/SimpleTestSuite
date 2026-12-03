@@ -1,0 +1,1005 @@
+{
+  "format": "simpletestsuite.mobile-key",
+  "version": 1,
+  "generated_at": "2026-12-03T19:27:19.793583+00:00",
+  "students": [
+    {
+      "external_id": "123456",
+      "name": "Anna Indeks",
+      "group": "Rok 1 / Wykład A / Ćwiczenia 1"
+    }
+  ],
+  "exam": {
+    "title": "Anonimowy test",
+    "negative_points": 0.0
+  },
+  "session": {
+    "id": 3,
+    "name": "Anonimowy sprawdzian",
+    "date": "2026-12-03",
+    "group": "Rok 1"
+  },
+  "geometry": {
+    "page_mm": {
+      "width": 210.0,
+      "height": 297.0
+    },
+    "markers": [
+      {
+        "id": 0,
+        "x_mm": 17.0,
+        "y_mm": 17.0,
+        "size_mm": 10.0
+      },
+      {
+        "id": 1,
+        "x_mm": 193.0,
+        "y_mm": 17.0,
+        "size_mm": 10.0
+      },
+      {
+        "id": 2,
+        "x_mm": 193.0,
+        "y_mm": 280.0,
+        "size_mm": 10.0
+      },
+      {
+        "id": 3,
+        "x_mm": 17.0,
+        "y_mm": 280.0,
+        "size_mm": 10.0
+      }
+    ],
+    "bubbles": [
+      {
+        "question": 0,
+        "option": 0,
+        "x_mm": 37.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 0,
+        "option": 1,
+        "x_mm": 44.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 0,
+        "option": 2,
+        "x_mm": 51.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 0,
+        "option": 3,
+        "x_mm": 58.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 1,
+        "option": 0,
+        "x_mm": 76.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 1,
+        "option": 1,
+        "x_mm": 83.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 1,
+        "option": 2,
+        "x_mm": 90.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 1,
+        "option": 3,
+        "x_mm": 97.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 2,
+        "option": 0,
+        "x_mm": 115.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 2,
+        "option": 1,
+        "x_mm": 122.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 2,
+        "option": 2,
+        "x_mm": 129.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 2,
+        "option": 3,
+        "x_mm": 136.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "D"
+      },
+      {
+        "question": 3,
+        "option": 0,
+        "x_mm": 154.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "A"
+      },
+      {
+        "question": 3,
+        "option": 1,
+        "x_mm": 161.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "B"
+      },
+      {
+        "question": 3,
+        "option": 2,
+        "x_mm": 168.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "C"
+      },
+      {
+        "question": 3,
+        "option": 3,
+        "x_mm": 175.9,
+        "y_mm": 82.6,
+        "radius_mm": 1.9,
+        "label": "D"
+      }
+    ],
+    "labels": [
+      {
+        "x_mm": 27.0,
+        "y_mm": 82.6,
+        "text": "1",
+        "kind": "question"
+      },
+      {
+        "x_mm": 66.0,
+        "y_mm": 82.6,
+        "text": "2",
+        "kind": "question"
+      },
+      {
+        "x_mm": 105.0,
+        "y_mm": 82.6,
+        "text": "3",
+        "kind": "question"
+      },
+      {
+        "x_mm": 144.0,
+        "y_mm": 82.6,
+        "text": "4",
+        "kind": "question"
+      }
+    ],
+    "identity": {
+      "student_id": {
+        "label": "Numer indeksu",
+        "digits": 6,
+        "x_mm": 57.0,
+        "y_mm": 55.0,
+        "column_gap_mm": 7.0,
+        "row_gap_mm": 2.4,
+        "radius_mm": 1.2,
+        "label_x_mm": 27.0,
+        "label_y_mm": 48.0,
+        "header_y_mm": 51.8,
+        "bubbles": [
+          {
+            "field": "student_id",
+            "position": 0,
+            "digit": 0,
+            "x_mm": 57.0,
+            "y_mm": 55.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 0,
+            "digit": 1,
+            "x_mm": 57.0,
+            "y_mm": 57.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 0,
+            "digit": 2,
+            "x_mm": 57.0,
+            "y_mm": 59.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 0,
+            "digit": 3,
+            "x_mm": 57.0,
+            "y_mm": 62.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 0,
+            "digit": 4,
+            "x_mm": 57.0,
+            "y_mm": 64.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 0,
+            "digit": 5,
+            "x_mm": 57.0,
+            "y_mm": 67.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 0,
+            "digit": 6,
+            "x_mm": 57.0,
+            "y_mm": 69.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 0,
+            "digit": 7,
+            "x_mm": 57.0,
+            "y_mm": 71.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 0,
+            "digit": 8,
+            "x_mm": 57.0,
+            "y_mm": 74.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 0,
+            "digit": 9,
+            "x_mm": 57.0,
+            "y_mm": 76.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 1,
+            "digit": 0,
+            "x_mm": 64.0,
+            "y_mm": 55.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 1,
+            "digit": 1,
+            "x_mm": 64.0,
+            "y_mm": 57.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 1,
+            "digit": 2,
+            "x_mm": 64.0,
+            "y_mm": 59.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 1,
+            "digit": 3,
+            "x_mm": 64.0,
+            "y_mm": 62.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 1,
+            "digit": 4,
+            "x_mm": 64.0,
+            "y_mm": 64.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 1,
+            "digit": 5,
+            "x_mm": 64.0,
+            "y_mm": 67.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 1,
+            "digit": 6,
+            "x_mm": 64.0,
+            "y_mm": 69.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 1,
+            "digit": 7,
+            "x_mm": 64.0,
+            "y_mm": 71.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 1,
+            "digit": 8,
+            "x_mm": 64.0,
+            "y_mm": 74.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 1,
+            "digit": 9,
+            "x_mm": 64.0,
+            "y_mm": 76.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 2,
+            "digit": 0,
+            "x_mm": 71.0,
+            "y_mm": 55.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 2,
+            "digit": 1,
+            "x_mm": 71.0,
+            "y_mm": 57.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 2,
+            "digit": 2,
+            "x_mm": 71.0,
+            "y_mm": 59.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 2,
+            "digit": 3,
+            "x_mm": 71.0,
+            "y_mm": 62.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 2,
+            "digit": 4,
+            "x_mm": 71.0,
+            "y_mm": 64.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 2,
+            "digit": 5,
+            "x_mm": 71.0,
+            "y_mm": 67.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 2,
+            "digit": 6,
+            "x_mm": 71.0,
+            "y_mm": 69.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 2,
+            "digit": 7,
+            "x_mm": 71.0,
+            "y_mm": 71.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 2,
+            "digit": 8,
+            "x_mm": 71.0,
+            "y_mm": 74.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 2,
+            "digit": 9,
+            "x_mm": 71.0,
+            "y_mm": 76.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 3,
+            "digit": 0,
+            "x_mm": 78.0,
+            "y_mm": 55.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 3,
+            "digit": 1,
+            "x_mm": 78.0,
+            "y_mm": 57.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 3,
+            "digit": 2,
+            "x_mm": 78.0,
+            "y_mm": 59.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 3,
+            "digit": 3,
+            "x_mm": 78.0,
+            "y_mm": 62.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 3,
+            "digit": 4,
+            "x_mm": 78.0,
+            "y_mm": 64.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 3,
+            "digit": 5,
+            "x_mm": 78.0,
+            "y_mm": 67.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 3,
+            "digit": 6,
+            "x_mm": 78.0,
+            "y_mm": 69.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 3,
+            "digit": 7,
+            "x_mm": 78.0,
+            "y_mm": 71.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 3,
+            "digit": 8,
+            "x_mm": 78.0,
+            "y_mm": 74.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 3,
+            "digit": 9,
+            "x_mm": 78.0,
+            "y_mm": 76.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 4,
+            "digit": 0,
+            "x_mm": 85.0,
+            "y_mm": 55.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 4,
+            "digit": 1,
+            "x_mm": 85.0,
+            "y_mm": 57.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 4,
+            "digit": 2,
+            "x_mm": 85.0,
+            "y_mm": 59.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 4,
+            "digit": 3,
+            "x_mm": 85.0,
+            "y_mm": 62.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 4,
+            "digit": 4,
+            "x_mm": 85.0,
+            "y_mm": 64.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 4,
+            "digit": 5,
+            "x_mm": 85.0,
+            "y_mm": 67.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 4,
+            "digit": 6,
+            "x_mm": 85.0,
+            "y_mm": 69.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 4,
+            "digit": 7,
+            "x_mm": 85.0,
+            "y_mm": 71.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 4,
+            "digit": 8,
+            "x_mm": 85.0,
+            "y_mm": 74.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 4,
+            "digit": 9,
+            "x_mm": 85.0,
+            "y_mm": 76.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 5,
+            "digit": 0,
+            "x_mm": 92.0,
+            "y_mm": 55.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 5,
+            "digit": 1,
+            "x_mm": 92.0,
+            "y_mm": 57.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 5,
+            "digit": 2,
+            "x_mm": 92.0,
+            "y_mm": 59.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 5,
+            "digit": 3,
+            "x_mm": 92.0,
+            "y_mm": 62.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 5,
+            "digit": 4,
+            "x_mm": 92.0,
+            "y_mm": 64.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 5,
+            "digit": 5,
+            "x_mm": 92.0,
+            "y_mm": 67.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 5,
+            "digit": 6,
+            "x_mm": 92.0,
+            "y_mm": 69.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 5,
+            "digit": 7,
+            "x_mm": 92.0,
+            "y_mm": 71.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 5,
+            "digit": 8,
+            "x_mm": 92.0,
+            "y_mm": 74.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "student_id",
+            "position": 5,
+            "digit": 9,
+            "x_mm": 92.0,
+            "y_mm": 76.6,
+            "radius_mm": 1.2
+          }
+        ]
+      },
+      "group": {
+        "label": "Grupa",
+        "digits": 2,
+        "x_mm": 113.0,
+        "y_mm": 55.0,
+        "column_gap_mm": 7.0,
+        "row_gap_mm": 2.4,
+        "radius_mm": 1.2,
+        "label_x_mm": 89.0,
+        "label_y_mm": 48.0,
+        "header_y_mm": 51.8,
+        "bubbles": [
+          {
+            "field": "group",
+            "position": 0,
+            "digit": 0,
+            "x_mm": 113.0,
+            "y_mm": 55.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 0,
+            "digit": 1,
+            "x_mm": 113.0,
+            "y_mm": 57.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 0,
+            "digit": 2,
+            "x_mm": 113.0,
+            "y_mm": 59.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 0,
+            "digit": 3,
+            "x_mm": 113.0,
+            "y_mm": 62.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 0,
+            "digit": 4,
+            "x_mm": 113.0,
+            "y_mm": 64.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 0,
+            "digit": 5,
+            "x_mm": 113.0,
+            "y_mm": 67.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 0,
+            "digit": 6,
+            "x_mm": 113.0,
+            "y_mm": 69.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 0,
+            "digit": 7,
+            "x_mm": 113.0,
+            "y_mm": 71.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 0,
+            "digit": 8,
+            "x_mm": 113.0,
+            "y_mm": 74.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 0,
+            "digit": 9,
+            "x_mm": 113.0,
+            "y_mm": 76.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 1,
+            "digit": 0,
+            "x_mm": 120.0,
+            "y_mm": 55.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 1,
+            "digit": 1,
+            "x_mm": 120.0,
+            "y_mm": 57.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 1,
+            "digit": 2,
+            "x_mm": 120.0,
+            "y_mm": 59.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 1,
+            "digit": 3,
+            "x_mm": 120.0,
+            "y_mm": 62.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 1,
+            "digit": 4,
+            "x_mm": 120.0,
+            "y_mm": 64.6,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 1,
+            "digit": 5,
+            "x_mm": 120.0,
+            "y_mm": 67.0,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 1,
+            "digit": 6,
+            "x_mm": 120.0,
+            "y_mm": 69.4,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 1,
+            "digit": 7,
+            "x_mm": 120.0,
+            "y_mm": 71.8,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 1,
+            "digit": 8,
+            "x_mm": 120.0,
+            "y_mm": 74.2,
+            "radius_mm": 1.2
+          },
+          {
+            "field": "group",
+            "position": 1,
+            "digit": 9,
+            "x_mm": 120.0,
+            "y_mm": 76.6,
+            "radius_mm": 1.2
+          }
+        ]
+      }
+    },
+    "qr": {
+      "x_mm": 165.0,
+      "y_mm": 25.0,
+      "size_mm": 18.0
+    },
+    "header": {
+      "x_mm": 27.0,
+      "y_mm": 25.0,
+      "width_mm": 156.0,
+      "height_mm": 20.0
+    },
+    "grid": {
+      "left_mm": 27.0,
+      "right_mm": 183.0,
+      "top_mm": 82.6,
+      "bottom_mm": 269.0,
+      "columns": 4,
+      "rows": 1
+    }
+  },
+  "copies": [
+    {
+      "code": "STS-0003-0001",
+      "student": null,
+      "group": null,
+      "external_id": null,
+      "variant": 0,
+      "key": {
+        "questions": [
+          {
+            "number": 1,
+            "question_id": 2,
+            "points": 1.0,
+            "correct": [
+              1
+            ],
+            "option_count": 4,
+            "original_positions": [
+              2,
+              1,
+              3,
+              0
+            ],
+            "text": "Rozwiąż $x^2 - 5x + 6 = 0$.",
+            "options": [
+              "$x = -2$ lub $x = -3$",
+              "$x = 2$ lub $x = 3$",
+              "$x = 0$ lub $x = 5$",
+              "$x = 1$ lub $x = 6$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 2,
+            "question_id": 3,
+            "points": 1.0,
+            "correct": [
+              0
+            ],
+            "option_count": 4,
+            "original_positions": [
+              1,
+              2,
+              3,
+              0
+            ],
+            "text": "Ile wynosi $2^4$?",
+            "options": [
+              "16",
+              "24",
+              "32",
+              "8"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 3,
+            "question_id": 4,
+            "points": 1.0,
+            "correct": [
+              0
+            ],
+            "option_count": 4,
+            "original_positions": [
+              1,
+              3,
+              0,
+              2
+            ],
+            "text": "Pole koła o promieniu $r$ to:",
+            "options": [
+              "$pi r^2$",
+              "$pi r$",
+              "$2pi r$",
+              "$2 r^2$"
+            ],
+            "kind": "single"
+          },
+          {
+            "number": 4,
+            "question_id": 1,
+            "points": 1.0,
+            "correct": [
+              3
+            ],
+            "option_count": 4,
+            "original_positions": [
+              3,
+              2,
+              1,
+              0
+            ],
+            "text": "Jaka jest pochodna $x^2 + 1$ po $x$?",
+            "options": [
+              "$x^2$",
+              "$2x + 1$",
+              "$x$",
+              "$2x$"
+            ],
+            "kind": "single"
+          }
+        ],
+        "max_score": 4.0
+      }
+    }
+  ]
+}
