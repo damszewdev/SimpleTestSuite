@@ -60,6 +60,10 @@ def test_gpui_host_has_no_webview_or_video():
     script = (ROOT / "scripts" / "build-gpui-host.sh").read_text()
     assert "RUST_FONTCONFIG_DLOPEN=1" in script
     assert "lib(gtk|webkit|gstreamer)" in script
+    main = (ROOT / "packaging" / "gpui-host" / "src" / "main.rs").read_text()
+    assert "inline_root: true" in main
+    assert "AppView" in main
+    assert "run_app" not in main
 
 
 def test_appimage_launcher_runs_and_stops_the_backend():
