@@ -86,7 +86,7 @@ class StudentInfoBlock(_Model):
 class InstructionsBlock(_Model):
     type: Literal["instructions"] = "instructions"
     title: str = "Instrukcja"
-    text: str = "Zamaluj jedno kółko przy każdym pytaniu. Użyj ciemnego długopisu. Nie zaginaj arkusza."
+    text: str = "Zamaluj jedno pole przy każdym pytaniu. Użyj ciemnego długopisu. Nie zaginaj arkusza."
 
 
 class QuestionsBlock(_Model):
@@ -99,10 +99,10 @@ class QuestionsBlock(_Model):
 
 class AnswerSheetBlock(_Model):
     type: Literal["answer_sheet"] = "answer_sheet"
-    columns: int = Field(default=4, ge=1, le=8)
-    bubble_radius_mm: float = Field(default=1.9, ge=1.0, le=4.0)
-    bubble_gap_mm: float = Field(default=7.0, ge=4.0, le=15.0)
-    row_gap_mm: float = Field(default=8.0, ge=4.0, le=20.0)
+    columns: int = Field(default=3, ge=1, le=8)
+    bubble_radius_mm: float = Field(default=3.0, ge=1.4, le=4.5)
+    bubble_gap_mm: float = Field(default=10.8, ge=5.0, le=18.0)
+    row_gap_mm: float = Field(default=11.0, ge=5.0, le=22.0)
     margin_mm: float = Field(default=12.0, ge=5.0, le=30.0)
     marker_size_mm: float = Field(default=10.0, ge=6.0, le=20.0)
     show_name: bool = True
@@ -231,9 +231,9 @@ def answer_sheet_geometry(
     id_digits = sheet.student_id_digits
     group_digits = sheet.group_digits
     if id_digits or group_digits:
-        column_gap = 7.0
-        row_gap = 2.4
-        digit_radius = 1.2
+        column_gap = 8.0
+        row_gap = 3.0
+        digit_radius = 1.15
         identity_label_width = 30.0
         bubble_y0 = base_top + 7.0
 
@@ -279,22 +279,31 @@ def answer_sheet_geometry(
         top = bubble_y0 + 9 * row_gap + 6.0
 
     rows = ceil(question_count / sheet.columns)
-    grid_height = rows * sheet.row_gap_mm
-    if grid_height > bottom - top:
+    available_height = bottom - top
+    # Spread rows a little, but keep the answer sheet compact enough to scan.
+    row_gap = min(18.0, max(sheet.row_gap_mm, available_height / max(rows, 1)))
+    if row_gap * rows > available_height:
+        row_gap = available_height / max(rows, 1)
+    if row_gap < 4.0:
         raise LayoutError(
             "answer sheet does not fit: "
             f"{question_count} questions in {sheet.columns} columns needs "
-            f"{grid_height:.1f} mm but only {bottom - top:.1f} mm is available; "
-            "increase columns, reduce row_gap_mm or use a larger page"
+            f"{question_count / sheet.columns:.0f} rows but only "
+            f"{available_height:.1f} mm is available; "
+            "increase columns or use a larger page"
         )
-
     col_width = (right - left) / sheet.columns
-    label_width = 9.0
-    option_span = (max_options - 1) * sheet.bubble_gap_mm + 2 * r
-    if option_span > col_width - label_width - 2.0:
+    label_width = 5.0 + len(str(question_count)) * 1.6
+    option_space = col_width - label_width - 2.0
+    bubble_gap = min(
+        18.0,
+        max(4.5, (option_space - 2 * r) / max(max_options - 1, 1)),
+    )
+    option_span = (max_options - 1) * bubble_gap + 2 * r
+    if option_span > option_space:
         raise LayoutError(
             "answer sheet options do not fit in a column: "
-            f"need {option_span:.1f} mm, have {col_width - label_width - 2.0:.1f} mm; "
+            f"need {option_span:.1f} mm, have {option_space:.1f} mm; "
             "reduce bubble_gap_mm, bubble_radius_mm or columns"
         )
 
@@ -304,12 +313,12 @@ def answer_sheet_geometry(
         column = index // rows
         row = index % rows
         x0 = left + column * col_width
-        y = top + row * sheet.row_gap_mm
+        y = top + row * row_gap
         labels.append(
             {"x_mm": _r(x0), "y_mm": _r(y), "text": str(index + 1), "kind": "question"}
         )
         for option in range(max_options):
-            x = x0 + label_width + r + option * sheet.bubble_gap_mm
+            x = x0 + label_width + r + option * bubble_gap
             bubbles.append(
                 {
                     "question": index,
@@ -349,5 +358,7 @@ def answer_sheet_geometry(
             "bottom_mm": _r(bottom),
             "columns": sheet.columns,
             "rows": rows,
+            "row_gap_mm": _r(row_gap),
+            "bubble_gap_mm": _r(bubble_gap),
         },
     }

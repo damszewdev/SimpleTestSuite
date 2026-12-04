@@ -121,7 +121,7 @@ Every block has a `type` discriminator. Fields not listed use the default shown.
 
 | Key | Type | Default |
 | --- | --- | --- |
-| `fields` | array | `["name", "group", "code"]` |
+| `fields` | array | `["name", "group", "student_id", "code"]` |
 | `style` | string | `"line"` (`line`, `box`) |
 | `columns` | integer | `3` (1 to 4) |
 
@@ -148,30 +148,37 @@ Allowed field names: `name`, `group`, `student_id`, `code`, `date`, `signature`.
 | Key | Type | Default | Allowed |
 | --- | --- | --- | --- |
 | `title` | string | `"Answer sheet"` | |
-| `columns` | integer | `4` | 1 to 8 |
-| `bubble_radius_mm` | number | `1.9` | 1 to 4 |
-| `bubble_gap_mm` | number | `7.0` | 4 to 15 |
-| `row_gap_mm` | number | `8.0` | 4 to 20 |
+| `columns` | integer | `3` | 1 to 8 |
+| `bubble_radius_mm` | number | `3.0` | 1.4 to 4.5 |
+| `bubble_gap_mm` | number | `10.8` | 5 to 18 |
+| `row_gap_mm` | number | `12.0` | 5 to 22 |
 | `margin_mm` | number | `12.0` | 5 to 30 |
 | `marker_size_mm` | number | `10.0` | 6 to 20 |
 | `show_name` | boolean | `true` | |
 | `show_code` | boolean | `true` | |
 
-`show_name` and `show_code` currently only change the reserved header height
-(20 mm when either is true, 4 mm otherwise). The rendered answer-sheet header
-always prints student name, group, and copy code; no code path hides them yet.
+`show_name` hides the student name in the answer-sheet header. `show_code`
+hides the copy code there; the QR code is always printed because scanning needs
+it. Group and index are printed when the copy has them.
+
+The bubbles are square. `bubble_radius_mm` is half of the square side; the
+default is a 6 mm box. The renderer spreads rows over the available page height
+and expands option gaps up to the column width, so short exams fill the sheet
+instead of leaving a large empty area. `row_gap_mm` is the minimum row spacing,
+not a hard cap.
 
 ### `footer`
 
 | Key | Type | Default |
 | --- | --- | --- |
-| `text` | string | `"{exam_title} · page {page}"` |
+| `text` | string | `"{exam_title} · strona {page}"` |
 
 ### `page_break`
 
-No fields. Emits an explicit Typst page break. The answer sheet already emits
-its own break, so an explicit `page_break` immediately before `answer_sheet`
-adds a second break.
+No fields. Emits a weak Typst page break (`#pagebreak(weak: true)`). A weak
+break at the top of a page does nothing, so an explicit `page_break` before
+`answer_sheet` cannot create an empty page. The answer sheet automatically
+starts on a new page with the same weak break.
 
 ## Placeholder and markup behaviour
 
@@ -198,16 +205,20 @@ millimetres:
   bottom insets and a 20 mm (or 4 mm) header.
 - `rows = ceil(question_count / columns)`. Questions fill one column
   top-to-bottom before the next column starts.
-- Bubble centres sit on the row baseline, after a fixed 9 mm question-number
-  label, spaced by `bubble_gap_mm`.
+- Bubble centres sit on the row baseline, after a question-number column whose
+  width grows with the number of digits.
+- Rows are distributed over `bottom - top`; `row_gap_mm` is the minimum. Short
+  exams get wider spacing instead of a large blank area at the bottom.
+- Option gaps expand to fill the column width (up to 18 mm) and shrink when the
+  requested gap would not fit.
+- Questions are printed with the number in its own column, so wrapped text
+  stays aligned with the question body.
 
-With the example below on A4 (sheet margin 12 mm, marker 10 mm), the grid spans
-x 27 to 183 mm and y 48 to 269 mm. At `columns: 4`, `row_gap_mm: 8`, that allows
-at most 27 rows, or 108 questions, and at most 4 options per question
-(4 options need 24.8 mm of the 28 mm usable column width; 5 options need
-31.8 mm and raise `LayoutError`). These limits change with page size, column
-count, gaps, and radii. The error messages state the required and available
-millimetres.
+With the default A4 layout (sheet margin 12 mm, marker 10 mm), the grid spans
+x 27 to 183 mm and y 48 to 269 mm. Three columns of 6 mm squares fit four
+options comfortably; more options or columns shrink the horizontal gap. If the
+rows become tighter than 4 mm or an option span cannot fit, geometry raises
+`LayoutError` with the required and available millimetres.
 
 ## Valid example
 
@@ -237,14 +248,14 @@ This is accepted by `parse_layout` and contains the blocks `render_exam` expects
     },
     {
       "type": "student_info",
-      "fields": ["name", "group", "code"],
+      "fields": ["name", "group", "student_id", "code"],
       "style": "line",
-      "columns": 3
+      "columns": 4
     },
     {
       "type": "instructions",
       "title": "Instructions",
-      "text": "Fill in exactly one bubble per question with a dark pen."
+      "text": "Fill in exactly one box per question with a dark pen."
     },
     {
       "type": "questions",
@@ -255,10 +266,10 @@ This is accepted by `parse_layout` and contains the blocks `render_exam` expects
     },
     {
       "type": "answer_sheet",
-      "columns": 4,
-      "bubble_radius_mm": 1.9,
-      "bubble_gap_mm": 7,
-      "row_gap_mm": 8,
+      "columns": 3,
+      "bubble_radius_mm": 3.0,
+      "bubble_gap_mm": 10.8,
+      "row_gap_mm": 12.0,
       "margin_mm": 12,
       "marker_size_mm": 10,
       "show_name": true,
@@ -267,7 +278,7 @@ This is accepted by `parse_layout` and contains the blocks `render_exam` expects
     },
     {
       "type": "footer",
-      "text": "{exam_title} · page {page}"
+      "text": "{exam_title} · strona {page}"
     }
   ]
 }

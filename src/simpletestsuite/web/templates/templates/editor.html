@@ -129,12 +129,12 @@
     <div class="card">
       <div class="card-head"><h2>Arkusz odpowiedzi</h2></div>
       <div class="grid three">
-        <div class="field"><label for="answer_columns">Kolumny</label><input id="answer_columns" type="number" min="1" max="8" name="answer_columns" value="{{ val('answer_columns', 4) }}"></div>
-        <div class="field"><label for="bubble_radius_mm">Promień kółka (mm)</label><input id="bubble_radius_mm" type="number" step="0.1" name="bubble_radius_mm" value="{{ val('bubble_radius_mm', 1.9) }}"></div>
-        <div class="field"><label for="bubble_gap_mm">Odstęp kółek (mm)</label><input id="bubble_gap_mm" type="number" step="0.5" name="bubble_gap_mm" value="{{ val('bubble_gap_mm', 7) }}"></div>
+        <div class="field"><label for="answer_columns">Kolumny</label><input id="answer_columns" type="number" min="1" max="8" name="answer_columns" value="{{ val('answer_columns', 3) }}"></div>
+        <div class="field"><label for="bubble_radius_mm">Połowa boku pola (mm)</label><input id="bubble_radius_mm" type="number" step="0.1" name="bubble_radius_mm" value="{{ val('bubble_radius_mm', 3.0) }}"></div>
+        <div class="field"><label for="bubble_gap_mm">Odstęp kółek (mm)</label><input id="bubble_gap_mm" type="number" step="0.5" name="bubble_gap_mm" value="{{ val('bubble_gap_mm', 10.8) }}"></div>
       </div>
       <div class="grid three">
-        <div class="field"><label for="row_gap_mm">Odstęp wierszy (mm)</label><input id="row_gap_mm" type="number" step="0.5" name="row_gap_mm" value="{{ val('row_gap_mm', 8) }}"></div>
+        <div class="field"><label for="row_gap_mm">Odstęp wierszy (mm)</label><input id="row_gap_mm" type="number" step="0.5" name="row_gap_mm" value="{{ val('row_gap_mm', 12.0) }}"></div>
         <div class="field"><label for="answer_margin_mm">Margines arkusza (mm)</label><input id="answer_margin_mm" type="number" step="0.5" name="answer_margin_mm" value="{{ val('answer_margin_mm', 12) }}"></div>
         <div class="field"><label for="marker_size_mm">Rozmiar znaczka (mm)</label><input id="marker_size_mm" type="number" step="0.5" name="marker_size_mm" value="{{ val('marker_size_mm', 10) }}"></div>
       </div>

@@ -1,14 +1,62 @@
 {
-  "version": 1,
-  "page": {"size": "a4", "orientation": "portrait", "margin_mm": 12},
-  "theme": {"font": "DejaVu Sans", "font_size_pt": 9, "accent": "#334155", "show_borders": true},
+  "version": 2,
+  "page": {
+    "size": "a4",
+    "orientation": "portrait",
+    "margin_mm": 12
+  },
+  "theme": {
+    "font": "DejaVu Sans",
+    "font_size_pt": 9,
+    "accent": "#334155",
+    "show_borders": true
+  },
   "blocks": [
-    {"type": "header", "title": "{exam_title}", "subtitle": "{session_name} · {date}", "align": "center", "show_rule": true},
-    {"type": "student_info", "fields": ["name", "group", "student_id", "code"], "style": "line", "columns": 4},
-    {"type": "instructions", "title": "Instrukcja", "text": "Czytaj uważnie. Zamaluj wybrane odpowiedzi; przy wielokrotnym wyborze możesz zaznaczyć kilka."},
-    {"type": "questions", "columns": 2, "show_points": true, "show_option_letters": true, "spacing_mm": 3},
-    {"type": "page_break"},
-    {"type": "answer_sheet", "columns": 5, "bubble_radius_mm": 1.55, "bubble_gap_mm": 6.0, "row_gap_mm": 7, "margin_mm": 10, "marker_size_mm": 9, "show_name": true, "show_code": true, "title": "Arkusz odpowiedzi"},
-    {"type": "footer", "text": "{exam_title} · strona {page}"}
+    {
+      "type": "header",
+      "title": "{exam_title}",
+      "subtitle": "{session_name} · {date}",
+      "align": "center",
+      "show_rule": true
+    },
+    {
+      "type": "student_info",
+      "fields": [
+        "name",
+        "group",
+        "student_id",
+        "code"
+      ],
+      "style": "line",
+      "columns": 4
+    },
+    {
+      "type": "instructions",
+      "title": "Instrukcja",
+      "text": "Czytaj uważnie. Zamaluj wybrane odpowiedzi; przy wielokrotnym wyborze możesz zaznaczyć kilka."
+    },
+    {
+      "type": "questions",
+      "columns": 2,
+      "show_points": true,
+      "show_option_letters": true,
+      "spacing_mm": 3
+    },
+    {
+      "type": "answer_sheet",
+      "columns": 4,
+      "bubble_radius_mm": 2.4,
+      "bubble_gap_mm": 8.2,
+      "row_gap_mm": 9.5,
+      "margin_mm": 10,
+      "marker_size_mm": 9,
+      "show_name": true,
+      "show_code": true,
+      "title": "Arkusz odpowiedzi"
+    },
+    {
+      "type": "footer",
+      "text": "{exam_title} · strona {page}"
+    }
   ]
 }

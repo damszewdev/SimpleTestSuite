@@ -1,14 +1,64 @@
 {
-  "version": 1,
-  "page": {"size": "a4", "orientation": "portrait", "margin_mm": 18},
-  "theme": {"font": "New Computer Modern", "font_size_pt": 11, "accent": "#7f1d1d", "show_borders": true},
+  "version": 2,
+  "page": {
+    "size": "a4",
+    "orientation": "portrait",
+    "margin_mm": 18
+  },
+  "theme": {
+    "font": "New Computer Modern",
+    "font_size_pt": 11,
+    "accent": "#7f1d1d",
+    "show_borders": true
+  },
   "blocks": [
-    {"type": "header", "title": "{exam_title}", "subtitle": "{session_name} · {date}", "align": "center", "show_rule": true},
-    {"type": "student_info", "fields": ["name", "group", "student_id", "code", "date", "signature"], "style": "box", "columns": 3},
-    {"type": "instructions", "title": "Instrukcja egzaminacyjna", "text": "Czas pracy zgodny z poleceniem. Zamaluj odpowiedzi ołówkiem lub ciemnym długopisem. Nie korzystaj z materiałów pomocniczych, jeśli prowadzący nie zdecydował inaczej."},
-    {"type": "questions", "columns": 1, "show_points": true, "show_option_letters": true, "spacing_mm": 5},
-    {"type": "page_break"},
-    {"type": "answer_sheet", "columns": 4, "bubble_radius_mm": 2.0, "bubble_gap_mm": 7, "row_gap_mm": 8, "margin_mm": 12, "marker_size_mm": 10, "show_name": true, "show_code": true, "title": "Karta odpowiedzi egzaminacyjnych"},
-    {"type": "footer", "text": "{exam_title} · {date} · strona {page}"}
+    {
+      "type": "header",
+      "title": "{exam_title}",
+      "subtitle": "{session_name} · {date}",
+      "align": "center",
+      "show_rule": true
+    },
+    {
+      "type": "student_info",
+      "fields": [
+        "name",
+        "group",
+        "student_id",
+        "code",
+        "date",
+        "signature"
+      ],
+      "style": "box",
+      "columns": 3
+    },
+    {
+      "type": "instructions",
+      "title": "Instrukcja egzaminacyjna",
+      "text": "Czas pracy zgodny z poleceniem. Zamaluj odpowiedzi ołówkiem lub ciemnym długopisem. Nie korzystaj z materiałów pomocniczych, jeśli prowadzący nie zdecydował inaczej."
+    },
+    {
+      "type": "questions",
+      "columns": 1,
+      "show_points": true,
+      "show_option_letters": true,
+      "spacing_mm": 5
+    },
+    {
+      "type": "answer_sheet",
+      "columns": 3,
+      "bubble_radius_mm": 3.0,
+      "bubble_gap_mm": 10.8,
+      "row_gap_mm": 12.0,
+      "margin_mm": 12,
+      "marker_size_mm": 10,
+      "show_name": true,
+      "show_code": true,
+      "title": "Karta odpowiedzi egzaminacyjnych"
+    },
+    {
+      "type": "footer",
+      "text": "{exam_title} · {date} · strona {page}"
+    }
   ]
 }

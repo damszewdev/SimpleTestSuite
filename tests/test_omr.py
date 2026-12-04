@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
-import pytest
 import segno
 
-from simpletestsuite.services.omr import MARKER_IDS, read_page
+from simpletestsuite.services.omr import read_page
 from simpletestsuite.typst.layout import answer_sheet_geometry, default_layout
 
 PX_PER_MM = 8.0
@@ -42,11 +41,13 @@ def _synthetic_sheet(qr_path, code: str = "TEST-0001", marked: dict[int, list[in
             int(bubble["x_mm"] * PX_PER_MM),
             int(bubble["y_mm"] * PX_PER_MM),
         )
-        radius = int(bubble["radius_mm"] * PX_PER_MM)
+        half = int(bubble["radius_mm"] * PX_PER_MM)
+        top_left = (center[0] - half, center[1] - half)
+        bottom_right = (center[0] + half, center[1] + half)
         if bubble["option"] in marked.get(bubble["question"], []):
-            cv2.circle(image, center, radius, (0, 0, 0), -1)
+            cv2.rectangle(image, top_left, bottom_right, (0, 0, 0), -1)
         else:
-            cv2.circle(image, center, radius, (40, 40, 40), 2)
+            cv2.rectangle(image, top_left, bottom_right, (40, 40, 40), 2)
     return image, geometry
 
 

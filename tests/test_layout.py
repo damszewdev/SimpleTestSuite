@@ -50,7 +50,7 @@ def test_parse_layout_accepts_default_json_text():
     assert isinstance(layout, Layout)
     assert layout.page.size == "a4" and layout.page.orientation == "portrait"
     assert layout.answer_sheet is not None
-    assert layout.answer_sheet.columns == 4
+    assert layout.answer_sheet.columns == 3
     assert [b.type for b in layout.blocks] == [
         "header",
         "student_info",
@@ -226,10 +226,10 @@ def test_markers_inset_by_margin_plus_half_size(geom):
 
 
 def test_too_many_rows_raises_layout_error():
-    # a4 portrait, 200 questions in 4 columns -> 50 rows of 8 mm = 400 mm
+    # a4 portrait, 200 questions in 3 columns -> 67 rows of 12 mm = 804 mm
     layout = default_layout()
     assert layout.page.size == "a4" and layout.page.orientation == "portrait"
-    assert layout.answer_sheet.columns == 4
+    assert layout.answer_sheet.columns == 3
     with pytest.raises(LayoutError, match="does not fit"):
         answer_sheet_geometry(layout, 200, 4)
 
@@ -250,25 +250,24 @@ def test_missing_answer_sheet_raises_layout_error():
 # --- column distribution ---------------------------------------------------
 
 
-def test_column_distribution_10_questions_4_columns(geom):
-    # 10 questions / 4 columns -> 3 rows per column, last column holds 1
-    assert geom["grid"]["columns"] == 4
-    assert geom["grid"]["rows"] == 3
+def test_column_distribution_10_questions_3_columns(geom):
+    # 10 questions / 3 columns -> 4 rows per column, last column holds 2
+    assert geom["grid"]["columns"] == 3
+    assert geom["grid"]["rows"] == 4
 
     columns: dict[float, list[dict]] = {}
     for label in sorted(geom["labels"], key=lambda l: int(l["text"])):
         columns.setdefault(label["x_mm"], []).append(label)
 
-    assert len(columns) == 4
+    assert len(columns) == 3
     counts = [len(columns[x]) for x in sorted(columns)]
-    assert counts[0] == 3, "first column must hold 3 rows"
-    assert counts[-1] == 1, "last column must hold 1 row"
+    assert counts == [4, 4, 2]
 
     # row order within a column follows the question number
     first_x = min(columns)
-    assert [int(l["text"]) for l in columns[first_x]] == [1, 2, 3]
+    assert [int(l["text"]) for l in columns[first_x]] == [1, 2, 3, 4]
     last_x = max(columns)
-    assert [int(l["text"]) for l in columns[last_x]] == [10]
+    assert [int(l["text"]) for l in columns[last_x]] == [9, 10]
 
 
 # --- guard -----------------------------------------------------------------

@@ -1,13 +1,53 @@
 {
-  "version": 1,
-  "page": {"size": "a4", "orientation": "portrait", "margin_mm": 15},
-  "theme": {"font": "Liberation Sans", "font_size_pt": 10, "accent": "#0f766e", "show_borders": true},
+  "version": 2,
+  "page": {
+    "size": "a4",
+    "orientation": "portrait",
+    "margin_mm": 15
+  },
+  "theme": {
+    "font": "Liberation Sans",
+    "font_size_pt": 10,
+    "accent": "#0f766e",
+    "show_borders": true
+  },
   "blocks": [
-    {"type": "header", "title": "{exam_title}", "subtitle": "{session_name} · {date}", "align": "center", "show_rule": true},
-    {"type": "instructions", "title": "Arkusz anonimowy", "text": "Wpisz numer indeksu i numer grupy, zamalowując odpowiednie kółka. Nie wpisuj imienia i nazwiska. Zamaluj odpowiedzi przy pytaniach."},
-    {"type": "questions", "columns": 1, "show_points": true, "show_option_letters": true, "spacing_mm": 4},
-    {"type": "page_break"},
-    {"type": "answer_sheet", "columns": 4, "bubble_radius_mm": 1.9, "bubble_gap_mm": 7, "row_gap_mm": 8, "margin_mm": 12, "marker_size_mm": 10, "show_name": false, "show_code": true, "student_id_digits": 6, "group_digits": 2, "title": "Anonimowa karta odpowiedzi"},
-    {"type": "footer", "text": "{exam_title} · strona {page}"}
+    {
+      "type": "header",
+      "title": "{exam_title}",
+      "subtitle": "{session_name} · {date}",
+      "align": "center",
+      "show_rule": true
+    },
+    {
+      "type": "instructions",
+      "title": "Arkusz anonimowy",
+      "text": "Wpisz numer indeksu i numer grupy, zamalowując odpowiednie pola. Nie wpisuj imienia i nazwiska. Zamaluj odpowiedzi przy pytaniach."
+    },
+    {
+      "type": "questions",
+      "columns": 1,
+      "show_points": true,
+      "show_option_letters": true,
+      "spacing_mm": 4
+    },
+    {
+      "type": "answer_sheet",
+      "columns": 3,
+      "bubble_radius_mm": 3.0,
+      "bubble_gap_mm": 10.8,
+      "row_gap_mm": 11.5,
+      "margin_mm": 12,
+      "marker_size_mm": 10,
+      "show_name": false,
+      "show_code": true,
+      "student_id_digits": 6,
+      "group_digits": 2,
+      "title": "Anonimowa karta odpowiedzi"
+    },
+    {
+      "type": "footer",
+      "text": "{exam_title} · strona {page}"
+    }
   ]
 }

@@ -109,6 +109,7 @@ def layout_for_template(template: Template | None) -> Layout:
 
 def ensure_builtin_templates(session: Session) -> int:
     created = 0
+    updated = 0
     try:
         entries = resources.files(BUILTIN_PACKAGE).joinpath(BUILTIN_DIR).iterdir()
         entries = sorted(entries, key=lambda entry: (entry.name != "default.json", entry.name))
@@ -120,10 +121,15 @@ def ensure_builtin_templates(session: Session) -> int:
         name = entry.name[:-5].replace("_", " ").title()
         if name == "Default":
             name = "Domyślny"
-        if get_template_by_name(session, name):
-            continue
         data = json.loads(entry.read_text(encoding="utf-8"))
+        existing = get_template_by_name(session, name)
+        if existing is not None:
+            stored = (existing.layout or {}).get("version", 1)
+            if existing.builtin and int(stored) < int(data.get("version", 1)):
+                existing.layout = parse_layout(data).model_dump()
+                updated += 1
+            continue
         create_template(session, name=name, layout=data, builtin=True)
         created += 1
     session.commit()
-    return created
+    return created + updated

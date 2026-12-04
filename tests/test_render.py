@@ -8,6 +8,7 @@ from simpletestsuite.models import Answer, Copy, Exam, ExamQuestion, Question, S
 from simpletestsuite.typst.layout import default_layout, parse_layout
 from simpletestsuite.typst.render import (
     RenderError,
+    _short_group,
     render_exam,
     render_layout_preview,
     render_preview_png,
@@ -58,6 +59,13 @@ def _make_exam(session, count: int = 3):
     return exam, exam_session, copies
 
 
+def test_short_group_uses_compact_labels():
+    assert _short_group("2024 / wykładowa / ćwiczeniowa / klinika") == "2024 / wyk / ćw / ćwpk"
+    assert _short_group("kierunek lekarski / 2024 / wykład / ćwiczenia") == (
+        "kierunek lekarski / 2024 / wyk / ćw"
+    )
+
+
 def test_render_exam_creates_pdf_and_keys(db_session, tmp_path):
     exam, exam_session, copies = _make_exam(db_session)
     result = render_exam(exam, exam_session, copies, default_layout(), tmp_path)
@@ -68,6 +76,39 @@ def test_render_exam_creates_pdf_and_keys(db_session, tmp_path):
         assert key["max_score"] == pytest.approx(6.0)
         assert len(key["questions"]) == 3
         assert all(question["correct"] for question in key["questions"])
+
+
+def test_render_uses_weak_breaks_and_no_blank_pages(db_session, tmp_path):
+    import pypdfium2 as pdfium
+
+    exam, exam_session, copies = _make_exam(db_session)
+    result = render_exam(exam, exam_session, copies, default_layout(), tmp_path)
+    source = result.workdir.joinpath("main.typ").read_text(encoding="utf-8")
+    assert "#pagebreak(weak: true)" in source
+    assert "#pagebreak()" not in source
+    assert "#rect(width:" in source
+    assert "#circle(" not in source
+
+    document = pdfium.PdfDocument(str(result.pdf_path))
+    # Three short questions fit one page; every copy has one question page and
+    # one answer sheet page.  A duplicate page break would make six pages.
+    assert len(document) == 4
+    for page in document:
+        text = page.get_textpage().get_text_range().strip()
+        assert len(text) > 30
+
+
+def test_footer_page_numbers_increment(db_session, tmp_path):
+    import pypdfium2 as pdfium
+
+    exam, exam_session, copies = _make_exam(db_session)
+    result = render_exam(exam, exam_session, copies, default_layout(), tmp_path)
+    document = pdfium.PdfDocument(str(result.pdf_path))
+    first = document[0].get_textpage().get_text_range()
+    third = document[2].get_textpage().get_text_range()
+    assert "strona 1" in first
+    assert "strona 3" in third
+    assert "strona 1" not in third
 
 
 def test_render_is_deterministic_for_same_seed(db_session, tmp_path):

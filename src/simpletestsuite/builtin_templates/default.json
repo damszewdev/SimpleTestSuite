@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "page": {
     "size": "a4",
     "orientation": "portrait",
@@ -21,14 +21,19 @@
     },
     {
       "type": "student_info",
-      "fields": ["name", "group", "student_id", "code"],
+      "fields": [
+        "name",
+        "group",
+        "student_id",
+        "code"
+      ],
       "style": "line",
       "columns": 4
     },
     {
       "type": "instructions",
       "title": "Instrukcja",
-      "text": "Zamaluj dokładnie jedno kółko przy każdym pytaniu ciemnym długopisem. Nie zaginaj arkusza."
+      "text": "Zamaluj dokładnie jedno pole przy każdym pytaniu ciemnym długopisem. Nie zaginaj arkusza."
     },
     {
       "type": "questions",
@@ -39,10 +44,10 @@
     },
     {
       "type": "answer_sheet",
-      "columns": 4,
-      "bubble_radius_mm": 1.9,
-      "bubble_gap_mm": 7,
-      "row_gap_mm": 8,
+      "columns": 3,
+      "bubble_radius_mm": 3.0,
+      "bubble_gap_mm": 10.8,
+      "row_gap_mm": 12.0,
       "margin_mm": 12,
       "marker_size_mm": 10,
       "show_name": true,
@@ -51,7 +56,7 @@
     },
     {
       "type": "footer",
-      "text": "{exam_title} · {session_name} · {date}"
+      "text": "{exam_title} · {session_name} · {date} · strona {page}"
     }
   ]
 }

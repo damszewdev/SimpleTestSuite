@@ -68,6 +68,26 @@ def _markup(value: str) -> str:
     return f"#eval({_lit(value)}, mode: \"markup\")"
 
 
+_GROUP_LABELS = {
+    "wykładowa": "wyk",
+    "wykład": "wyk",
+    "ćwiczeniowa": "ćw",
+    "ćwiczenia": "ćw",
+    "kliniczna": "ćwpk",
+    "klinika": "ćwpk",
+    "ćwiczeniowa praktyczna": "ćwpk",
+    "praktyczna": "ćwpk",
+}
+
+
+def _short_group(value: str) -> str:
+    return " / ".join(
+        _GROUP_LABELS.get(part.strip().lower(), part.strip())
+        for part in value.split(" / ")
+        if part.strip()
+    )
+
+
 def _header_block(block: HeaderBlock, meta: dict[str, str], accent: str) -> str:
     align = {"left": "left", "center": "center", "right": "right"}[block.align]
     parts = [
@@ -87,36 +107,71 @@ def _header_block(block: HeaderBlock, meta: dict[str, str], accent: str) -> str:
     return "".join(parts)
 
 
+STUDENT_LABELS = {
+    "name": "Imię i nazwisko",
+    "group": "Grupa",
+    "student_id": "Numer indeksu",
+    "code": "Kod",
+    "date": "Data",
+    "signature": "Podpis",
+}
+
+STUDENT_WEIGHTS = {
+    "name": 2.2,
+    "group": 1.3,
+    "student_id": 0.9,
+    "code": 1.0,
+    "date": 0.85,
+    "signature": 1.2,
+}
+
+
 def _student_block(block: StudentInfoBlock, meta: dict[str, str]) -> str:
-    fields = {
-        "name": ("Imię i nazwisko", "#eval(c.student_name, mode: \"markup\")"),
-        "group": ("Grupa", "#eval(c.group, mode: \"markup\")"),
-        "student_id": ("Numer indeksu", "#eval(c.student_id, mode: \"markup\")"),
-        "code": ("Kod", "#c.code"),
-        "date": ("Data", _markup(meta.get("date", ""))),
-        "signature": ("Podpis", ""),
+    """Stacked label/value cells sized so names and indexes stay on one line."""
+
+    values = {
+        "name": "#c.student_name",
+        "group": "#c.group_short",
+        "student_id": '#eval(c.student_id, mode: "markup")',
+        "code": "#c.code",
+        "date": _markup(meta.get("date", "")),
+        "signature": "",
     }
-    cells = []
-    for name in block.fields:
-        label, value = fields.get(name, (name.title(), ""))
-        if block.style == "box":
-            cells.append(
-                f"[#box(stroke: 0.5pt, inset: 5pt, width: 100%)["
-                f"#text(size: 7pt, fill: luma(90))[{label}] #linebreak() "
-                f"{value if value else '#h(1fr)'}]]"
-            )
-        else:
-            cells.append(
-                f"[#text(size: 8pt, fill: luma(90))[{label}:] "
-                f"#underline[#h(28mm)] #text(size: 8pt)[{value}]]"
-            )
     n = max(1, min(4, block.columns))
-    columns = ", ".join(["1fr"] * n)
-    return (
-        f"#grid(columns: ({columns}), column-gutter: 5mm, row-gutter: 4mm, "
-        + ", ".join(cells)
-        + ")"
-    )
+    fields = list(block.fields)
+    rows: list[list[str]] = []
+    if "name" in fields and len(fields) > 1:
+        # The name gets a full row so long names never wrap into the other data.
+        rows.append(["name"])
+        fields = [field for field in fields if field != "name"]
+    rows.extend(fields[index : index + n] for index in range(0, len(fields), n))
+    grids: list[str] = []
+    for row in rows:
+        cells = []
+        for name in row:
+            label = STUDENT_LABELS.get(name, name.title())
+            value = values.get(name, "") or "#h(1fr)"
+            if block.style == "box":
+                cells.append(
+                    f"[#block(width: 100%, stroke: 0.45pt + luma(196), "
+                    "inset: (x: 6pt, y: 4pt), radius: 2pt)["
+                    f"#text(size: 6.6pt, fill: luma(110), tracking: 0.35pt)"
+                    f"[{label.upper()}]#linebreak()"
+                    f"#text(size: 9.6pt, weight: \"medium\")[{value}]]]"
+                )
+            else:
+                cells.append(
+                    f"[#block(width: 100%)["
+                    f"#text(size: 6.6pt, fill: luma(110), tracking: 0.2pt)[{label}]"
+                    f"#linebreak()#text(size: 9.6pt, weight: \"medium\")[{value}]"
+                    "#v(1.5pt)#line(length: 100%, stroke: 0.35pt + luma(178))]]"
+                )
+        weights = ", ".join(f"{STUDENT_WEIGHTS.get(name, 1.0):.2f}fr" for name in row)
+        grids.append(
+            f"#grid(columns: ({weights}), column-gutter: 7mm, "
+            "row-gutter: 4mm, " + ", ".join(cells) + ")"
+        )
+    return "\n".join(grids)
 
 
 def _instructions_block(block: InstructionsBlock) -> str:
@@ -129,7 +184,7 @@ def _instructions_block(block: InstructionsBlock) -> str:
 
 def _questions_block(block: QuestionsBlock) -> str:
     point_expr = (
-        "[#text(size: 8pt, fill: luma(110))[#q.points] #text(size: 7pt)[pkt]]"
+        "[#text(size: 8pt, fill: luma(115))[#(q.points)] #text(size: 7pt)[pkt]]"
         if block.show_points
         else "[]"
     )
@@ -141,13 +196,14 @@ def _questions_block(block: QuestionsBlock) -> str:
     body = (
         "#for q in c.questions ["
         f"#block(above: 0pt, below: {block.spacing_mm}mm)["
-        "#grid(columns: (1fr, auto), column-gutter: 6mm, "
-        "[#text(weight: \"bold\")[#q.number.] #eval(q.text, mode: \"markup\")], "
+        "#grid(columns: (8mm, 1fr, auto), column-gutter: 4mm, "
+        "[#text(weight: \"bold\")[#(q.number).]], "
+        "[#eval(q.text, mode: \"markup\")], "
         f"{point_expr})"
         "#v(2pt)"
-        "#if q.image != \"\" [#image(q.image, width: 90mm)#v(2pt)]"
+        "#if q.image != \"\" [#block(width: 100%)[#image(q.image, width: 90mm)]#v(2pt)]"
         "#for o in q.options ["
-        "#grid(columns: (7mm, 1fr), column-gutter: 2mm, "
+        "#grid(columns: (8mm, 1fr), column-gutter: 2.5mm, "
         f"{letter_expr}, [#eval(o.text, mode: \"markup\")])"
         "]"
         "]"
@@ -161,13 +217,13 @@ def _questions_block(block: QuestionsBlock) -> str:
 def _footer_content(block: FooterBlock, meta: dict[str, str]) -> str:
     """Footer for the page template; supports ``{page}`` via the page counter."""
 
-    text = _fill(block.text, meta)
-    style = "#text(size: 7.5pt, fill: luma(90))"
-    if "{page}" in text:
-        before, after = text.split("{page}", 1)
-        body = f"{_markup(before)}#context counter(page).display(){_markup(after)}"
-    else:
-        body = _markup(text)
+    page_token = "\u0000PAGE\u0000"
+    text = _fill(block.text.replace("{page}", page_token), meta)
+    style = "#text(size: 7.5pt, fill: luma(92))"
+    chunks = text.split(page_token)
+    body = _markup(chunks[0])
+    for chunk in chunks[1:]:
+        body += "#context counter(page).display()" + _markup(chunk)
     return f"align(center)[{style}[{body}]]"
 
 
@@ -176,7 +232,7 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
     accent = layout.theme.accent
     parts = [
         f"#page(margin: 0mm, width: {page['width']:.3f}mm, height: {page['height']:.3f}mm, "
-        "footer: none)["
+        "footer: none, header: none)["
     ]
     for marker in geometry["markers"]:
         x = marker["x_mm"] - marker["size_mm"] / 2
@@ -187,67 +243,85 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
         )
     header = geometry["header"]
     qr = geometry["qr"]
-    header_bits: list[str] = []
-    if block.show_name:
-        header_bits.extend(
-            [
-                '#eval(c.student_name, mode: "markup")',
-                '#if c.group != "" [· grupa #eval(c.group, mode: "markup")]',
-                '#if c.student_id != "" [· nr indeksu: #eval(c.student_id, mode: "markup")]',
-            ]
-        )
-    header_bits.append("· wersja #(c.variant + 1)")
-    if block.show_code:
-        header_bits.append('#if c.code != "" [· #c.code]')
+    text_width = max(60.0, qr["x_mm"] - header["x_mm"] - 5.0)
+    name_expr = "#c.student_name" if block.show_name else ""
+    meta_expr = (
+        "#{"
+        "let parts = ();"
+        'if c.group_short != "" { parts.push("grupa " + c.group_short) };'
+        'if c.student_id != "" { parts.push("nr indeksu: " + c.student_id) };'
+        'parts.push("wersja " + str(c.variant + 1));'
+        'if c.code != "" { parts.push(c.code) };'
+        'parts.join(" · ")'
+        "}"
+    )
     parts.append(
         f"#place(dx: {header['x_mm']:.3f}mm, dy: {header['y_mm']:.3f}mm)["
-        f"#text(size: 12pt, weight: \"bold\")[{_markup(block.title)}]"
-        "#linebreak()#text(size: 8pt, fill: luma(80))["
-        + " ".join(header_bits)
-        + "]]"
+        f"#block(width: {text_width:.3f}mm)["
+        f"#text(size: 13pt, weight: \"bold\")[{_markup(block.title)}]"
+        + (f"#linebreak()#text(size: 10.5pt, weight: \"medium\")[{name_expr}]" if name_expr else "")
+        + "#linebreak()#text(size: 8pt, fill: luma(95))["
+        + meta_expr
+        + "]]]"
     )
     parts.append(
         f"#place(dx: {qr['x_mm']:.3f}mm, dy: {qr['y_mm']:.3f}mm)["
         f"#image(\"qr/\" + c.code + \".png\", width: {qr['size_mm']:.3f}mm)]"
     )
-    for field in (geometry.get("identity") or {}).values():
-        if int(field.get("digits", 0)) <= 0:
+    parts.append(
+        "#place(center + bottom, dy: -5mm)["
+        "#text(size: 7pt, fill: luma(120))["
+        "strona #context counter(page).display()]]"
+    )
+
+    def digit_box(x: float, y: float, radius: float, digit: str) -> str:
+        return (
+            f"#place(dx: {x - radius:.3f}mm, dy: {y - radius:.3f}mm)["
+            f"#rect(width: {2 * radius:.3f}mm, height: {2 * radius:.3f}mm, "
+            f"stroke: 0.45pt + rgb({_lit(accent)}))"
+            f"#place(center + horizon)[#text(size: 4.2pt, fill: luma(45))[{digit}]]]"
+        )
+
+    for identity_field in (geometry.get("identity") or {}).values():
+        if int(identity_field.get("digits", 0)) <= 0:
             continue
         parts.append(
-            f"#place(dx: {field['label_x_mm']:.3f}mm, dy: {field['label_y_mm']:.3f}mm)["
-            f"#text(size: 7pt, weight: \"bold\")[{_markup(field['label'])}]]"
+            f"#place(dx: {identity_field['label_x_mm']:.3f}mm, "
+            f"dy: {identity_field['label_y_mm']:.3f}mm)["
+            f"#text(size: 7pt, weight: \"bold\")[{_markup(identity_field['label'])}]]"
         )
-        for position in range(int(field["digits"])):
-            x = field["x_mm"] + position * field["column_gap_mm"] - 1.5
+        for position in range(int(identity_field["digits"])):
+            x = identity_field["x_mm"] + position * identity_field["column_gap_mm"] - 1.5
             parts.append(
-                f"#place(dx: {x:.3f}mm, dy: {field['header_y_mm']:.3f}mm)["
-                f"#text(size: 6pt, fill: luma(90))[{position + 1}]]"
+                f"#place(dx: {x:.3f}mm, dy: {identity_field['header_y_mm']:.3f}mm)["
+                f"#text(size: 6pt, fill: luma(95))[{position + 1}]]"
             )
-        for bubble in field["bubbles"]:
-            x = bubble["x_mm"] - bubble["radius_mm"]
-            y = bubble["y_mm"] - bubble["radius_mm"]
+        for bubble in identity_field["bubbles"]:
             parts.append(
-                f"#place(dx: {x:.3f}mm, dy: {y:.3f}mm)["
-                f"#circle(radius: {bubble['radius_mm']:.3f}mm, stroke: 0.5pt + rgb({_lit(accent)}))"
-                f"#place(center + horizon)[#text(size: 4pt, fill: luma(40))[{bubble['digit']}]]]"
+                digit_box(
+                    bubble["x_mm"],
+                    bubble["y_mm"],
+                    bubble["radius_mm"],
+                    str(bubble["digit"]),
+                )
             )
     for label in geometry["labels"]:
         parts.append(
             f"#place(dx: {label['x_mm']:.3f}mm, dy: {label['y_mm']:.3f}mm)["
-            f"#text(size: 7pt, weight: \"bold\")[{label['text']}]]"
+            f"#text(size: 8pt, weight: \"bold\")[{label['text']}]]"
         )
     for bubble in geometry["bubbles"]:
-        x = bubble["x_mm"] - bubble["radius_mm"]
-        y = bubble["y_mm"] - bubble["radius_mm"]
+        x = bubble["x_mm"]
+        y = bubble["y_mm"]
+        size = 2 * bubble["radius_mm"]
         parts.append(
-            f"#place(dx: {x:.3f}mm, dy: {y:.3f}mm)["
-            f"#circle(radius: {bubble['radius_mm']:.3f}mm, stroke: 0.55pt + rgb({_lit(accent)}))"
-            f"#place(center + horizon)[#text(size: 4.8pt, fill: luma(40))[{bubble['label']}]]]"
+            f"#place(dx: {x - size / 2:.3f}mm, dy: {y - size / 2:.3f}mm)["
+            f"#rect(width: {size:.3f}mm, height: {size:.3f}mm, "
+            f"stroke: 0.7pt + rgb({_lit(accent)}))"
+            f"#place(center + horizon)[#text(size: 5.6pt, fill: luma(45))[{bubble['label']}]]]"
         )
     parts.append("]")
     return "".join(parts)
-
-
 def build_copy_specs(exam, session, copies: Iterable) -> tuple[list[CopySpec], int, int]:
     """Materialise per-copy question order, option order and answer key."""
 
@@ -363,7 +437,7 @@ def _render_source(
         "#for (i, c) in spec.copies.enumerate() [",
     ]
     if not include_answer_sheet and not answer_sheets_only:
-        lines.append("#if i > 0 [#pagebreak()]")
+        lines.append("#if i > 0 [#pagebreak(weak: true)]")
     sheet: AnswerSheetBlock | None = None
     for block in layout.blocks:
         if answer_sheets_only and not isinstance(block, AnswerSheetBlock):
@@ -382,10 +456,11 @@ def _render_source(
                 sheet = block
         elif block.type == "page_break":
             if not answer_sheets_only and include_answer_sheet:
-                lines.append("#pagebreak()")
+                lines.append("#pagebreak(weak: true)")
     if sheet is not None and include_answer_sheet:
         if not answer_sheets_only:
-            lines.append("#pagebreak()")
+            # Weak breaks never produce an empty page with only a footer.
+            lines.append("#pagebreak(weak: true)")
         lines.append(_answer_sheet_page(sheet, geometry, layout))
     lines.append("]")
     return "\n".join(lines)
@@ -437,7 +512,6 @@ def render_exam(
         "session_name": session.name,
         "date": session.session_date.isoformat(),
         "instructor": instructor or "",
-        "page": "1",
     }
     spec = {
         "meta": meta,
@@ -447,6 +521,7 @@ def render_exam(
                 "code": s.code,
                 "student_name": s.student_name,
                 "group": s.group,
+                "group_short": _short_group(s.group),
                 "student_id": s.student_id,
                 "variant": s.variant,
                 "exam_title": meta["exam_title"],
@@ -583,7 +658,6 @@ def render_layout_preview(
         "exam_title": "Przykładowy test",
         "session_name": "Przykładowy sprawdzian",
         "date": date.today().isoformat(),
-        "page": "1",
     }
     spec = {
         "meta": meta,
@@ -593,6 +667,7 @@ def render_layout_preview(
                 "code": code,
                 "student_name": spec_copy.student_name,
                 "group": spec_copy.group,
+                "group_short": _short_group(spec_copy.group),
                 "student_id": spec_copy.student_id,
                 "variant": 0,
                 "exam_title": meta["exam_title"],
@@ -624,7 +699,6 @@ def render_layout_preview(
 def render_preview_png(pdf_path: str | Path, page: int = 0, dpi: int = 110) -> bytes:
     """Render one PDF page to PNG bytes for the layout editor."""
 
-    import numpy as np
     import pypdfium2 as pdfium
 
     pdf = pdfium.PdfDocument(str(pdf_path))
