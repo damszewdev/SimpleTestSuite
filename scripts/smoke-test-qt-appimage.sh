@@ -1,12 +1,11 @@
 #!/bin/sh
-# Smoke-test the Qt AppImage: the main window must appear and stay up.
+# Smoke-test the Qt AppImage: the application process must stay up.
 set -eu
 APP=${1:?usage: smoke-test-qt-appimage.sh /path/to/AppImage}
 DATA=$(mktemp -d -t simpletestsuite-qt-data.XXXXXX)
 LOG=$(mktemp -t simpletestsuite-qt.XXXXXX.log)
 export APPIMAGE_EXTRACT_AND_RUN=1
 export STS_DATA_DIR="$DATA"
-export QT_QPA_PLATFORM=xcb
 
 cleanup() {
 	if [ -n "${PID:-}" ]; then
@@ -23,22 +22,14 @@ else
 fi
 PID=$!
 
-ready=0
-for _ in $(seq 1 80); do
-	if DISPLAY=${DISPLAY:-:99} xdotool search --name "SimpleTestSuite" >/dev/null 2>&1; then
-		ready=1
-		break
-	fi
-	sleep 0.5
-done
-if [ "$ready" != 1 ]; then
-	# xvfb-run picks its own display; fall back to checking the process only.
-	if kill -0 "$PID" 2>/dev/null; then
-		ready=1
-	fi
+sleep 8
+if ! kill -0 "$PID" 2>/dev/null; then
+	echo "Qt application exited during startup" >&2
+	cat "$LOG" >&2
+	exit 1
 fi
-if [ "$ready" != 1 ]; then
-	echo "Qt window did not appear" >&2
+if grep -qE "Traceback|Could not load the Qt platform plugin|failed to start" "$LOG"; then
+	echo "Qt application reported a startup error" >&2
 	cat "$LOG" >&2
 	exit 1
 fi

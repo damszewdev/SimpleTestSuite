@@ -618,10 +618,17 @@ class TemplateDialog(QDialog):
             return
         template_id = self.source["id"]
 
-        def load(target: str, label: QLabel):
-            data = self.page.main.api.image(
-                f"/templates/{template_id}/preview.png", {"target": target, "v": 1}
+        def work():
+            return (
+                self.page.main.api.image(
+                    f"/templates/{template_id}/preview.png", {"target": "test", "v": 1}
+                ),
+                self.page.main.api.image(
+                    f"/templates/{template_id}/preview.png", {"target": "answer", "v": 1}
+                ),
             )
+
+        def show(label: QLabel, data: bytes) -> None:
             from PySide6.QtGui import QPixmap
 
             pixmap = QPixmap()
@@ -636,14 +643,14 @@ class TemplateDialog(QDialog):
             else:
                 label.setText("Nie można wczytać podglądu.")
 
-        def work():
-            load("test", self.preview_test)
-            load("answer", self.preview_answer)
+        def done(payload) -> None:
+            show(self.preview_test, payload[0])
+            show(self.preview_answer, payload[1])
 
         def failed(message: str) -> None:
             self.preview_test.setText(message)
 
-        self.page.main.tasks.run(work, lambda _: None, failed)
+        self.page.main.tasks.run(work, done, failed)
 
     def accept(self) -> None:
         if self.source is None:
