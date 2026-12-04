@@ -55,3 +55,55 @@ def duplicate_session(
     session.flush()
     session.refresh(new_session, ["copies"])
     return new_session
+
+
+def retake_failed(
+    session: Session,
+    session_id: int,
+    *,
+    threshold: float,
+    name: str | None = None,
+) -> ExamSession:
+    """Create a retake for students whose result is below ``threshold`` percent."""
+
+    source = get_session(session, session_id)
+    if source is None:
+        raise ValueError(f"session {session_id} not found")
+    if not source.copies:
+        raise ValueError("source session has no copies")
+    selected = []
+    for copy in source.copies:
+        result = copy.result
+        if copy.student_id is None or result is None:
+            continue
+        percent = (float(result.score) / float(result.max_score) * 100.0) if result.max_score else 0.0
+        if percent < threshold:
+            selected.append(copy)
+    if not selected:
+        raise ValueError("no student is below the pass threshold")
+    new_session = create_session(
+        session,
+        exam_id=source.exam_id,
+        name=(name or "").strip() or f"{source.name} (poprawka)",
+        group_name=None,
+        session_date=date.today(),
+        student_ids=[copy.student_id for copy in selected if copy.student_id is not None],
+        anonymous_count=0,
+        notes=source.notes,
+        template_id=source.template_id,
+    )
+    new_copies = list(
+        session.scalars(
+            select(Copy)
+            .where(Copy.session_id == new_session.id)
+            .order_by(Copy.id)
+        )
+    )
+    by_student = {copy.student_id: copy for copy in selected if copy.student_id is not None}
+    for new_copy in new_copies:
+        source_copy = by_student.get(new_copy.student_id)
+        if source_copy is not None:
+            new_copy.variant = source_copy.variant
+    session.flush()
+    session.refresh(new_session, ["copies"])
+    return new_session

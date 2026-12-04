@@ -77,6 +77,10 @@ def _header_block(block: HeaderBlock, meta: dict[str, str], accent: str) -> str:
     subtitle = _fill(block.subtitle, meta)
     if subtitle:
         parts.append(f"#linebreak()#text(size: 9pt, fill: luma(80))[{_markup(subtitle)}]")
+    if meta.get("instructor"):
+        parts.append(
+            f"#linebreak()#text(size: 8.5pt, fill: luma(90))[{_markup(str(meta['instructor']))}]"
+        )
     if block.show_rule:
         parts.append(f"#v(4pt)#line(length: 100%, stroke: 0.8pt + rgb({_lit(accent)}))")
     parts.append("]")
@@ -398,6 +402,7 @@ def render_exam(
     include_answer_sheet: bool = True,
     answer_sheets_only: bool = False,
     omit_student_block: bool = False,
+    instructor: str | None = None,
 ) -> RenderResult:
     specs, question_count, max_options = build_copy_specs(exam, session, copies)
     geometry = answer_sheet_geometry(layout, question_count, max_options)
@@ -411,6 +416,7 @@ def render_exam(
         "exam_title": title or exam.title,
         "session_name": session.name,
         "date": session.session_date.isoformat(),
+        "instructor": instructor or "",
         "page": "1",
     }
     spec = {

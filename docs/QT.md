@@ -59,3 +59,21 @@ it. It uses a temporary data directory.
   up. If the UI crashes, the process exits with it.
 - Google Drive sync is available on the Synchronizacja screen exactly as in
   the NSH build; see [`SYNC.md`](SYNC.md).
+
+## Workflow
+
+- **Pytania**: wyszukiwanie po treści, dział i temat, edycja z zaznaczaniem
+  poprawnych odpowiedzi; przycisk usunięcia odpowiedzi jest czerwony i pyta
+  o potwierdzenie, jeśli pole jest wypełnione.
+- **Uczniowie**: wyszukiwanie i filtr grupy; cztery osobne pola hierarchii
+  (zakres lat → wykład → ćwiczenia → klinika) oraz picker istniejącej grupy.
+  Domyślna kolejność to grupa, nazwisko, imię.
+- **Zbiór pytań**: wybór wielu działów i tematów, tryb „którykolwiek/wszystkie”
+  dla tematów, „Wybierz wszystkie”, losowanie i elastyczna kolumna treści.
+- **Sprawdziany**: wybór testu i szablonu, uproszczony tryb arkuszy
+  anonimowych, ręczna poprawa arkusza, poprawka dla uczniów poniżej progu.
+- **Eksport**: PDF i CSV są zapisywane przez systemowy dialog plików, a nie
+  tylko otwierane przez backend. „Otwórz PDF/CSV” otwiera wybrany plik w
+  aplikacji systemowej.
+- **Ustawienia**: prowadzący (dodawany do nagłówka PDF i widoku sprawdzianu),
+  próg zdawalności oraz edytowalna skala ocen procentowych.

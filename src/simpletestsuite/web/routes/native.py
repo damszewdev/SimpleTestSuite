@@ -7,11 +7,12 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ... import __version__
+from ... import app_settings
 from ...models import Exam, Question, Session as ExamSession, Student, Template
 from ...services.backup import backup_database
 from ...services.google_drive import (
@@ -36,6 +37,8 @@ from ...services.questions import (
     update_question,
 )
 from ...services.scans import scan_document
+from ...services.retake import retake_failed
+from ...services.review import review_questions, save_manual_answers
 from ...services.sessions import (
     create_session,
     delete_session,
@@ -128,6 +131,8 @@ def _session_summary(item: ExamSession) -> dict:
         "exam": item.exam.title if item.exam else None,
         "date": item.session_date.isoformat(),
         "group": item.group_name,
+        "template_id": item.template_id,
+        "template": item.template.name if item.template else None,
         "status": item.status,
         "copies": len(item.copies),
         "scanned": len({scan.copy_id for scan in item.scans if scan.copy_id}),
@@ -409,12 +414,17 @@ def sessions(db: Session = Depends(get_db)):
 
 
 @router.get("/sessions/{session_id}")
-def session_detail(session_id: int, db: Session = Depends(get_db)):
+def session_detail(session_id: int, request: Request, db: Session = Depends(get_db)):
     item = get_session(db, session_id)
     if item is None:
         return _fail("session not found", 404)
+    preferences = app_settings.load(request.app.state.settings.data_dir)
+    pdf = item.copies[0].pdf_path if item.copies else None
     return {
         **_session_summary(item),
+        "instructor": preferences.instructor,
+        "pdf": pdf,
+        "pdf_ready": bool(pdf and Path(pdf).exists()),
         "copies": [
             {
                 "id": copy.id,
@@ -449,6 +459,7 @@ async def session_create(request: Request, db: Session = Depends(get_db)):
             ),
             anonymous_count=int(payload.get("anonymous_count", 0) or 0) or None,
             notes=str(payload.get("notes", "")).strip() or None,
+            template_id=int(payload["template_id"]) if payload.get("template_id") else None,
         )
         db.commit()
     except (ValueError, TypeError) as exc:
@@ -459,8 +470,14 @@ async def session_create(request: Request, db: Session = Depends(get_db)):
 
 @router.post("/sessions/{session_id}/build")
 def session_build(session_id: int, request: Request, db: Session = Depends(get_db)):
+    preferences = app_settings.load(request.app.state.settings.data_dir)
     try:
-        pdf = render_session(db, session_id, request.app.state.settings.builds_dir)
+        pdf = render_session(
+            db,
+            session_id,
+            request.app.state.settings.builds_dir,
+            instructor=preferences.instructor,
+        )
     except (ValueError, RuntimeError) as exc:
         db.rollback()
         return _fail(friendly_error(exc))
@@ -691,6 +708,147 @@ async def sync_run(request: Request, db: Session = Depends(get_db)):
         db.rollback()
         return _fail(str(exc))
     return {"ok": True, **summary}
+
+
+@router.get("/sessions/{session_id}/copies/{copy_id}")
+def copy_detail(session_id: int, copy_id: int, db: Session = Depends(get_db)):
+    item = get_session(db, session_id)
+    if item is None:
+        return _fail("session not found", 404)
+    copy = next((entry for entry in item.copies if entry.id == copy_id), None)
+    if copy is None:
+        return _fail("copy not found", 404)
+    answers = (copy.result.answers if copy.result else {}) or {}
+    questions = review_questions(db, item, copy.key_data or {})
+    for question in questions:
+        question["selected"] = answers.get(str(question["number"]), [])
+    return {
+        "copy": {
+            "id": copy.id,
+            "code": copy.code,
+            "student": copy.student.full_name if copy.student else None,
+            "student_id": copy.student.external_id if copy.student else None,
+            "group": copy.student.group_name if copy.student else None,
+            "status": copy.status,
+            "score": copy.result.score if copy.result else None,
+            "max_score": copy.result.max_score if copy.result else None,
+            "manual": bool(copy.result and copy.result.manual),
+        },
+        "questions": questions,
+    }
+
+
+@router.post("/sessions/{session_id}/copies/{copy_id}/answers")
+async def copy_answers(
+    session_id: int,
+    copy_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    item = get_session(db, session_id)
+    if item is None:
+        return _fail("session not found", 404)
+    copy = next((entry for entry in item.copies if entry.id == copy_id), None)
+    if copy is None:
+        return _fail("copy not found", 404)
+    payload = await request.json()
+    raw = payload.get("answers") or {}
+    try:
+        answers = {
+            str(number): sorted({int(value) for value in values})
+            for number, values in raw.items()
+        }
+        save_manual_answers(
+            db,
+            copy,
+            answers,
+            negative_points=item.exam.negative_points if item.exam else 0.0,
+        )
+        if item.copies and all(entry.status == "graded" for entry in item.copies):
+            item.status = "graded"
+        db.commit()
+    except (ValueError, TypeError) as exc:
+        db.rollback()
+        return _fail(friendly_error(exc))
+    return _session_summary(item)
+
+
+@router.get("/app-settings")
+def get_app_settings(request: Request):
+    return app_settings.load(request.app.state.settings.data_dir).as_dict()
+
+
+@router.put("/app-settings")
+async def put_app_settings(request: Request):
+    payload = await request.json()
+    current = app_settings.load(request.app.state.settings.data_dir)
+    values = app_settings.AppSettings.from_dict({**current.as_dict(), **payload})
+    app_settings.save(request.app.state.settings.data_dir, values)
+    return values.as_dict()
+
+
+@router.get("/export/questions.csv")
+def questions_export_csv(db: Session = Depends(get_db)):
+    return Response(
+        "\ufeff" + export_questions_csv(db),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="pytania.csv"'},
+    )
+
+
+@router.get("/export/students.csv")
+def students_export_csv(db: Session = Depends(get_db)):
+    return Response(
+        "\ufeff" + export_students_csv(db),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="uczniowie.csv"'},
+    )
+
+
+@router.get("/sessions/{session_id}/results.csv")
+def session_results_csv(session_id: int, db: Session = Depends(get_db)):
+    from .sessions import _results_csv
+
+    item = get_session(db, session_id)
+    if item is None:
+        return _fail("session not found", 404)
+    return Response(
+        "\ufeff" + _results_csv(item),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="wyniki-sesji-{session_id}.csv"'},
+    )
+
+
+@router.get("/sessions/{session_id}/pdf")
+def session_pdf(session_id: int, db: Session = Depends(get_db)):
+    item = get_session(db, session_id)
+    if item is None or not item.copies or not item.copies[0].pdf_path:
+        return _fail("session has no PDF")
+    path = Path(item.copies[0].pdf_path)
+    if not path.exists():
+        return _fail("session has no PDF")
+    return FileResponse(path, media_type="application/pdf", filename=f"sprawdzian-{session_id}.pdf")
+
+
+@router.post("/sessions/{session_id}/retake-failed")
+async def session_retake_failed(
+    session_id: int, request: Request, db: Session = Depends(get_db)
+):
+    payload = await request.json()
+    preferences = app_settings.load(request.app.state.settings.data_dir)
+    threshold = float(payload.get("threshold", preferences.pass_threshold) or 0)
+    try:
+        item = retake_failed(
+            db,
+            session_id,
+            threshold=threshold,
+            name=str(payload.get("name", "")).strip() or None,
+        )
+        db.commit()
+    except (ValueError, TypeError) as exc:
+        db.rollback()
+        return _fail(friendly_error(exc))
+    return _session_summary(item)
 
 
 @router.post("/demo")

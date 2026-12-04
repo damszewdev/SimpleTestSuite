@@ -14,6 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ...models import Scan
+from ... import app_settings
 from ...services.exams import list_exams
 from ...services.mobile import mobile_key_payload
 from ...services.open import open_path, write_generated
@@ -125,7 +126,12 @@ def session_duplicate(session_id: int, db: Session = Depends(get_db)):
 @router.post("/{session_id}/build")
 def session_build(session_id: int, request: Request, db: Session = Depends(get_db)):
     try:
-        pdf = render_session(db, session_id, request.app.state.settings.builds_dir)
+        pdf = render_session(
+            db,
+            session_id,
+            request.app.state.settings.builds_dir,
+            instructor=app_settings.load(request.app.state.settings.data_dir).instructor,
+        )
     except (ValueError, RuntimeError) as exc:
         db.rollback()
         return flash_redirect(f"/sessions/{session_id}", f"Nie udało się zrobić PDF: {friendly_error(exc)}", "bad")

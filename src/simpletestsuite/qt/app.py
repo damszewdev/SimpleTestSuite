@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtCore import QLibraryInfo, QLocale, QPointF, QSettings, QStandardPaths, Qt, QTimer, QTranslator
+from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -29,6 +30,24 @@ from .pages_sessions import SessionsPage, SettingsPage, SyncPage, TemplatesPage
 from .workers import Tasks
 from .widgets import error
 
+def _check_icon() -> str:
+    """A visible check mark for QSS-styled checkboxes, generated at run time."""
+
+    directory = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation))
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "sts-check.png"
+    if not path.exists():
+        pixmap = QPixmap(16, 16)
+        pixmap.fill(QColor(0, 0, 0, 0))
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor("#ffffff"), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        painter.drawPolyline([QPointF(3.2, 8.2), QPointF(6.6, 11.6), QPointF(12.8, 4.6)])
+        painter.end()
+        pixmap.save(str(path), "PNG")
+    return path.as_posix()
+
+
 LIGHT = """
 * { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 13px; }
 QMainWindow, QWidget { background: #f4f5f7; color: #1b2430; }
@@ -49,6 +68,8 @@ QPushButton { background: #ffffff; border: 1px solid #d7dde4; border-radius: 7px
 QPushButton:hover { background: #f2f5f8; }
 QPushButton[primary="true"] { background: #1f5f8b; border-color: #1f5f8b; color: white; font-weight: 600; }
 QPushButton[primary="true"]:hover { background: #184d72; }
+QPushButton[danger="true"] { color: #b42318; border-color: #e3b4b0; }
+QPushButton[danger="true"]:hover { background: #fdf2f1; }
 QLineEdit, QPlainTextEdit, QSpinBox, QDateEdit, QComboBox {
   background: #ffffff; border: 1px solid #d7dde4; border-radius: 7px; padding: 6px;
   selection-background-color: #cfe4f4;
@@ -58,7 +79,18 @@ QTableWidget { background: #ffffff; alternate-background-color: #f8fafb; border:
 QHeaderView::section { background: #f7f9fb; border: none; border-bottom: 1px solid #e1e5ea; padding: 7px; color: #68737f; font-weight: 600; }
 QTableWidget::item:selected { background: #dcebf7; color: #12212e; }
 QStatusBar { color: #68737f; }
-QCheckBox { spacing: 6px; }
+QCheckBox { spacing: 7px; }
+QCheckBox::indicator, QRadioButton::indicator {
+  width: 17px; height: 17px; border: 1px solid #9aa8b6; border-radius: 4px; background: #ffffff;
+}
+QCheckBox::indicator:hover, QRadioButton::indicator:hover { border-color: #1f5f8b; }
+QCheckBox::indicator:checked, QRadioButton::indicator:checked {
+  background: #1f5f8b; border-color: #1f5f8b; image: url({{CHECK}});
+}
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { background: #edf0f3; border-color: #c9d1d9; }
+QRadioButton::indicator { border-radius: 9px; }
+QPushButton:disabled { color: #9aa7b4; background: #edf0f3; border-color: #d7dde4; }
+QPushButton[primary="true"]:disabled { background: #a9c3d6; border-color: #a9c3d6; color: #eef4f9; }
 QDialog { background: #f4f5f7; color: #1b2430; }
 """
 
@@ -82,6 +114,8 @@ QPushButton { background: #161b22; border: 1px solid #303841; border-radius: 7px
 QPushButton:hover { background: #1c232c; }
 QPushButton[primary="true"] { background: #6ea8d8; border-color: #6ea8d8; color: #08121b; font-weight: 600; }
 QPushButton[primary="true"]:hover { background: #8abce3; }
+QPushButton[danger="true"] { color: #f08a82; border-color: #5b3434; }
+QPushButton[danger="true"]:hover { background: #2a1b1b; }
 QLineEdit, QPlainTextEdit, QSpinBox, QDateEdit, QComboBox {
   background: #0f151c; border: 1px solid #303841; border-radius: 7px; padding: 6px; color: #e6edf3;
   selection-background-color: #284a66;
@@ -92,7 +126,18 @@ QTableWidget { background: #161b22; alternate-background-color: #121820; border:
 QHeaderView::section { background: #1b222b; border: none; border-bottom: 1px solid #2a3038; padding: 7px; color: #9aa7b4; font-weight: 600; }
 QTableWidget::item:selected { background: #22384b; color: #e6edf3; }
 QStatusBar { color: #9aa7b4; }
-QCheckBox { spacing: 6px; color: #e6edf3; }
+QCheckBox { spacing: 7px; color: #e6edf3; }
+QCheckBox::indicator, QRadioButton::indicator {
+  width: 17px; height: 17px; border: 1px solid #5b6875; border-radius: 4px; background: #0f151c;
+}
+QCheckBox::indicator:hover, QRadioButton::indicator:hover { border-color: #8abce3; }
+QCheckBox::indicator:checked, QRadioButton::indicator:checked {
+  background: #6ea8d8; border-color: #6ea8d8; image: url({{CHECK}});
+}
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { background: #1b222b; border-color: #303841; }
+QRadioButton::indicator { border-radius: 9px; }
+QPushButton:disabled { color: #65717d; background: #141a21; border-color: #2a3038; }
+QPushButton[primary="true"]:disabled { background: #284a66; border-color: #284a66; color: #9aa7b4; }
 QDialog { background: #0d1117; color: #e6edf3; }
 QMessageBox { background: #0d1117; color: #e6edf3; }
 """
@@ -107,6 +152,7 @@ class MainWindow(QMainWindow):
         self.store = QSettings("SimpleTestSuite", "SimpleTestSuite")
         self.dark = self.store.value("dark", False, type=bool)
         self.bootstrap: dict = {}
+        self.app_settings: dict = {}
         self.questions: list[dict] = []
         self.students: list[dict] = []
         self.exams: list[dict] = []
@@ -161,7 +207,7 @@ class MainWindow(QMainWindow):
             ("dashboard", "Pulpit"),
             ("questions", "Pytania"),
             ("students", "Uczniowie"),
-            ("exams", "Testy"),
+            ("exams", "Zbiór pytań"),
             ("sessions", "Sprawdziany"),
             ("templates", "Szablony"),
             ("sync", "Synchronizacja"),
@@ -217,6 +263,7 @@ class MainWindow(QMainWindow):
                 "exams": self.api.exams(),
                 "sessions": self.api.sessions(),
                 "templates": self.api.templates(),
+                "app_settings": self.api.get("/api/native/app-settings"),
             }
 
         def done(data: dict) -> None:
@@ -226,6 +273,7 @@ class MainWindow(QMainWindow):
             self.exams = data["exams"]
             self.sessions = data["sessions"]
             self.templates = data["templates"]
+            self.app_settings = data["app_settings"]
             self.pages["questions"].sync_filters()
             self.pages["students"].sync_filters()
             for page in self.pages.values():
@@ -253,7 +301,8 @@ class MainWindow(QMainWindow):
     def apply_theme(self) -> None:
         app = QApplication.instance()
         if app is not None:
-            app.setStyleSheet(DARK if self.dark else LIGHT)
+            check = _check_icon()
+            app.setStyleSheet((DARK if self.dark else LIGHT).replace("{{CHECK}}", check))
         settings = self.pages.get("settings") if hasattr(self, "pages") else None
         if settings is not None:
             settings.dark.blockSignals(True)
@@ -273,7 +322,14 @@ def main(argv: list[str] | None = None) -> int:
         if argument == "--data-dir" and index + 1 < len(argv):
             data_dir = Path(argv[index + 1]).expanduser()
     settings = Settings(data_dir=data_dir) if data_dir else Settings()
+    import os
+
+    if os.environ.get("DBUS_SESSION_BUS_ADDRESS") and os.environ.get("XDG_CURRENT_DESKTOP"):
+        os.environ.setdefault("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")
     app = QApplication(argv)
+    translator = QTranslator(app)
+    if translator.load(QLocale("pl_PL"), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        app.installTranslator(translator)
     app.setApplicationName("SimpleTestSuite")
     app.setApplicationVersion(__version__)
     app.setStyle("Fusion")

@@ -82,8 +82,11 @@ cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
 LIB="$HERE/usr/lib/simpletestsuite"
-export QT_QPA_PLATFORM_PLUGIN_PATH="$LIB/PySide6/Qt/plugins/platforms"
-export QT_PLUGIN_PATH="$LIB/PySide6/Qt/plugins"
+export QT_QPA_PLATFORM_PLUGIN_PATH="$LIB/_internal/PySide6/Qt/plugins/platforms"
+export QT_PLUGIN_PATH="$LIB/_internal/PySide6/Qt/plugins"
+if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -n "${XDG_CURRENT_DESKTOP:-}" ]; then
+	export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-xdgdesktopportal}"
+fi
 exec "$LIB/SimpleTestSuite" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"

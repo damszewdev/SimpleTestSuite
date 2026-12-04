@@ -181,11 +181,13 @@ class Session(Base):
     name: Mapped[str] = mapped_column(String(256))
     session_date: Mapped[date] = mapped_column(Date, default=date.today)
     group_name: Mapped[str | None] = mapped_column(String(128))
+    template_id: Mapped[int | None] = mapped_column(ForeignKey("templates.id", ondelete="SET NULL"))
     status: Mapped[str] = mapped_column(String(16), default="draft")
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     exam: Mapped[Exam] = relationship(back_populates="sessions")
+    template: Mapped[Template | None] = relationship()
     copies: Mapped[list[Copy]] = relationship(
         back_populates="session", cascade="all, delete-orphan", order_by="Copy.id"
     )

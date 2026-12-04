@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from .config import Settings, get_settings
+from . import app_settings
 from .db import open_database
 from .services.backup import backup_database, restore_database
 from .services.scans import scan_document
@@ -87,7 +88,12 @@ def cmd_build(args) -> int:
     settings = _settings(args)
     db = _database(settings)
     with db.session() as session:
-        pdf = render_session(session, args.session_id, settings.builds_dir)
+        pdf = render_session(
+            session,
+            args.session_id,
+            settings.builds_dir,
+            instructor=app_settings.load(settings.data_dir).instructor,
+        )
     print(pdf)
     db.dispose()
     return 0

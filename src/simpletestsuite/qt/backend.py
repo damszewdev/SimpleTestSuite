@@ -148,6 +148,16 @@ class Api:
             timeout=300,
         )
 
+    def download(self, path: str, params: dict | None = None) -> bytes:
+        response = self._session().get(f"{self.base}{path}", params=params, timeout=120)
+        if not response.ok:
+            try:
+                message = response.json().get("error") or response.text
+            except ValueError:
+                message = response.text
+            raise ApiError(str(message or f"HTTP {response.status_code}"), response.status_code)
+        return response.content
+
     def image(self, path: str, params: dict | None = None) -> bytes:
         response = self._session().get(f"{self.base}{path}", params=params, timeout=60)
         if not response.ok:

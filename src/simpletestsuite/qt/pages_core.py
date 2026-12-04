@@ -5,10 +5,12 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QComboBox,
     QFileDialog,
     QHeaderView,
+    QListWidget,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -21,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .widgets import Card, FormDialog, Page, error, fill_table, plural, selected_id, table
+from .widgets import Card, FormDialog, Page, error, fill_table, plural, save_bytes, selected_id, table
 
 
 class DashboardPage(Page):
@@ -120,12 +122,17 @@ class AnswerRow(QWidget):
         self.removed = False
         remove = QPushButton("×")
         remove.setFixedWidth(30)
+        remove.setProperty("danger", True)
         remove.clicked.connect(self.remove_row)
         row.addWidget(self.text, 1)
         row.addWidget(self.correct)
         row.addWidget(remove)
 
     def remove_row(self) -> None:
+        if self.text.text().strip() and QMessageBox.question(
+            self, "Usunąć odpowiedź?", self.text.text()
+        ) != QMessageBox.StandardButton.Yes:
+            return
         self.removed = True
         self.setVisible(False)
 
@@ -178,6 +185,7 @@ class QuestionDialog(FormDialog):
             answers = [{"text": "", "is_correct": False} for _ in range(4)]
         for answer in answers:
             self.answers_box.addWidget(AnswerRow(self, answer.get("text", ""), answer.get("is_correct", False)))
+        self.track_changes()
 
     def add_layout(self, layout: QVBoxLayout) -> None:
         wrapper = QWidget()
@@ -260,6 +268,7 @@ class QuestionsPage(Page):
         edit.clicked.connect(self.edit_question)
         remove = QPushButton("Usuń")
         remove.clicked.connect(self.delete_question)
+        remove.setProperty("danger", True)
         actions.addStretch(1)
         actions.addWidget(edit)
         actions.addWidget(remove)
@@ -293,6 +302,8 @@ class QuestionsPage(Page):
                 q.get("points"),
             ],
         )
+        if self.table_widget.rowCount() and self.table_widget.currentRow() < 0:
+            self.table_widget.selectRow(0)
 
     def sync_filters(self) -> None:
         bootstrap = self.main.bootstrap or {}
@@ -362,10 +373,14 @@ class QuestionsPage(Page):
             QMessageBox.warning(self, "Import z ostrzeżeniami", "\n".join(errors[:12]))
 
     def export_csv(self) -> None:
-        self.main.run(
-            lambda: self.main.api.post("/api/native/questions/open-export"),
-            lambda _: self.main.notify("Eksport pytań otwarty."),
-        )
+        try:
+            data = self.main.api.download("/api/native/export/questions.csv")
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        path = save_bytes(self, "Zapisz pytania", "pytania.csv", "CSV (*.csv)", data)
+        if path:
+            self.main.notify(f"Zapisano {path}.")
 
 
 class StudentDialog(FormDialog):
@@ -377,7 +392,16 @@ class StudentDialog(FormDialog):
         self.last = QLineEdit(source.get("last_name") or "" if source else "")
         self.external = QLineEdit(source.get("external_id") or "" if source else "")
         self.email = QLineEdit(source.get("email") or "" if source else "")
-        self.group = QLineEdit(source.get("group") or "" if source else "")
+        levels = (source.get("group") or "" if source else "").split(" / ")
+        self.level1 = QLineEdit(levels[0] if len(levels) > 0 else "")
+        self.level2 = QLineEdit(levels[1] if len(levels) > 1 else "")
+        self.level3 = QLineEdit(levels[2] if len(levels) > 2 else "")
+        self.level4 = QLineEdit(" / ".join(levels[3:]) if len(levels) > 3 else "")
+        self.group_picker = QComboBox()
+        self.group_picker.addItem("Wybierz istniejącą grupę…", "")
+        for value in (page.main.bootstrap or {}).get("groups", []):
+            self.group_picker.addItem(value, value)
+        self.group_picker.currentIndexChanged.connect(self._load_group)
         self.active = QCheckBox("Aktywny")
         self.active.setChecked(bool(source.get("active", True)) if source else True)
 
@@ -385,11 +409,26 @@ class StudentDialog(FormDialog):
         self.add_row("Nazwisko", self.last)
         self.add_row("Numer indeksu", self.external)
         self.add_row("E-mail", self.email)
-        self.add_row("Grupa", self.group)
-        hint = QLabel("Ścieżka grup: zakres lat → wykład → ćwiczenia → klinika, oddzielona „ / ”.")
+        self.add_row("Istniejąca grupa", self.group_picker)
+        self.add_row("1. zakres lat", self.level1)
+        self.add_row("2. wykład", self.level2)
+        self.add_row("3. ćwiczenia", self.level3)
+        self.add_row("4. klinika", self.level4)
+        hint = QLabel("Każdy poziom hierarchii jest osobnym polem; picker wypełnia je z istniejącej grupy.")
         hint.setObjectName("muted")
         self.add(hint)
         self.add(self.active)
+        self.track_changes()
+
+    def _load_group(self) -> None:
+        value = self.group_picker.currentData()
+        if not value:
+            return
+        levels = str(value).split(" / ")
+        self.level1.setText(levels[0] if len(levels) > 0 else "")
+        self.level2.setText(levels[1] if len(levels) > 1 else "")
+        self.level3.setText(levels[2] if len(levels) > 2 else "")
+        self.level4.setText(" / ".join(levels[3:]) if len(levels) > 3 else "")
 
     def accept(self) -> None:
         first = self.first.text().strip()
@@ -402,7 +441,11 @@ class StudentDialog(FormDialog):
             "last_name": last,
             "external_id": self.external.text().strip(),
             "email": self.email.text().strip(),
-            "group": self.group.text().strip(),
+            "group": " / ".join(
+                value.strip()
+                for value in (self.level1.text(), self.level2.text(), self.level3.text(), self.level4.text())
+                if value.strip()
+            ),
             "active": self.active.isChecked(),
         }
         path = f"/api/native/students/{self.source['id']}" if self.source else "/api/native/students"
@@ -444,6 +487,7 @@ class StudentsPage(Page):
         edit.clicked.connect(self.edit_student)
         remove = QPushButton("Usuń")
         remove.clicked.connect(self.delete_student)
+        remove.setProperty("danger", True)
         actions.addStretch(1)
         actions.addWidget(edit)
         actions.addWidget(remove)
@@ -453,7 +497,14 @@ class StudentsPage(Page):
         needle = self.search.text().strip().lower()
         group = self.group.currentData()
         rows = []
-        for student in self.main.students:
+        for student in sorted(
+            self.main.students,
+            key=lambda item: (
+                (item.get("group") or "").casefold(),
+                (item.get("last_name") or "").casefold(),
+                (item.get("first_name") or "").casefold(),
+            ),
+        ):
             haystack = f"{student.get('first_name', '')} {student.get('last_name', '')} {student.get('external_id') or ''}".lower()
             if needle and needle not in haystack:
                 continue
@@ -475,6 +526,8 @@ class StudentsPage(Page):
                 "tak" if s.get("active", True) else "nie",
             ],
         )
+        if self.table_widget.rowCount() and self.table_widget.currentRow() < 0:
+            self.table_widget.selectRow(0)
 
     def sync_filters(self) -> None:
         selected = self.group.currentData()
@@ -531,15 +584,19 @@ class StudentsPage(Page):
             QMessageBox.warning(self, "Import z ostrzeżeniami", "\n".join(errors[:12]))
 
     def export_csv(self) -> None:
-        self.main.run(
-            lambda: self.main.api.post("/api/native/students/open-export"),
-            lambda _: self.main.notify("Eksport uczniów otwarty."),
-        )
+        try:
+            data = self.main.api.download("/api/native/export/students.csv")
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        path = save_bytes(self, "Zapisz uczniów", "uczniowie.csv", "CSV (*.csv)", data)
+        if path:
+            self.main.notify(f"Zapisano {path}.")
 
 
 class ExamDialog(FormDialog):
     def __init__(self, page: "ExamsPage", source: dict | None):
-        super().__init__(page, "Edytuj test" if source else "Nowy test", 820)
+        super().__init__(page, "Edytuj test" if source else "Nowy test", 1040)
         self.page = page
         self.source = source
         self.title = QLineEdit(source.get("title") or "" if source else "")
@@ -596,22 +653,37 @@ class ExamDialog(FormDialog):
         self.search = QLineEdit()
         self.search.setPlaceholderText("Szukaj")
         self.search.textChanged.connect(self.rebuild_questions)
-        self.category = QComboBox()
-        self.category.addItem("Wszystkie działy", None)
-        for value in (page.main.bootstrap or {}).get("categories", []):
-            self.category.addItem(value, value)
-        self.category.currentIndexChanged.connect(self.rebuild_questions)
-        self.topic = QComboBox()
-        self.topic.addItem("Wszystkie tematy", None)
-        for value in (page.main.bootstrap or {}).get("topics", []):
-            self.topic.addItem(value, value)
-        self.topic.currentIndexChanged.connect(self.rebuild_questions)
         filter_row.addWidget(self.search, 2)
-        filter_row.addWidget(self.category, 1)
-        filter_row.addWidget(self.topic, 1)
         filter_widget = QWidget()
         filter_widget.setLayout(filter_row)
         self.add(filter_widget)
+        self.category_list = QListWidget()
+        self.category_list.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
+        for value in (page.main.bootstrap or {}).get("categories", []):
+            self.category_list.addItem(value)
+        self.category_list.setMaximumHeight(90)
+        self.category_list.itemSelectionChanged.connect(self.rebuild_questions)
+        self.topic_list = QListWidget()
+        self.topic_list.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
+        for value in (page.main.bootstrap or {}).get("topics", []):
+            self.topic_list.addItem(value)
+        self.topic_list.setMaximumHeight(90)
+        self.topic_list.itemSelectionChanged.connect(self.rebuild_questions)
+        self.match_all_topics = QCheckBox("Tematy: wymagaj wszystkich zaznaczonych")
+        self.match_all_topics.toggled.connect(self.rebuild_questions)
+        lists_row = QHBoxLayout()
+        cat_box = QVBoxLayout()
+        cat_box.addWidget(QLabel("Działy (można wybrać kilka)"))
+        cat_box.addWidget(self.category_list)
+        topic_box = QVBoxLayout()
+        topic_box.addWidget(QLabel("Tematy (można wybrać kilka)"))
+        topic_box.addWidget(self.topic_list)
+        lists_row.addLayout(cat_box, 1)
+        lists_row.addLayout(topic_box, 1)
+        lists_widget = QWidget()
+        lists_widget.setLayout(lists_row)
+        self.add(lists_widget)
+        self.add(self.match_all_topics)
 
         random_row = QHBoxLayout()
         self.random_count = QSpinBox()
@@ -621,21 +693,28 @@ class ExamDialog(FormDialog):
         random_button.clicked.connect(self.select_random)
         clear_button = QPushButton("Wyczyść wybór")
         clear_button.clicked.connect(self.clear_selection)
+        all_button = QPushButton("Wybierz wszystkie")
+        all_button.clicked.connect(self.select_all)
         random_row.addWidget(self.random_count)
         random_row.addWidget(random_button)
         random_row.addWidget(clear_button)
+        random_row.addWidget(all_button)
         random_row.addStretch(1)
         random_widget = QWidget()
         random_widget.setLayout(random_row)
         self.add(random_widget)
 
         self.question_table = table(["✓", "Treść", "Dział / punkty"])
-        self.question_table.setMinimumHeight(230)
+        self.question_table.setMinimumHeight(260)
+        self.question_table.setColumnWidth(0, 34)
+        self.question_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.question_table.setColumnWidth(2, 190)
         self.question_table.itemChanged.connect(lambda *_: self.update_count())
         self.add(self.question_table)
 
         self.selected_ids: set[int] = set(source.get("question_ids") or []) if source else set()
         self.rebuild_questions()
+        self.track_changes()
 
     def add_layout(self, layout) -> None:
         wrapper = QWidget()
@@ -644,16 +723,21 @@ class ExamDialog(FormDialog):
 
     def filtered_questions(self) -> list[dict]:
         needle = self.search.text().strip().lower()
-        category = self.category.currentData()
-        topic = self.topic.currentData()
+        categories = {item.text() for item in self.category_list.selectedItems()}
+        topics = {item.text() for item in self.topic_list.selectedItems()}
         rows = []
         for question in self.page.main.questions:
             if needle and needle not in (question.get("text") or "").lower():
                 continue
-            if category and question.get("category") != category:
+            if categories and question.get("category") not in categories:
                 continue
-            if topic and topic not in (question.get("tags") or []):
-                continue
+            tags = set(question.get("tags") or [])
+            if topics:
+                if self.match_all_topics.isChecked():
+                    if not topics.issubset(tags):
+                        continue
+                elif not topics.intersection(tags):
+                    continue
             rows.append(question)
         return rows
 
@@ -710,6 +794,10 @@ class ExamDialog(FormDialog):
         self.selected_ids = set()
         self.rebuild_questions()
 
+    def select_all(self) -> None:
+        self.selected_ids = {question["id"] for question in self.filtered_questions()}
+        self.rebuild_questions()
+
     def accept(self) -> None:
         self.collect_checked()
         if not self.title.text().strip():
@@ -745,7 +833,7 @@ class ExamDialog(FormDialog):
 
 class ExamsPage(Page):
     def __init__(self, main):
-        super().__init__("Testy", "")
+        super().__init__("Zbiór pytań", "")
         self.main = main
         self.add_action("Nowy test", self.new_exam, primary=True)
         self.table_widget = table(["Nazwa", "Pytania", "Wersje", "Maks.", "Ustawienia"])
@@ -756,6 +844,7 @@ class ExamsPage(Page):
         edit.clicked.connect(self.edit_exam)
         remove = QPushButton("Usuń")
         remove.clicked.connect(self.delete_exam)
+        remove.setProperty("danger", True)
         actions.addStretch(1)
         actions.addWidget(edit)
         actions.addWidget(remove)
@@ -782,6 +871,8 @@ class ExamsPage(Page):
                 ) or "—",
             ],
         )
+        if self.table_widget.rowCount() and self.table_widget.currentRow() < 0:
+            self.table_widget.selectRow(0)
 
     def selected(self) -> dict | None:
         exam_id = selected_id(self.table_widget)

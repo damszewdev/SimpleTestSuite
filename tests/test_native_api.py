@@ -165,6 +165,59 @@ def test_sync_run_requires_a_google_connection(client):
     assert "Google" in response.json()["error"]
 
 
+def test_app_settings_and_retake(client):
+    settings = client.put(
+        "/api/native/app-settings",
+        json={"instructor": "dr Jan Kowalski", "pass_threshold": 90, "grade_scale": [
+            {"min": 0, "max": 50, "grade": "2"},
+            {"min": 50, "max": 100, "grade": "3"},
+        ]},
+    ).json()
+    assert settings["instructor"] == "dr Jan Kowalski"
+    assert settings["pass_threshold"] == 90
+
+    client.post("/api/native/demo")
+    detail = client.get("/api/native/sessions/2").json()
+    assert detail["instructor"] == "dr Jan Kowalski"
+    assert detail["copies"]
+
+    retake = client.post(
+        "/api/native/sessions/2/retake-failed", json={"threshold": 90}
+    ).json()
+    assert retake["copies"] >= 1
+    assert retake["name"].endswith("(poprawka)")
+
+
+def test_manual_copy_review(client):
+    client.post("/api/native/demo")
+    detail = client.get("/api/native/sessions/2").json()
+    copy_id = detail["copies"][0]["id"]
+    review = client.get(f"/api/native/sessions/2/copies/{copy_id}").json()
+    assert review["questions"]
+    answers = {
+        str(question["number"]): list(question.get("correct") or [])
+        for question in review["questions"]
+    }
+    response = client.post(
+        f"/api/native/sessions/2/copies/{copy_id}/answers", json={"answers": answers}
+    )
+    assert response.status_code == 200
+    updated = client.get(f"/api/native/sessions/2/copies/{copy_id}").json()
+    assert updated["copy"]["manual"] is True
+
+
+def test_export_endpoints(client):
+    client.post("/api/native/demo")
+    for path, suffix in (
+        ("/api/native/export/questions.csv", ".csv"),
+        ("/api/native/export/students.csv", ".csv"),
+        ("/api/native/sessions/2/results.csv", ".csv"),
+    ):
+        response = client.get(path)
+        assert response.status_code == 200, path
+        assert response.content.startswith(b"\xef\xbb\xbf")
+
+
 def test_import_and_export(client):
     questions = (
         "external_id,text,kind,category,tags,difficulty,points,explanation,"

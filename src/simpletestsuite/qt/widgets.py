@@ -3,22 +3,30 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QStandardPaths, Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
+    QCheckBox,
+    QComboBox,
     QDialogButtonBox,
+    QFileDialog,
     QFormLayout,
     QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QSizePolicy,
+    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -158,6 +166,31 @@ class FormDialog(QDialog):
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         self.root.addWidget(self.buttons)
+        self._snapshot: tuple | None = None
+
+    def _state(self) -> tuple:
+        values = []
+        for widget in self.findChildren(QWidget):
+            if isinstance(widget, QLineEdit):
+                values.append(("line", widget.text()))
+            elif isinstance(widget, QPlainTextEdit):
+                values.append(("text", widget.toPlainText()))
+            elif isinstance(widget, QCheckBox):
+                values.append(("check", widget.isChecked()))
+            elif isinstance(widget, QSpinBox):
+                values.append(("spin", widget.value()))
+            elif isinstance(widget, QComboBox):
+                values.append(("combo", widget.currentData()))
+        return tuple(values)
+
+    def track_changes(self) -> None:
+        self._snapshot = self._state()
+
+    def reject(self) -> None:
+        if self._snapshot is not None and self._state() != self._snapshot:
+            if not confirm(self, "Odrzucić zmiany?", "Wprowadzone zmiany nie zostaną zapisane."):
+                return
+        super().reject()
 
     def add_row(self, label: str, widget: QWidget) -> None:
         self.form.addRow(label, widget)
@@ -171,3 +204,46 @@ class FormDialog(QDialog):
         font.setBold(True)
         label.setFont(font)
         return label
+
+
+def confirm(parent: QWidget, title: str, message: str) -> bool:
+    return (
+        QMessageBox.question(parent, title, message)
+        == QMessageBox.StandardButton.Yes
+    )
+
+
+def save_bytes(
+    parent: QWidget,
+    caption: str,
+    default_name: str,
+    file_filter: str,
+    data: bytes,
+) -> str | None:
+    documents = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+    path, _ = QFileDialog.getSaveFileName(
+        parent,
+        caption,
+        str((Path(documents) if documents else Path.home()) / default_name),
+        file_filter,
+    )
+    if not path:
+        return None
+    try:
+        Path(path).write_bytes(data)
+    except OSError as exc:
+        error(parent, f"Nie można zapisać pliku: {exc}")
+        return None
+    return path
+
+
+def save_text(parent: QWidget, caption: str, default_name: str, file_filter: str, text: str) -> str | None:
+    return save_bytes(parent, caption, default_name, file_filter, text.encode("utf-8-sig"))
+
+
+def open_local(parent: QWidget, path: str | Path) -> None:
+    if not Path(path).exists():
+        error(parent, "Plik nie istnieje.")
+        return
+    if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+        error(parent, "Nie można otworzyć pliku w aplikacji systemowej.")

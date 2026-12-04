@@ -66,6 +66,9 @@ def _ensure_columns(engine: Engine) -> None:
             "student_id": "VARCHAR(64)",
             "group_name": "VARCHAR(128)",
         },
+        "sessions": {
+            "template_id": "INTEGER",
+        },
     }
     with engine.begin() as connection:
         for table, columns_to_add in additions.items():

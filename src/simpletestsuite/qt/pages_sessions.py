@@ -10,23 +10,30 @@ from PySide6.QtCore import QDate, Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QDialog,
     QDateEdit,
+    QDoubleSpinBox,
+    QTableWidget,
     QFileDialog,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPlainTextEdit,
+    QRadioButton,
     QPushButton,
+    QScrollArea,
     QSpinBox,
+    QButtonGroup,
     QStackedWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from .widgets import Card, FormDialog, Page, error, fill_table, plural, selected_id, table
+from .widgets import Card, FormDialog, Page, error, fill_table, open_local, plural, save_bytes, selected_id, table
 
 
 class SessionDialog(FormDialog):
@@ -46,19 +53,56 @@ class SessionDialog(FormDialog):
         self.date = QDateEdit(QDate.currentDate())
         self.date.setCalendarPopup(True)
         self.anonymous = QSpinBox()
-        self.anonymous.setRange(0, 500)
+        self.anonymous.setRange(1, 500)
+        self.anonymous.setValue(4)
+        self.template = QComboBox()
+        self.template.addItem("Szablon testu", None)
+        for template in page.main.templates:
+            self.template.addItem(template["name"], template["id"])
+        self.mode_group = QRadioButton("Dla uczniów z grupy")
+        self.mode_anonymous = QRadioButton("Arkusze anonimowe")
+        self.mode_group.setChecked(True)
+        self.mode = QButtonGroup(self)
+        self.mode.addButton(self.mode_group)
+        self.mode.addButton(self.mode_anonymous)
+        self.mode_group.toggled.connect(self._mode_changed)
+        self.anonymous.setEnabled(False)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(self.mode_group)
+        mode_row.addWidget(self.mode_anonymous)
+        mode_row.addStretch(1)
+        mode_widget = QWidget()
+        mode_widget.setLayout(mode_row)
+        self.add_row("Rodzaj arkuszy", mode_widget)
         self.add_row("Test", self.exam)
         self.add_row("Nazwa sprawdzianu", self.name)
         self.add_row("Grupa", self.group)
         self.add_row("Data", self.date)
-        self.add_row("Anonimowe arkusze", self.anonymous)
+        self.add_row("Liczba anonimowych", self.anonymous)
+        self.add_row("Szablon", self.template)
         hint = QLabel(
-            "0 = arkusze dla uczniów z grupy. Większa liczba = anonimowe arkusze; "
-            "wybierz szablon „Anonimowy”, aby odczytać indeks i grupę."
+            "Dla uczniów z grupy arkusze dostają dane uczniów. Tryb anonimowy tworzy "
+            "puste arkusze — uczeń wpisuje indeks i grupę, a skaner je odczyta."
         )
         hint.setWordWrap(True)
         hint.setObjectName("muted")
         self.add(hint)
+        self.exam.currentIndexChanged.connect(self._exam_changed)
+        self._exam_changed()
+        self.track_changes()
+
+    def _mode_changed(self) -> None:
+        anonymous = self.mode_anonymous.isChecked()
+        self.anonymous.setEnabled(anonymous)
+        self.group.setEnabled(not anonymous)
+
+    def _exam_changed(self) -> None:
+        exam_id = self.exam.currentData()
+        exam = next((item for item in self.page.main.exams if item.get("id") == exam_id), None)
+        if exam and exam.get("template_id"):
+            index = self.template.findData(exam["template_id"])
+            if index >= 0:
+                self.template.setCurrentIndex(index)
 
     def accept(self) -> None:
         if self.exam.currentData() is None:
@@ -75,7 +119,8 @@ class SessionDialog(FormDialog):
             "name": self.name.text().strip(),
             "group_name": group,
             "date": self.date.date().toString("yyyy-MM-dd"),
-            "anonymous_count": self.anonymous.value(),
+            "anonymous_count": self.anonymous.value() if self.mode_anonymous.isChecked() else 0,
+            "template_id": self.template.currentData(),
         }
         try:
             session = self.page.main.api.post("/api/native/sessions", payload)
@@ -106,6 +151,7 @@ class SessionsPage(QWidget):
         open_button = QPushButton("Otwórz")
         open_button.clicked.connect(self.open_selected)
         remove = QPushButton("Usuń")
+        remove.setProperty("danger", True)
         remove.clicked.connect(self.delete_selected)
         actions.addStretch(1)
         actions.addWidget(open_button)
@@ -114,12 +160,28 @@ class SessionsPage(QWidget):
         self.stack.addWidget(self.list_page)
 
         self.detail_page = Page("Sprawdzian", "")
-        self.detail_page.add_action("Zbuduj PDF", lambda: self.action("build"), primary=True)
-        self.detail_page.add_action("Otwórz PDF", lambda: self.action("open-pdf"))
-        self.detail_page.add_action("Wyniki CSV", lambda: self.action("open-results"))
-        self.detail_page.add_action("Skanuj", self.scan)
-        self.detail_page.add_action("Sprawdź", lambda: self.action("grade"))
         self.detail_page.add_action("Wróć", self.show_list)
+        detail_actions = QHBoxLayout()
+        detail_actions.setSpacing(6)
+        for label, callback, primary in (
+            ("Zbuduj PDF", lambda: self.action("build"), True),
+            ("Zapisz PDF", self.save_pdf, False),
+            ("Otwórz PDF", self.open_pdf, False),
+            ("Zapisz CSV", self.save_csv, False),
+            ("Otwórz CSV", lambda: self.save_csv(open_after=True), False),
+            ("Klucz telefonu", self.save_mobile_key, False),
+            ("Skanuj", self.scan, False),
+            ("Sprawdź", lambda: self.action("grade"), False),
+            ("Popraw arkusz", self.review_copy, False),
+            ("Poprawka", self.retake_failed, False),
+        ):
+            button = QPushButton(label)
+            if primary:
+                button.setProperty("primary", True)
+            button.clicked.connect(callback)
+            detail_actions.addWidget(button)
+        detail_actions.addStretch(1)
+        self.detail_page.body.addLayout(detail_actions)
         self.stats = QHBoxLayout()
         self.stats.setSpacing(12)
         self.stat_labels: dict[str, QLabel] = {}
@@ -134,7 +196,8 @@ class SessionsPage(QWidget):
             self.stats.addWidget(card, 1)
             self.stat_labels[key] = value
         self.detail_page.body.addLayout(self.stats)
-        self.copies = table(["Uczeń", "Kod", "Status", "Wynik"])
+        self.copies = table(["Uczeń", "Kod", "Status", "Wynik", "Ocena"])
+        self.copies.cellDoubleClicked.connect(lambda *_: self.review_copy())
         self.detail_page.body.addWidget(self.copies, 1)
         self.stack.addWidget(self.detail_page)
 
@@ -162,19 +225,44 @@ class SessionsPage(QWidget):
                 f"{item.get('scanned', 0)}/{item.get('copies', 0)}",
             ],
         )
+        if self.table_widget.rowCount() and self.table_widget.currentRow() < 0:
+            self.table_widget.selectRow(0)
         if self.session_id is not None and self.detail is not None:
             self.copies.setRowCount(len(self.detail.get("copies", [])))
             for row, copy in enumerate(self.detail.get("copies", [])):
-                self.copies.setItem(row, 0, QTableWidgetItem(copy.get("student") or "Anonim"))
+                student_item = QTableWidgetItem(copy.get("student") or "Anonim")
+                student_item.setData(Qt.ItemDataRole.UserRole, copy.get("id"))
+                self.copies.setItem(row, 0, student_item)
                 self.copies.setItem(row, 1, QTableWidgetItem(copy.get("code") or ""))
-                self.copies.setItem(row, 2, QTableWidgetItem(copy.get("status") or ""))
+                self.copies.setItem(row, 2, QTableWidgetItem({
+                    "ready": "gotowy",
+                    "pending": "oczekuje",
+                    "scanned": "zeskanowany",
+                    "graded": "oceniony",
+                    "manual": "ręcznie",
+                }.get(copy.get("status"), copy.get("status") or "")))
+                score = copy.get("score")
+                max_score = copy.get("max_score")
                 self.copies.setItem(
                     row,
                     3,
-                    QTableWidgetItem(
-                        "—" if copy.get("score") is None else f"{copy.get('score')} / {copy.get('max_score')}"
-                    ),
+                    QTableWidgetItem("—" if score is None else f"{score} / {max_score}"),
                 )
+                grade = "—"
+                if score is not None and max_score:
+                    percent = float(score) / float(max_score) * 100
+                    bands = (self.main.app_settings or {}).get("grade_scale", [])
+                    for index, band in enumerate(bands):
+                        minimum = float(band.get("min", 0))
+                        maximum = float(band.get("max", 100))
+                        if minimum <= percent < maximum or (
+                            index == len(bands) - 1 and percent >= minimum
+                        ):
+                            grade = str(band.get("grade", "—"))
+                            break
+                self.copies.setItem(row, 4, QTableWidgetItem(grade))
+                if self.copies.rowCount() and self.copies.currentRow() < 0:
+                    self.copies.selectRow(0)
             self.copies.resizeColumnsToContents()
 
     def new_session(self) -> None:
@@ -201,9 +289,10 @@ class SessionsPage(QWidget):
             return
         self.detail = detail
         self.detail_page.title.setText(detail.get("name") or "Sprawdzian")
-        self.detail_page.subtitle.setText(
-            f"{detail.get('exam') or ''} · {detail.get('date')} · {detail.get('group') or 'wszyscy'}"
-        )
+        subtitle = f"{detail.get('exam') or ''} · {detail.get('date')} · {detail.get('group') or 'wszyscy'}"
+        if detail.get("instructor"):
+            subtitle = f"{detail['instructor']} · {subtitle}"
+        self.detail_page.subtitle.setText(subtitle)
         self.stat_labels["copies"].setText(str(len(detail.get("copies", []))))
         self.stat_labels["scanned"].setText(str(detail.get("scanned", 0)))
         self.stat_labels["graded"].setText(str(detail.get("graded", 0)))
@@ -248,6 +337,90 @@ class SessionsPage(QWidget):
             self.open_session(self.session_id)
             self.main.reload_all()
 
+    def save_pdf(self) -> None:
+        if self.session_id is None:
+            return
+        try:
+            data = self.main.api.download(f"/api/native/sessions/{self.session_id}/pdf")
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        path = save_bytes(self, "Zapisz PDF", f"sprawdzian-{self.session_id}.pdf", "PDF (*.pdf)", data)
+        if path:
+            self.main.notify(f"Zapisano {path}.")
+
+    def open_pdf(self) -> None:
+        if self.detail and self.detail.get("pdf"):
+            open_local(self, self.detail["pdf"])
+        else:
+            error(self, "Najpierw zbuduj PDF.")
+
+    def save_csv(self, open_after: bool = False) -> None:
+        if self.session_id is None:
+            return
+        try:
+            data = self.main.api.download(f"/api/native/sessions/{self.session_id}/results.csv")
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        path = save_bytes(self, "Zapisz wyniki", f"wyniki-sesji-{self.session_id}.csv", "CSV (*.csv)", data)
+        if path:
+            self.main.notify(f"Zapisano {path}.")
+            if open_after:
+                open_local(self, path)
+
+    def retake_failed(self) -> None:
+        if self.session_id is None:
+            return
+        preferences = getattr(self.main, "app_settings", {}) or {}
+        dialog = RetakeDialog(self, float(preferences.get("pass_threshold", 50)))
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        threshold, name = dialog.values()
+        try:
+            created = self.main.api.post(
+                f"/api/native/sessions/{self.session_id}/retake-failed",
+                {"threshold": threshold, "name": name},
+            )
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        self.main.reload_all()
+        self.main.notify("Utworzono poprawkę.")
+        self.open_session(created["id"])
+
+    def review_copy(self) -> None:
+        if self.session_id is None:
+            return
+        row = self.copies.currentRow()
+        if row < 0:
+            error(self, "Wybierz arkusz do poprawy.")
+            return
+        item = self.copies.item(row, 0)
+        copy_id = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if copy_id is None:
+            return
+        try:
+            data = self.main.api.get(f"/api/native/sessions/{self.session_id}/copies/{copy_id}")
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        dialog = ReviewDialog(self, self.session_id, data)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.open_session(self.session_id)
+
+    def save_mobile_key(self) -> None:
+        if self.session_id is None:
+            return
+        try:
+            data = self.main.api.download(f"/sessions/{self.session_id}/mobile-key.json")
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        path = save_bytes(self, "Zapisz klucz telefonu", f"klucz-{self.session_id}.json", "JSON (*.json)", data)
+        if path:
+            self.main.notify(f"Zapisano {path}.")
+
     def scan(self) -> None:
         if self.session_id is None:
             return
@@ -272,11 +445,117 @@ class SessionsPage(QWidget):
         self.main.run(work, lambda _: self._after_action("scan"), busy="Skanuję…")
 
 
-class TemplateDialog(FormDialog):
+class ReviewDialog(QDialog):
+    def __init__(self, page: "SessionsPage", session_id: int, data: dict):
+        super().__init__(page)
+        self.page = page
+        self.session_id = session_id
+        self.data = data
+        self.setWindowTitle(f"Popraw arkusz · {data['copy'].get('student') or data['copy'].get('code')}")
+        self.resize(920, 820)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(16, 14, 16, 14)
+        header = QLabel(
+            f"{data['copy'].get('student') or 'Anonim'} · {data['copy'].get('code')} · "
+            f"{data['copy'].get('score')} / {data['copy'].get('max_score')}"
+        )
+        header.setObjectName("cardTitle")
+        root.addWidget(header)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setSpacing(10)
+        self.option_boxes: dict[int, list[QCheckBox]] = {}
+        for question in data.get("questions", []):
+            box = QGroupBox(
+                f"Pytanie {question['number']} · {question.get('points', 0)} pkt"
+            )
+            inner = QVBoxLayout(box)
+            text = QLabel(question.get("text") or "")
+            text.setWordWrap(True)
+            inner.addWidget(text)
+            options = question.get("options") or []
+            selected = set(question.get("selected") or [])
+            if not options:
+                inner.addWidget(QLabel("Ten klucz nie ma treści odpowiedzi."))
+            boxes = []
+            for index, option in enumerate(options):
+                label = f"{chr(65 + index)}. {option}"
+                checkbox = QCheckBox(label)
+                checkbox.setChecked(index in selected)
+                inner.addWidget(checkbox)
+                boxes.append(checkbox)
+            self.option_boxes[int(question["number"])] = boxes
+            key = ", ".join(chr(65 + index) for index in (question.get("correct") or []))
+            key_label = QLabel(f"Klucz: {key or '—'}")
+            key_label.setObjectName("muted")
+            inner.addWidget(key_label)
+            layout.addWidget(box)
+        layout.addStretch(1)
+        scroll.setWidget(content)
+        root.addWidget(scroll, 1)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        cancel = QPushButton("Anuluj")
+        cancel.clicked.connect(self.reject)
+        save = QPushButton("Zapisz poprawki")
+        save.setProperty("primary", True)
+        save.clicked.connect(self.save)
+        buttons.addWidget(cancel)
+        buttons.addWidget(save)
+        root.addLayout(buttons)
+
+    def save(self) -> None:
+        answers = {
+            str(number): [index for index, box in enumerate(boxes) if box.isChecked()]
+            for number, boxes in self.option_boxes.items()
+        }
+        try:
+            self.page.main.api.post(
+                f"/api/native/sessions/{self.session_id}/copies/{self.data['copy']['id']}/answers",
+                {"answers": answers},
+            )
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        self.page.main.reload_all()
+        self.page.main.notify("Ręczne odpowiedzi zapisane.")
+        super().accept()
+
+
+class RetakeDialog(FormDialog):
+    def __init__(self, parent: QWidget, threshold: float):
+        super().__init__(parent, "Poprawka dla uczniów poniżej progu", 460)
+        self.threshold = QDoubleSpinBox()
+        self.threshold.setRange(0, 100)
+        self.threshold.setDecimals(1)
+        self.threshold.setSuffix(" %")
+        self.threshold.setValue(threshold)
+        self.name = QLineEdit()
+        self.name.setPlaceholderText("np. Poprawka · 1A")
+        self.add_row("Próg zdawalności", self.threshold)
+        self.add_row("Nazwa", self.name)
+        hint = QLabel("Nowy sprawdzian dostanie tylko uczniów, których wynik jest poniżej progu.")
+        hint.setWordWrap(True)
+        hint.setObjectName("muted")
+        self.add(hint)
+        self.track_changes()
+
+    def values(self) -> tuple[float, str | None]:
+        return self.threshold.value(), self.name.text().strip() or None
+
+
+class TemplateDialog(QDialog):
     def __init__(self, page: "TemplatesPage", source: dict | None):
-        super().__init__(page, "Edytuj szablon" if source else "Szablon", 900)
+        super().__init__(page)
         self.page = page
         self.source = source
+        self.setWindowTitle("Edytuj szablon")
+        self.resize(1240, 820)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(16, 14, 16, 14)
+        root.setSpacing(10)
         if source is None:
             error(self, "Nowe szablony tworzy się przez duplikowanie istniejącego.")
             QTimer.singleShot(0, self.reject)
@@ -284,21 +563,54 @@ class TemplateDialog(FormDialog):
         self.name = QLineEdit(source.get("name") or "")
         self.description = QLineEdit(source.get("description") or "")
         self.layout = QPlainTextEdit(json.dumps(source.get("layout") or {}, ensure_ascii=False, indent=2))
-        self.layout.setMinimumHeight(260)
+        self.layout.setMinimumHeight(360)
         self.override = QPlainTextEdit(source.get("typst_override") or "")
-        self.override.setMinimumHeight(90)
-        self.add_row("Nazwa", self.name)
-        self.add_row("Opis", self.description)
-        self.add_row("Layout JSON", self.layout)
-        self.add_row("Własny Typst", self.override)
-        self.preview = QLabel("Podgląd…")
-        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setMinimumSize(300, 380)
-        self.preview.setObjectName("preview")
-        self.add(self.preview)
+        self.override.setMinimumHeight(120)
+        split = QHBoxLayout()
+        split.setSpacing(16)
+        left = QWidget()
+        left_form = QVBoxLayout(left)
+        left_form.setContentsMargins(0, 0, 0, 0)
+        left_form.addWidget(QLabel("Nazwa"))
+        left_form.addWidget(self.name)
+        left_form.addWidget(QLabel("Opis"))
+        left_form.addWidget(self.description)
+        left_form.addWidget(QLabel("Layout JSON"))
+        left_form.addWidget(self.layout, 1)
+        left_form.addWidget(QLabel("Własny Typst"))
+        left_form.addWidget(self.override)
+        split.addWidget(left, 5)
+        right = QWidget()
+        right_column = QVBoxLayout(right)
+        right_column.setContentsMargins(0, 0, 0, 0)
+        previews = QHBoxLayout()
+        self.preview_test = QLabel("Podgląd strony testu…")
+        self.preview_test.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview_test.setObjectName("preview")
+        self.preview_test.setMinimumSize(320, 600)
+        self.preview_answer = QLabel("Podgląd arkusza odpowiedzi…")
+        self.preview_answer.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview_answer.setObjectName("preview")
+        self.preview_answer.setMinimumSize(320, 600)
+        previews.addWidget(self.preview_test, 1)
+        previews.addWidget(self.preview_answer, 1)
+        right_column.addWidget(QLabel("Podgląd Typst"))
+        right_column.addLayout(previews, 1)
         refresh = QPushButton("Odśwież podgląd")
         refresh.clicked.connect(self.load_preview)
-        self.add(refresh)
+        right_column.addWidget(refresh)
+        split.addWidget(right, 6)
+        root.addLayout(split, 1)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        cancel = QPushButton("Anuluj")
+        cancel.clicked.connect(self.reject)
+        save = QPushButton("Zapisz szablon")
+        save.setProperty("primary", True)
+        save.clicked.connect(self.accept)
+        buttons.addWidget(cancel)
+        buttons.addWidget(save)
+        root.addLayout(buttons)
         QTimer.singleShot(100, self.load_preview)
 
     def load_preview(self) -> None:
@@ -306,30 +618,32 @@ class TemplateDialog(FormDialog):
             return
         template_id = self.source["id"]
 
-        def work():
-            return self.page.main.api.image(
-                f"/templates/{template_id}/preview.png", {"target": "answer", "v": 1}
+        def load(target: str, label: QLabel):
+            data = self.page.main.api.image(
+                f"/templates/{template_id}/preview.png", {"target": target, "v": 1}
             )
-
-        def done(data: bytes) -> None:
             from PySide6.QtGui import QPixmap
 
             pixmap = QPixmap()
             if pixmap.loadFromData(data):
-                self.preview.setPixmap(
+                label.setPixmap(
                     pixmap.scaled(
-                        self.preview.size(),
+                        label.size(),
                         Qt.AspectRatioMode.KeepAspectRatio,
                         Qt.TransformationMode.SmoothTransformation,
                     )
                 )
             else:
-                self.preview.setText("Nie można wczytać podglądu.")
+                label.setText("Nie można wczytać podglądu.")
+
+        def work():
+            load("test", self.preview_test)
+            load("answer", self.preview_answer)
 
         def failed(message: str) -> None:
-            self.preview.setText(message)
+            self.preview_test.setText(message)
 
-        self.page.main.tasks.run(work, done, failed)
+        self.page.main.tasks.run(work, lambda _: None, failed)
 
     def accept(self) -> None:
         if self.source is None:
@@ -369,6 +683,7 @@ class TemplatesPage(Page):
         duplicate = QPushButton("Duplikuj")
         duplicate.clicked.connect(self.duplicate)
         remove = QPushButton("Usuń")
+        remove.setProperty("danger", True)
         remove.clicked.connect(self.delete)
         actions.addStretch(1)
         actions.addWidget(edit)
@@ -388,6 +703,8 @@ class TemplatesPage(Page):
                 (item.get("layout") or {}).get("page", {}).get("size", "a4"),
             ],
         )
+        if self.table_widget.rowCount() and self.table_widget.currentRow() < 0:
+            self.table_widget.selectRow(0)
 
     def selected(self) -> dict | None:
         template_id = selected_id(self.table_widget)
@@ -657,6 +974,39 @@ class SettingsPage(Page):
         appearance.body.addWidget(self.dark)
         self.body.addWidget(appearance)
 
+        teaching = Card()
+        teaching.body.addWidget(self._title("Prowadzący i ocenianie"))
+        self.instructor = QLineEdit()
+        self.instructor.setPlaceholderText("Imię i nazwisko prowadzącego")
+        self.threshold = QDoubleSpinBox()
+        self.threshold.setRange(0, 100)
+        self.threshold.setDecimals(1)
+        self.threshold.setSuffix(" %")
+        teaching.body.addWidget(QLabel("Prowadzący"))
+        teaching.body.addWidget(self.instructor)
+        teaching.body.addWidget(QLabel("Próg zdawalności"))
+        teaching.body.addWidget(self.threshold)
+        teaching.body.addWidget(QLabel("Skala ocen"))
+        self.scale = QTableWidget(0, 3)
+        self.scale.setHorizontalHeaderLabels(["Od %", "Do %", "Ocena"])
+        self.scale.verticalHeader().setVisible(False)
+        self.scale.setMinimumHeight(180)
+        teaching.body.addWidget(self.scale)
+        scale_buttons = QHBoxLayout()
+        add_band = QPushButton("Dodaj zakres")
+        add_band.clicked.connect(lambda: self.scale.insertRow(self.scale.rowCount()))
+        remove_band = QPushButton("Usuń zakres")
+        remove_band.clicked.connect(lambda: self.scale.removeRow(self.scale.currentRow()) if self.scale.currentRow() >= 0 else None)
+        scale_buttons.addWidget(add_band)
+        scale_buttons.addWidget(remove_band)
+        scale_buttons.addStretch(1)
+        teaching.body.addLayout(scale_buttons)
+        save_teaching = QPushButton("Zapisz ustawienia")
+        save_teaching.setProperty("primary", True)
+        save_teaching.clicked.connect(self.save_teaching)
+        teaching.body.addWidget(save_teaching)
+        self.body.addWidget(teaching)
+
         about = Card()
         about.body.addWidget(self._title("O aplikacji"))
         version = (self.main.bootstrap or {}).get("version", "")
@@ -678,3 +1028,41 @@ class SettingsPage(Page):
         self.dark.blockSignals(True)
         self.dark.setChecked(self.main.dark)
         self.dark.blockSignals(False)
+        values = getattr(self.main, "app_settings", {}) or {}
+        self.instructor.setText(values.get("instructor", ""))
+        self.threshold.setValue(float(values.get("pass_threshold", 50)))
+        scale = values.get("grade_scale") or []
+        self.scale.setRowCount(len(scale))
+        for row, band in enumerate(scale):
+            self.scale.setItem(row, 0, QTableWidgetItem(str(band.get("min", ""))))
+            self.scale.setItem(row, 1, QTableWidgetItem(str(band.get("max", ""))))
+            self.scale.setItem(row, 2, QTableWidgetItem(str(band.get("grade", ""))))
+        self.scale.resizeColumnsToContents()
+
+    def save_teaching(self) -> None:
+        scale = []
+        for row in range(self.scale.rowCount()):
+            cells = [self.scale.item(row, column) for column in range(3)]
+            if any(cell is None or not cell.text().strip() for cell in cells):
+                continue
+            try:
+                scale.append(
+                    {
+                        "min": float(cells[0].text()),
+                        "max": float(cells[1].text()),
+                        "grade": cells[2].text().strip(),
+                    }
+                )
+            except ValueError:
+                error(self, "Zakresy ocen muszą być liczbami.")
+                return
+        payload = {
+            "instructor": self.instructor.text().strip(),
+            "pass_threshold": self.threshold.value(),
+            "grade_scale": scale,
+        }
+        self.main.run(
+            lambda: self.main.api.put("/api/native/app-settings", payload),
+            lambda values: (setattr(self.main, "app_settings", values), self.main.notify("Ustawienia zapisane.")),
+            lambda message: error(self, message),
+        )

@@ -41,6 +41,7 @@ def get_session(session: Session, session_id: int) -> ExamSession | None:
             .selectinload(ExamQuestion.question)
             .selectinload(Question.answers),
             selectinload(ExamSession.exam).selectinload(Exam.template),
+            selectinload(ExamSession.template),
             selectinload(ExamSession.copies).selectinload(Copy.student),
             selectinload(ExamSession.copies).selectinload(Copy.result),
             selectinload(ExamSession.scans),
@@ -63,6 +64,7 @@ def create_session(
     student_ids: list[int] | None = None,
     anonymous_count: int | None = None,
     notes: str | None = None,
+    template_id: int | None = None,
 ) -> ExamSession:
     exam = get_exam(session, exam_id)
     if exam is None:
@@ -110,6 +112,7 @@ def create_session(
         group_name=group_name,
         session_date=session_date or date.today(),
         notes=notes,
+        template_id=template_id,
         status="draft",
     )
     session.add(exam_session)
@@ -154,13 +157,19 @@ def create_session(
     return exam_session
 
 
-def render_session(session: Session, session_id: int, output_dir: str | Path) -> Path:
+def render_session(
+    session: Session,
+    session_id: int,
+    output_dir: str | Path,
+    *,
+    instructor: str | None = None,
+) -> Path:
     exam_session = get_session(session, session_id)
     if exam_session is None:
         raise ValueError(f"session {session_id} not found")
     if not exam_session.copies:
         raise ValueError("session has no copies")
-    template = exam_session.exam.template
+    template = exam_session.template or exam_session.exam.template
     layout = layout_for_template(template)
     if exam_session.exam.separate_answer_sheet:
         result = render_exam(
@@ -170,6 +179,7 @@ def render_session(session: Session, session_id: int, output_dir: str | Path) ->
             layout,
             output_dir,
             typst_override=template.typst_override if template else None,
+            instructor=instructor,
             pdf_name=f"session-{exam_session.id}-answer-sheets.pdf",
             answer_sheets_only=True,
         )
@@ -182,6 +192,7 @@ def render_session(session: Session, session_id: int, output_dir: str | Path) ->
             layout,
             output_dir,
             typst_override=template.typst_override if template else None,
+            instructor=instructor,
         )
     for copy in exam_session.copies:
         copy.key_data = result.keys.get(copy.code, {})
@@ -199,7 +210,7 @@ def render_session(session: Session, session_id: int, output_dir: str | Path) ->
 
 
 def session_geometry(exam_session: ExamSession) -> tuple[object, dict]:
-    layout = layout_for_template(exam_session.exam.template)
+    layout = layout_for_template(exam_session.template or exam_session.exam.template)
     question_count = len(exam_session.exam.questions)
     max_options = max(
         (len(link.question.answers) for link in exam_session.exam.questions), default=0
