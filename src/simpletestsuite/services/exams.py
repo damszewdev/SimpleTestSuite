@@ -40,6 +40,7 @@ def create_exam(
     variant_mode: str = "student",
     group_variants: dict[str, int] | None = None,
     separate_answer_sheet: bool = False,
+    is_retake: bool = False,
 ) -> Exam:
     if not title.strip():
         raise ValueError("exam title is required")
@@ -59,6 +60,7 @@ def create_exam(
         variant_mode=variant_mode,
         group_variants=group_variants or {},
         separate_answer_sheet=separate_answer_sheet,
+        is_retake=is_retake,
     )
     session.add(exam)
     session.flush()
@@ -117,6 +119,7 @@ def update_exam(session: Session, exam_id: int, **fields) -> Exam:
         "variant_mode",
         "group_variants",
         "separate_answer_sheet",
+        "is_retake",
     ):
         if key in fields:
             setattr(exam, key, fields[key])

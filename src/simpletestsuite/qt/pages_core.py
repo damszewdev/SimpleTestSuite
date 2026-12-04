@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -17,13 +17,14 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from .widgets import Card, FormDialog, Page, error, fill_table, plural, save_bytes, selected_id, table
+from .widgets import Card, FormDialog, Page, confirm, error, fill_table, plural, save_bytes, selected_id, table, table_with_stretch
 
 
 class DashboardPage(Page):
@@ -139,9 +140,12 @@ class AnswerRow(QWidget):
 
 class QuestionDialog(FormDialog):
     def __init__(self, page: "QuestionsPage", source: dict | None):
-        super().__init__(page, "Edytuj pytanie" if source else "Nowe pytanie", 700)
+        super().__init__(page, "Edytuj pytanie" if source else "Nowe pytanie", 1240)
         self.page = page
         self.source = source
+        self.image_bytes: bytes | None = None
+        self.image_name = ""
+        self.image_path = source.get("image_path") if source else None
         self.text = QPlainTextEdit(source.get("text", "") if source else "")
         self.text.setMinimumHeight(110)
         self.category = QLineEdit(source.get("category") or "" if source else "")
@@ -175,17 +179,170 @@ class QuestionDialog(FormDialog):
         self.answers_box.setSpacing(4)
         self.add_layout(self.answers_box)
         add = QPushButton("Dodaj odpowiedź")
-        add.clicked.connect(lambda: self.answers_box.addWidget(AnswerRow(self)))
+        add.clicked.connect(self.add_answer)
         self.add(add)
         self.add(self.title_label("Wyjaśnienie"))
         self.add(self.explanation)
+        self.add(self.title_label("Zdjęcie"))
+        image_row = QHBoxLayout()
+        image_button = QPushButton("Dodaj zdjęcie…")
+        image_button.clicked.connect(self.pick_image)
+        clear_image = QPushButton("Usuń zdjęcie")
+        clear_image.setProperty("danger", True)
+        clear_image.clicked.connect(self.clear_image)
+        image_row.addWidget(image_button)
+        image_row.addWidget(clear_image)
+        image_row.addStretch(1)
+        image_widget = QWidget()
+        image_widget.setLayout(image_row)
+        self.add(image_widget)
+        self.image_label = QLabel("Brak zdjęcia")
+        self.image_label.setObjectName("muted")
+        self.image_label.setMinimumHeight(40)
+        self.add(self.image_label)
+
+        panel = QWidget()
+        panel_layout = QVBoxLayout(panel)
+        panel_layout.setContentsMargins(0, 0, 0, 0)
+        panel_layout.setSpacing(6)
+        header = QHBoxLayout()
+        header.addWidget(self.title_label("Podgląd renderowania"))
+        header.addStretch(1)
+        preview_button = QPushButton("Odśwież")
+        preview_button.clicked.connect(self.refresh_preview)
+        header.addWidget(preview_button)
+        panel_layout.addLayout(header)
+        self.preview = QLabel("Podgląd renderowania…")
+        self.preview.setObjectName("preview")
+        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview.setMinimumSize(390, 460)
+        self.preview.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        panel_layout.addWidget(self.preview, 1)
+        self.add_side(panel, 420)
+        self._preview_pixmap = None
+        self._preview_generation = 0
+        self.preview_timer = QTimer(self)
+        self.preview_timer.setSingleShot(True)
+        self.preview_timer.timeout.connect(self.refresh_preview)
+        self.text.textChanged.connect(lambda: self.preview_timer.start(600))
+        if self.image_path:
+            self.load_image_preview()
+        self.refresh_preview()
+        QTimer.singleShot(300, self.refresh_preview)
 
         answers = source.get("answers", []) if source else []
         if not answers:
             answers = [{"text": "", "is_correct": False} for _ in range(4)]
         for answer in answers:
-            self.answers_box.addWidget(AnswerRow(self, answer.get("text", ""), answer.get("is_correct", False)))
+            row = AnswerRow(self, answer.get("text", ""), answer.get("is_correct", False))
+            row.text.textChanged.connect(lambda *_: self.preview_timer.start(600))
+            self.answers_box.addWidget(row)
         self.track_changes()
+
+    def add_answer(self) -> None:
+        row = AnswerRow(self)
+        row.text.textChanged.connect(lambda *_: self.preview_timer.start(600))
+        self.answers_box.addWidget(row)
+        self.preview_timer.start(600)
+
+    def pick_image(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Wybierz zdjęcie do pytania", "", "Obrazy (*.png *.jpg *.jpeg *.webp *.gif)"
+        )
+        if not path:
+            return
+        from pathlib import Path
+
+        self.image_bytes = Path(path).read_bytes()
+        self.image_name = Path(path).name
+        self.image_label.setText(f"Zdjęcie: {self.image_name} (zostanie wgrane po zapisie)")
+        self.show_image_bytes(self.image_bytes)
+
+    def clear_image(self) -> None:
+        if self.image_bytes is not None or self.image_path:
+            if not confirm(self, "Usunąć zdjęcie?", "Zdjęcie zostanie odłączone od pytania."):
+                return
+        self.image_bytes = None
+        self.image_name = ""
+        self.image_path = None
+        self.image_label.setText("Brak zdjęcia")
+        self.preview.setText("Podgląd renderowania…")
+        self.refresh_preview()
+
+    def show_image_bytes(self, data: bytes) -> None:
+        from PySide6.QtGui import QPixmap
+
+        pixmap = QPixmap()
+        if pixmap.loadFromData(data):
+            self.image_label.setPixmap(
+                pixmap.scaled(360, 140, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            )
+        else:
+            self.image_label.setText("Nie można wczytać zdjęcia.")
+
+    def load_image_preview(self) -> None:
+        if self.source is None or not self.image_path:
+            return
+        question_id = self.source["id"]
+
+        def work():
+            return self.page.main.api.download(f"/api/native/questions/{question_id}/image")
+
+        def done(data):
+            self.show_image_bytes(data)
+
+        self.page.main.tasks.run(work, done, lambda message: self.image_label.setText(message))
+
+    def refresh_preview(self) -> None:
+        answers = [
+            row.text.text().strip()
+            for row in self.findChildren(AnswerRow)
+            if not row.removed and row.text.text().strip()
+        ]
+        payload = {"text": self.text.toPlainText(), "answers": answers, "image_path": self.image_path}
+        if self.image_bytes is not None:
+            import base64
+
+            payload["image_data"] = base64.b64encode(self.image_bytes).decode("ascii")
+
+        self._preview_generation += 1
+        generation = self._preview_generation
+
+        def work():
+            return self.page.main.api.post_bytes("/api/native/preview/question", payload)
+
+        def done(data):
+            if generation != self._preview_generation:
+                return
+            from PySide6.QtGui import QPixmap
+
+            pixmap = QPixmap()
+            if pixmap.loadFromData(data):
+                self._preview_pixmap = pixmap
+                self.scale_preview()
+            else:
+                self.preview.setText("Nie można wyrenderować podglądu.")
+
+        def failed(message):
+            if generation == self._preview_generation:
+                self.preview.setText(message)
+
+        self.page.main.tasks.run(work, done, failed)
+
+    def scale_preview(self) -> None:
+        if self._preview_pixmap is None or self._preview_pixmap.isNull():
+            return
+        self.preview.setPixmap(
+            self._preview_pixmap.scaled(
+                self.preview.size(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self.scale_preview()
 
     def add_layout(self, layout: QVBoxLayout) -> None:
         wrapper = QWidget()
@@ -219,6 +376,7 @@ class QuestionDialog(FormDialog):
             "difficulty": self.difficulty.value(),
             "external_id": self.external.text().strip(),
             "explanation": self.explanation.toPlainText().strip(),
+            "image_path": self.image_path,
             "answers": answers,
         }
         path = (
@@ -228,7 +386,14 @@ class QuestionDialog(FormDialog):
         )
         method = self.page.main.api.put if self.source else self.page.main.api.post
         try:
-            method(path, payload)
+            saved = method(path, payload)
+            if self.image_bytes is not None:
+                self.page.main.api.upload(
+                    f"/api/native/questions/{saved['id']}/image",
+                    self.image_name or "image.png",
+                    self.image_bytes,
+                    "application/octet-stream",
+                )
         except Exception as exc:  # noqa: BLE001
             error(self, str(exc))
             return
@@ -259,7 +424,7 @@ class QuestionsPage(Page):
         filters.addWidget(self.topic, 1)
         self.body.addLayout(filters)
 
-        self.table_widget = table(["Treść", "Dział", "Tematy", "Punkty"])
+        self.table_widget = table_with_stretch(["Treść", "Dział", "Tematy", "Punkty"], 0)
         self.table_widget.cellDoubleClicked.connect(lambda *_: self.edit_question())
         self.body.addWidget(self.table_widget, 1)
 
@@ -383,6 +548,20 @@ class QuestionsPage(Page):
             self.main.notify(f"Zapisano {path}.")
 
 
+def short_group(value: str) -> str:
+    mapping = {
+        "wykładowa": "wyk",
+        "wykład": "wyk",
+        "ćwiczeniowa": "ćw",
+        "ćwiczenia": "ćw",
+        "kliniczna": "ćwpk",
+        "klinika": "ćwpk",
+        "ćwiczeniowa praktyczna": "ćwpk",
+        "praktyczna": "ćwpk",
+    }
+    return " / ".join(mapping.get(part.strip().lower(), part.strip()) for part in value.split(" / ") if part.strip())
+
+
 class StudentDialog(FormDialog):
     def __init__(self, page: "StudentsPage", source: dict | None):
         super().__init__(page, "Edytuj ucznia" if source else "Nowy uczeń", 600)
@@ -393,10 +572,19 @@ class StudentDialog(FormDialog):
         self.external = QLineEdit(source.get("external_id") or "" if source else "")
         self.email = QLineEdit(source.get("email") or "" if source else "")
         levels = (source.get("group") or "" if source else "").split(" / ")
-        self.level1 = QLineEdit(levels[0] if len(levels) > 0 else "")
-        self.level2 = QLineEdit(levels[1] if len(levels) > 1 else "")
-        self.level3 = QLineEdit(levels[2] if len(levels) > 2 else "")
-        self.level4 = QLineEdit(" / ".join(levels[3:]) if len(levels) > 3 else "")
+        levels = [part for part in levels if part.strip()]
+        if len(levels) == 4:
+            # Pre-kierunek groups: year / lecture / exercises / practical.
+            levels = [""] + levels
+        self.level0 = QLineEdit(levels[0] if len(levels) > 0 else "")
+        self.level0.setPlaceholderText("np. kierunek lekarski")
+        self.level1 = QLineEdit(levels[1] if len(levels) > 1 else "")
+        self.level2 = QLineEdit(levels[2] if len(levels) > 2 else "")
+        self.level2.setPlaceholderText("wykładowa (wyk)")
+        self.level3 = QLineEdit(levels[3] if len(levels) > 3 else "")
+        self.level3.setPlaceholderText("ćwiczeniowa (ćw)")
+        self.level4 = QLineEdit(levels[4] if len(levels) > 4 else "")
+        self.level4.setPlaceholderText("ćwiczeniowa praktyczna (ćwpk)")
         self.group_picker = QComboBox()
         self.group_picker.addItem("Wybierz istniejącą grupę…", "")
         for value in (page.main.bootstrap or {}).get("groups", []):
@@ -410,10 +598,11 @@ class StudentDialog(FormDialog):
         self.add_row("Numer indeksu", self.external)
         self.add_row("E-mail", self.email)
         self.add_row("Istniejąca grupa", self.group_picker)
-        self.add_row("1. zakres lat", self.level1)
-        self.add_row("2. wykład", self.level2)
-        self.add_row("3. ćwiczenia", self.level3)
-        self.add_row("4. klinika", self.level4)
+        self.add_row("Kierunek", self.level0)
+        self.add_row("Rok / zakres", self.level1)
+        self.add_row("Wykładowa (wyk)", self.level2)
+        self.add_row("Ćwiczeniowa (ćw)", self.level3)
+        self.add_row("Ćwiczeniowa praktyczna (ćwpk)", self.level4)
         hint = QLabel("Każdy poziom hierarchii jest osobnym polem; picker wypełnia je z istniejącej grupy.")
         hint.setObjectName("muted")
         self.add(hint)
@@ -424,11 +613,14 @@ class StudentDialog(FormDialog):
         value = self.group_picker.currentData()
         if not value:
             return
-        levels = str(value).split(" / ")
-        self.level1.setText(levels[0] if len(levels) > 0 else "")
-        self.level2.setText(levels[1] if len(levels) > 1 else "")
-        self.level3.setText(levels[2] if len(levels) > 2 else "")
-        self.level4.setText(" / ".join(levels[3:]) if len(levels) > 3 else "")
+        levels = [part for part in str(value).split(" / ") if part.strip()]
+        if len(levels) == 4:
+            levels = [""] + levels
+        self.level0.setText(levels[0] if len(levels) > 0 else "")
+        self.level1.setText(levels[1] if len(levels) > 1 else "")
+        self.level2.setText(levels[2] if len(levels) > 2 else "")
+        self.level3.setText(levels[3] if len(levels) > 3 else "")
+        self.level4.setText(levels[4] if len(levels) > 4 else "")
 
     def accept(self) -> None:
         first = self.first.text().strip()
@@ -443,7 +635,10 @@ class StudentDialog(FormDialog):
             "email": self.email.text().strip(),
             "group": " / ".join(
                 value.strip()
-                for value in (self.level1.text(), self.level2.text(), self.level3.text(), self.level4.text())
+                for value in (
+                    self.level0.text(), self.level1.text(), self.level2.text(),
+                    self.level3.text(), self.level4.text(),
+                )
                 if value.strip()
             ),
             "active": self.active.isChecked(),
@@ -478,7 +673,7 @@ class StudentsPage(Page):
         filters.addWidget(self.group, 1)
         self.body.addLayout(filters)
 
-        self.table_widget = table(["Uczeń", "Indeks", "Grupa", "Aktywny"])
+        self.table_widget = table_with_stretch(["Uczeń", "Indeks", "Grupa", "Aktywny"], 0)
         self.table_widget.cellDoubleClicked.connect(lambda *_: self.edit_student())
         self.body.addWidget(self.table_widget, 1)
 
@@ -522,7 +717,7 @@ class StudentsPage(Page):
             lambda s: [
                 s.get("full_name"),
                 s.get("external_id") or "—",
-                s.get("group") or "—",
+                short_group(s.get("group") or "") or "—",
                 "tak" if s.get("active", True) else "nie",
             ],
         )
@@ -624,6 +819,8 @@ class ExamDialog(FormDialog):
         self.separate.setChecked(bool(source.get("separate_answer_sheet", False)) if source else False)
         self.unit = QCheckBox("1 pytanie = 1 punkt")
         self.unit.setChecked(bool(source.get("force_unit_points", False)) if source else False)
+        self.is_retake = QCheckBox("Zbiór poprawkowy")
+        self.is_retake.setChecked(bool(source.get("is_retake", False)) if source else False)
 
         self.add_row("Nazwa testu", self.title)
         self.add_row("Opis", self.description)
@@ -641,12 +838,42 @@ class ExamDialog(FormDialog):
         self.add(wrapper)
         flags = QHBoxLayout()
         flags.setSpacing(12)
-        for checkbox in (self.shuffle_questions, self.shuffle_answers, self.by_group, self.separate, self.unit):
+        for checkbox in (
+            self.shuffle_questions, self.shuffle_answers, self.by_group,
+            self.separate, self.unit, self.is_retake,
+        ):
             flags.addWidget(checkbox)
         flags.addStretch(1)
         flags_widget = QWidget()
         flags_widget.setLayout(flags)
         self.add(flags_widget)
+
+        retake_row = QHBoxLayout()
+        retake_row.addWidget(QLabel("Nowy zbiór z testu"))
+        self.based_on = QComboBox()
+        self.based_on.addItem("— wybierz test —", None)
+        for exam in page.main.exams:
+            if source is None or exam.get("id") != source.get("id"):
+                self.based_on.addItem(exam["title"], exam["id"])
+        retake_row.addWidget(self.based_on, 1)
+        retake_row.addWidget(QLabel("Procent pytań"))
+        self.retake_percent = QSpinBox()
+        self.retake_percent.setRange(1, 100)
+        self.retake_percent.setValue(50)
+        retake_row.addWidget(self.retake_percent)
+        make_retake = QPushButton("Zbuduj zbiór")
+        make_retake.clicked.connect(self.build_retake)
+        retake_row.addWidget(make_retake)
+        retake_widget = QWidget()
+        retake_widget.setLayout(retake_row)
+        self.add(retake_widget)
+        hint = QLabel(
+            "Zaznacz „Zbiór poprawkowy” i zbuduj nowy zestaw pytań z procentu innego testu. "
+            "Dopiero taki zbiór może posłużyć do poprawki w sprawdzianach."
+        )
+        hint.setWordWrap(True)
+        hint.setObjectName("muted")
+        self.add(hint)
 
         self.add(self.title_label("Pytania — wybrano 0"))
         filter_row = QHBoxLayout()
@@ -798,6 +1025,26 @@ class ExamDialog(FormDialog):
         self.selected_ids = {question["id"] for question in self.filtered_questions()}
         self.rebuild_questions()
 
+    def build_retake(self) -> None:
+        base_id = self.based_on.currentData()
+        base = next((exam for exam in self.page.main.exams if exam.get("id") == base_id), None)
+        if base is None:
+            error(self, "Wybierz test, z którego losujemy pytania.")
+            return
+        import random
+
+        pool = list(base.get("question_ids") or [])
+        if not pool:
+            error(self, "Wybrany test nie ma pytań.")
+            return
+        count = max(1, round(len(pool) * self.retake_percent.value() / 100))
+        random.shuffle(pool)
+        self.selected_ids = set(pool[:count])
+        self.is_retake.setChecked(True)
+        if not self.title.text().strip():
+            self.title.setText(f"Test poprawkowy - {base['title']}")
+        self.rebuild_questions()
+
     def accept(self) -> None:
         self.collect_checked()
         if not self.title.text().strip():
@@ -817,6 +1064,7 @@ class ExamDialog(FormDialog):
             "variant_mode": "group" if self.by_group.isChecked() else "student",
             "separate_answer_sheet": self.separate.isChecked(),
             "force_unit_points": self.unit.isChecked(),
+            "is_retake": self.is_retake.isChecked(),
             "question_ids": sorted(self.selected_ids),
         }
         path = f"/api/native/exams/{self.source['id']}" if self.source else "/api/native/exams"
@@ -836,7 +1084,7 @@ class ExamsPage(Page):
         super().__init__("Zbiór pytań", "")
         self.main = main
         self.add_action("Nowy test", self.new_exam, primary=True)
-        self.table_widget = table(["Nazwa", "Pytania", "Wersje", "Maks.", "Ustawienia"])
+        self.table_widget = table_with_stretch(["Nazwa", "Pytania", "Wersje", "Maks.", "Ustawienia"], 0)
         self.table_widget.cellDoubleClicked.connect(lambda *_: self.edit_exam())
         self.body.addWidget(self.table_widget, 1)
         actions = QHBoxLayout()
@@ -860,7 +1108,7 @@ class ExamsPage(Page):
                 exam.get("questions"),
                 exam.get("variants"),
                 exam.get("max_score"),
-                " · ".join(
+                ("poprawkowy · " if exam.get("is_retake") else "") + (" · ".join(
                     part
                     for part in (
                         "grupowe" if exam.get("variant_mode") == "group" else "",
@@ -868,7 +1116,7 @@ class ExamsPage(Page):
                         "1 pkt/pytanie" if exam.get("force_unit_points") else "",
                     )
                     if part
-                ) or "—",
+                ) or "—"),
             ],
         )
         if self.table_widget.rowCount() and self.table_widget.currentRow() < 0:

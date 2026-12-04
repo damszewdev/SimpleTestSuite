@@ -163,6 +163,7 @@ def render_session(
     output_dir: str | Path,
     *,
     instructor: str | None = None,
+    image_root: Path | None = None,
 ) -> Path:
     exam_session = get_session(session, session_id)
     if exam_session is None:
@@ -180,10 +181,13 @@ def render_session(
             output_dir,
             typst_override=template.typst_override if template else None,
             instructor=instructor,
+            image_root=image_root,
             pdf_name=f"session-{exam_session.id}-answer-sheets.pdf",
             answer_sheets_only=True,
         )
-        render_question_cards(exam_session.exam, exam_session, layout, output_dir)
+        render_question_cards(
+            exam_session.exam, exam_session, layout, output_dir, image_root=image_root
+        )
     else:
         result = render_exam(
             exam_session.exam,
@@ -193,6 +197,7 @@ def render_session(
             output_dir,
             typst_override=template.typst_override if template else None,
             instructor=instructor,
+            image_root=image_root,
         )
     for copy in exam_session.copies:
         copy.key_data = result.keys.get(copy.code, {})

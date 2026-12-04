@@ -64,7 +64,9 @@ def list_students(
     group: str | None = None,
     active_only: bool = True,
 ) -> list[Student]:
-    stmt = select(Student).order_by(Student.id)
+    stmt = select(Student).order_by(
+        Student.group_name, Student.last_name, Student.first_name
+    )
     if active_only:
         stmt = stmt.where(Student.active.is_(True))
     if group:

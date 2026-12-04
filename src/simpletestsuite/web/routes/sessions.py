@@ -131,6 +131,7 @@ def session_build(session_id: int, request: Request, db: Session = Depends(get_d
             session_id,
             request.app.state.settings.builds_dir,
             instructor=app_settings.load(request.app.state.settings.data_dir).instructor,
+            image_root=request.app.state.settings.uploads_dir,
         )
     except (ValueError, RuntimeError) as exc:
         db.rollback()
@@ -175,6 +176,7 @@ def session_question_cards(
         render_question_cards(
             exam_session.exam, exam_session, layout,
             request.app.state.settings.builds_dir,
+            image_root=request.app.state.settings.uploads_dir,
         )
     return FileResponse(path, media_type="application/pdf", filename=path.name)
 

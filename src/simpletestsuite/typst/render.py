@@ -145,6 +145,7 @@ def _questions_block(block: QuestionsBlock) -> str:
         "[#text(weight: \"bold\")[#q.number.] #eval(q.text, mode: \"markup\")], "
         f"{point_expr})"
         "#v(2pt)"
+        "#if q.image != \"\" [#image(q.image, width: 90mm)#v(2pt)]"
         "#for o in q.options ["
         "#grid(columns: (7mm, 1fr), column-gutter: 2mm, "
         f"{letter_expr}, [#eval(o.text, mode: \"markup\")])"
@@ -280,6 +281,7 @@ def build_copy_specs(exam, session, copies: Iterable) -> tuple[list[CopySpec], i
                     "number": number,
                     "question_id": link.question_id,
                     "text": link.question.text,
+                    "image": link.question.image_path or "",
                     "points": 1.0 if exam.force_unit_points else float(link.effective_points),
                     "options": [
                         {
@@ -403,6 +405,7 @@ def render_exam(
     answer_sheets_only: bool = False,
     omit_student_block: bool = False,
     instructor: str | None = None,
+    image_root: Path | None = None,
 ) -> RenderResult:
     specs, question_count, max_options = build_copy_specs(exam, session, copies)
     geometry = answer_sheet_geometry(layout, question_count, max_options)
@@ -410,6 +413,23 @@ def render_exam(
     output_dir = Path(output_dir)
     workdir = output_dir / f"session-{session.id}"
     workdir.mkdir(parents=True, exist_ok=True)
+    if image_root is not None:
+        for spec in specs:
+            for question in spec.questions:
+                raw = question.get("image")
+                if not raw:
+                    continue
+                source_image = Path(raw)
+                if not source_image.is_absolute():
+                    source_image = image_root / source_image
+                if source_image.is_file():
+                    target = workdir / "questions"
+                    target.mkdir(exist_ok=True)
+                    destination = target / source_image.name
+                    destination.write_bytes(source_image.read_bytes())
+                    question["image"] = f"questions/{destination.name}"
+                else:
+                    question["image"] = ""
     _write_assets(workdir, specs)
 
     meta = {
@@ -474,6 +494,8 @@ def render_question_cards(
     session,
     layout: Layout,
     output_dir: str | Path,
+    *,
+    image_root: Path | None = None,
 ) -> Path:
     """Render anonymous question cards, one per variant."""
 
@@ -505,6 +527,7 @@ def render_question_cards(
         pdf_name=f"session-{session.id}-question-cards.pdf",
         include_answer_sheet=False,
         omit_student_block=True,
+        image_root=image_root,
     )
     return result.pdf_path
 
@@ -540,6 +563,7 @@ def render_layout_preview(
                 "number": index + 1,
                 "question_id": index + 1,
                 "text": sample[index % len(sample)],
+                "image": "",
                 "points": 1.0 + (index % 3),
                 "options": [
                     {

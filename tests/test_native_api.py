@@ -181,11 +181,26 @@ def test_app_settings_and_retake(client):
     assert detail["instructor"] == "dr Jan Kowalski"
     assert detail["copies"]
 
+    missing = client.post("/api/native/sessions/2/retake-failed", json={"threshold": 90})
+    assert missing.status_code == 400
+    assert "poprawkowego zbioru" in missing.json()["error"]
+
+    questions = client.get("/api/native/questions").json()["questions"][:4]
+    retake_exam = client.post(
+        "/api/native/exams",
+        json={
+            "title": "Test poprawkowy - Przykładowy test",
+            "question_ids": [question["id"] for question in questions],
+            "is_retake": True,
+        },
+    ).json()
+    assert retake_exam["is_retake"] is True
     retake = client.post(
-        "/api/native/sessions/2/retake-failed", json={"threshold": 90}
+        "/api/native/sessions/2/retake-failed",
+        json={"threshold": 90, "exam_id": retake_exam["id"]},
     ).json()
     assert retake["copies"] >= 1
-    assert retake["name"].endswith("(poprawka)")
+    assert retake["name"] == "Test poprawkowy - Przykładowy test"
 
 
 def test_manual_copy_review(client):
@@ -216,6 +231,50 @@ def test_export_endpoints(client):
         response = client.get(path)
         assert response.status_code == 200, path
         assert response.content.startswith(b"\xef\xbb\xbf")
+
+
+def test_question_preview_and_image(client):
+    preview = client.post(
+        "/api/native/preview/question",
+        json={"text": "Ile to $2+2$?", "answers": ["3", "4"]},
+    )
+    assert preview.status_code == 200
+    assert preview.headers["content-type"].startswith("image/png")
+    assert preview.content.startswith(b"\x89PNG")
+
+    import base64
+    import io
+
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (20, 10), "red").save(buffer, "PNG")
+    preview_with_image = client.post(
+        "/api/native/preview/question",
+        json={
+            "text": "Pytanie z obrazem",
+            "answers": ["A", "B"],
+            "image_data": base64.b64encode(buffer.getvalue()).decode(),
+        },
+    )
+    assert preview_with_image.status_code == 200
+    assert preview_with_image.content.startswith(b"\x89PNG")
+
+    created = client.post(
+        "/api/native/questions",
+        json={"text": "Pytanie z obrazem", "answers": [
+            {"text": "A", "is_correct": True}, {"text": "B", "is_correct": False},
+        ]},
+    ).json()
+    uploaded = client.post(
+        f"/api/native/questions/{created['id']}/image",
+        files={"file": ("image.png", buffer.getvalue(), "image/png")},
+    )
+    assert uploaded.status_code == 200
+    assert uploaded.json()["image_path"].startswith("questions/")
+    image = client.get(f"/api/native/questions/{created['id']}/image")
+    assert image.status_code == 200
+    assert image.content.startswith(b"\x89PNG")
 
 
 def test_import_and_export(client):

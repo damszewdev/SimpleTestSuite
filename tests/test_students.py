@@ -64,8 +64,8 @@ def test_list_students_filters(session):
     assert [s.full_name for s in list_students(session)] == ["Ada Lovelace", "Grace Hopper"]
     assert [s.full_name for s in list_students(session, active_only=False)] == [
         "Ada Lovelace",
-        "Grace Hopper",
         "Alan Turing",
+        "Grace Hopper",
     ]
     assert [s.full_name for s in list_students(session, group="A")] == ["Ada Lovelace"]
     assert [s.full_name for s in list_students(session, group="A", active_only=False)] == [

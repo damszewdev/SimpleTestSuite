@@ -61,6 +61,7 @@ def _ensure_columns(engine: Engine) -> None:
             "group_variants": "JSON",
             "separate_answer_sheet": "BOOLEAN NOT NULL DEFAULT 0",
             "force_unit_points": "BOOLEAN NOT NULL DEFAULT 0",
+            "is_retake": "BOOLEAN NOT NULL DEFAULT 0",
         },
         "scans": {
             "student_id": "VARCHAR(64)",

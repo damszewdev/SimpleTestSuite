@@ -7,7 +7,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Copy, Session as ExamSession, Student
+from ..models import Copy, Exam, Session as ExamSession, Student
 from .sessions import create_session, get_session
 
 
@@ -63,6 +63,7 @@ def retake_failed(
     *,
     threshold: float,
     name: str | None = None,
+    exam_id: int | None = None,
 ) -> ExamSession:
     """Create a retake for students whose result is below ``threshold`` percent."""
 
@@ -81,10 +82,17 @@ def retake_failed(
             selected.append(copy)
     if not selected:
         raise ValueError("no student is below the pass threshold")
+    retake_exam_id = exam_id or source.exam_id
+    retake_exam = session.get(Exam, retake_exam_id)
+    if retake_exam is None:
+        raise ValueError("retake exam not found")
+    if not retake_exam.is_retake and exam_id is not None:
+        raise ValueError("selected exam is not a retake question set")
+    default_name = f"Test poprawkowy - {source.exam.title if source.exam else source.name}"
     new_session = create_session(
         session,
-        exam_id=source.exam_id,
-        name=(name or "").strip() or f"{source.name} (poprawka)",
+        exam_id=retake_exam_id,
+        name=(name or "").strip() or default_name,
         group_name=None,
         session_date=date.today(),
         student_ids=[copy.student_id for copy in selected if copy.student_id is not None],

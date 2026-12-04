@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .widgets import Card, FormDialog, Page, error, fill_table, open_local, plural, save_bytes, selected_id, table
+from .widgets import Card, FormDialog, Page, error, fill_table, open_local, plural, save_bytes, selected_id, table_with_stretch
 
 
 class SessionDialog(FormDialog):
@@ -144,7 +144,7 @@ class SessionsPage(QWidget):
 
         self.list_page = Page("Sprawdziany", "")
         self.list_page.add_action("Nowy sprawdzian", self.new_session, primary=True)
-        self.table_widget = table(["Nazwa", "Test", "Data", "Grupa", "Status", "Zeskanowane"])
+        self.table_widget = table_with_stretch(["Nazwa", "Test", "Data", "Grupa", "Status", "Zeskanowane"], 0)
         self.table_widget.cellDoubleClicked.connect(lambda *_: self.open_selected())
         self.list_page.body.addWidget(self.table_widget, 1)
         actions = QHBoxLayout()
@@ -196,7 +196,7 @@ class SessionsPage(QWidget):
             self.stats.addWidget(card, 1)
             self.stat_labels[key] = value
         self.detail_page.body.addLayout(self.stats)
-        self.copies = table(["Uczeń", "Kod", "Status", "Wynik", "Ocena"])
+        self.copies = table_with_stretch(["Uczeń", "Kod", "Status", "Wynik", "Ocena"], 0)
         self.copies.cellDoubleClicked.connect(lambda *_: self.review_copy())
         self.detail_page.body.addWidget(self.copies, 1)
         self.stack.addWidget(self.detail_page)
@@ -373,14 +373,33 @@ class SessionsPage(QWidget):
         if self.session_id is None:
             return
         preferences = getattr(self.main, "app_settings", {}) or {}
-        dialog = RetakeDialog(self, float(preferences.get("pass_threshold", 50)))
+        retake_exams = [exam for exam in self.main.exams if exam.get("is_retake")]
+        if not retake_exams:
+            QMessageBox.information(
+                self,
+                "Brak zbioru poprawkowego",
+                "Nie ma jeszcze poprawkowego zbioru pytań.\n\n"
+                "Przejdź do „Zbiór pytań”, wybierz „Nowy test”, zaznacz "
+                "„Zbiór poprawkowy”, wskaż test źródłowy i procent losowanych pytań, "
+                "a następnie zapisz zbiór. Wróć tutaj, aby utworzyć sprawdzian dla "
+                "uczniów poniżej progu.",
+            )
+            return
+        source = self.detail or {}
+        default_name = f"Test poprawkowy - {source.get('exam') or source.get('name') or 'test'}"
+        dialog = RetakeDialog(
+            self,
+            float(preferences.get("pass_threshold", 50)),
+            retake_exams,
+            default_name,
+        )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        threshold, name = dialog.values()
+        exam_id, threshold, name = dialog.values()
         try:
             created = self.main.api.post(
                 f"/api/native/sessions/{self.session_id}/retake-failed",
-                {"threshold": threshold, "name": name},
+                {"threshold": threshold, "name": name, "exam_id": exam_id},
             )
         except Exception as exc:  # noqa: BLE001
             error(self, str(exc))
@@ -525,25 +544,31 @@ class ReviewDialog(QDialog):
 
 
 class RetakeDialog(FormDialog):
-    def __init__(self, parent: QWidget, threshold: float):
-        super().__init__(parent, "Poprawka dla uczniów poniżej progu", 460)
+    def __init__(self, parent: QWidget, threshold: float, exams: list[dict], default_name: str):
+        super().__init__(parent, "Poprawka dla uczniów poniżej progu", 560)
+        self.exam = QComboBox()
+        for exam in exams:
+            self.exam.addItem(exam["title"], exam["id"])
         self.threshold = QDoubleSpinBox()
         self.threshold.setRange(0, 100)
         self.threshold.setDecimals(1)
         self.threshold.setSuffix(" %")
         self.threshold.setValue(threshold)
-        self.name = QLineEdit()
-        self.name.setPlaceholderText("np. Poprawka · 1A")
+        self.name = QLineEdit(default_name)
+        self.add_row("Zbiór poprawkowy", self.exam)
         self.add_row("Próg zdawalności", self.threshold)
-        self.add_row("Nazwa", self.name)
-        hint = QLabel("Nowy sprawdzian dostanie tylko uczniów, których wynik jest poniżej progu.")
+        self.add_row("Nazwa sprawdzianu", self.name)
+        hint = QLabel(
+            "Nowy sprawdzian dostanie tylko uczniów, których wynik jest poniżej progu. "
+            "Używa wybranego zbioru poprawkowego, a nie kopii oryginalnego testu."
+        )
         hint.setWordWrap(True)
         hint.setObjectName("muted")
         self.add(hint)
         self.track_changes()
 
-    def values(self) -> tuple[float, str | None]:
-        return self.threshold.value(), self.name.text().strip() or None
+    def values(self) -> tuple[int, float, str | None]:
+        return self.exam.currentData(), self.threshold.value(), self.name.text().strip() or None
 
 
 class TemplateDialog(QDialog):
@@ -681,7 +706,7 @@ class TemplatesPage(Page):
     def __init__(self, main):
         super().__init__("Szablony", "")
         self.main = main
-        self.table_widget = table(["Nazwa", "Opis", "Rodzaj", "Strona"])
+        self.table_widget = table_with_stretch(["Nazwa", "Opis", "Rodzaj", "Strona"], 0)
         self.table_widget.cellDoubleClicked.connect(lambda *_: self.edit_template())
         self.body.addWidget(self.table_widget, 1)
         actions = QHBoxLayout()
@@ -765,7 +790,7 @@ class SyncPage(Page):
         self.google_status.setWordWrap(True)
         google.body.addWidget(self.google_status)
         buttons = QHBoxLayout()
-        self.connect_button = QPushButton("Połącz z Google")
+        self.connect_button = QPushButton("Zaloguj przez Google")
         self.connect_button.setProperty("primary", True)
         self.connect_button.clicked.connect(self.connect)
         self.disconnect_button = QPushButton("Rozłącz")
@@ -777,6 +802,19 @@ class SyncPage(Page):
         buttons.addWidget(self.config_button)
         buttons.addStretch(1)
         google.body.addLayout(buttons)
+        self.login_link = QLabel("")
+        self.login_link.setOpenExternalLinks(True)
+        self.login_link.setWordWrap(True)
+        self.login_link.setVisible(False)
+        google.body.addWidget(self.login_link)
+        browser_hint = QLabel(
+            "Połączenie odbywa się w przeglądarce: Google pokaże ekran zgody, "
+            "a aplikacja nigdy nie widzi hasła. Po powrocie status zmieni się "
+            "na „Połączono”."
+        )
+        browser_hint.setWordWrap(True)
+        browser_hint.setObjectName("muted")
+        google.body.addWidget(browser_hint)
 
         self.config = QWidget()
         config_form = QFormLayout(self.config)
@@ -857,11 +895,19 @@ class SyncPage(Page):
         if self.status.get("connected"):
             email = self.status.get("email")
             self.google_status.setText(f"Połączono{(' jako ' + email) if email else ''}.")
+            self.login_link.setVisible(False)
         elif self.status.get("configured"):
-            self.google_status.setText("Aplikacja nie jest jeszcze połączona z Google.")
+            self.google_status.setText(
+                "Aplikacja nie jest jeszcze połączona z Google. Kliknij "
+                "„Zaloguj przez Google”, aby zalogować się w przeglądarce."
+            )
         else:
-            self.google_status.setText("Brak Client ID i Client secret aplikacji OAuth typu Desktop.")
-        self.connect_button.setEnabled(bool(self.status.get("configured")))
+            self.google_status.setText(
+                "Brak Client ID i Client secret aplikacji OAuth typu Desktop. "
+                "Dodaj je w „Dane OAuth”, a następnie zaloguj się przez przeglądarkę."
+            )
+            self.config.setVisible(True)
+        self.connect_button.setEnabled(True)
         self.disconnect_button.setVisible(bool(self.status.get("connected")))
         self.sync_button.setEnabled(bool(self.status.get("connected")))
         pending = self.status.get("pending") or {}
@@ -889,11 +935,29 @@ class SyncPage(Page):
         )
 
     def connect(self) -> None:
-        self.message.setText("Autoryzacja w przeglądarce…")
+        if not self.status.get("configured"):
+            self._apply_status(self.status)
+            self.config.setVisible(True)
+            error(
+                self,
+                "Najpierw dodaj Client ID i Client secret aplikacji OAuth typu "
+                "„Desktop” w sekcji „Dane OAuth”, potem zaloguj się przez przeglądarkę.",
+            )
+            return
+        self.message.setText("Otwieram przeglądarkę…")
         self.polling = True
 
-        def done(_: Any) -> None:
-            self.message.setText("Potwierdź dostęp w przeglądarce.")
+        def done(payload: Any) -> None:
+            url = (payload or {}).get("url") if isinstance(payload, dict) else None
+            if url:
+                self.login_link.setText(
+                    f'<a href="{url}">Otwórz stronę logowania Google w przeglądarce</a>'
+                )
+                self.login_link.setVisible(True)
+            self.message.setText(
+                "Potwierdź dostęp w przeglądarce. Jeśli okno się nie otworzyło, "
+                "użyj linku powyżej."
+            )
             self.poll()
 
         self.main.run(
@@ -1022,6 +1086,21 @@ class SettingsPage(Page):
         about.body.addWidget(label)
         self.body.addWidget(about)
         self.body.addStretch(1)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        inner = QVBoxLayout(content)
+        inner.setContentsMargins(0, 0, 0, 0)
+        inner.setSpacing(10)
+        while self.body.count():
+            item = self.body.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                inner.addWidget(widget)
+            elif item.layout() is not None:
+                inner.addLayout(item.layout())
+        scroll.setWidget(content)
+        self.body.addWidget(scroll, 1)
 
     def _title(self, text: str) -> QLabel:
         label = QLabel(text)

@@ -93,6 +93,7 @@ def cmd_build(args) -> int:
             args.session_id,
             settings.builds_dir,
             instructor=app_settings.load(settings.data_dir).instructor,
+            image_root=settings.uploads_dir,
         )
     print(pdf)
     db.dispose()

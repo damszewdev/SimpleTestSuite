@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import date
 from pathlib import Path
 from uuid import uuid4
@@ -29,6 +30,7 @@ from ...services.imports import (
     import_students_csv,
 )
 from ...services.open import open_path, write_generated
+from ...services.question_preview import render_question_preview
 from ...services.questions import (
     create_question,
     delete_question,
@@ -85,6 +87,7 @@ def _question(question: Question) -> dict:
         "difficulty": question.difficulty,
         "points": question.points,
         "explanation": question.explanation,
+        "image_path": question.image_path,
         "answers": [
             {"text": answer.text, "is_correct": answer.is_correct}
             for answer in question.answers
@@ -118,6 +121,7 @@ def _exam(exam: Exam) -> dict:
         "force_unit_points": exam.force_unit_points,
         "variant_mode": exam.variant_mode,
         "separate_answer_sheet": exam.separate_answer_sheet,
+        "is_retake": exam.is_retake,
         "question_ids": [link.question_id for link in exam.questions],
         "questions": len(exam.questions),
         "max_score": exam.max_score,
@@ -235,6 +239,7 @@ async def question_create(request: Request, db: Session = Depends(get_db)):
             difficulty=int(payload.get("difficulty", 1) or 1),
             points=float(payload.get("points", 1) or 1),
             explanation=str(payload.get("explanation", "")).strip() or None,
+            image_path=payload.get("image_path") or None,
         )
         db.commit()
     except (ValueError, TypeError) as exc:
@@ -260,6 +265,7 @@ async def question_update(question_id: int, request: Request, db: Session = Depe
             difficulty=int(payload.get("difficulty", 1) or 1),
             points=float(payload.get("points", 1) or 1),
             explanation=str(payload.get("explanation", "")).strip() or None,
+            image_path=payload.get("image_path") or None,
         )
         db.commit()
     except (ValueError, TypeError) as exc:
@@ -277,6 +283,64 @@ def question_delete(question_id: int, db: Session = Depends(get_db)):
         db.rollback()
         return _fail(friendly_error(exc))
     return {"ok": True}
+
+
+@router.post("/preview/question")
+async def question_preview(request: Request):
+    payload = await request.json()
+    answers = [
+        str(item.get("text", "") if isinstance(item, dict) else item)
+        for item in (payload.get("answers") or [])
+        if str(item.get("text", "") if isinstance(item, dict) else item).strip()
+    ]
+    settings = request.app.state.settings
+    image_bytes = None
+    encoded = payload.get("image_data")
+    if isinstance(encoded, str) and encoded:
+        try:
+            image_bytes = base64.b64decode(encoded, validate=True)
+        except ValueError:
+            return _fail("nieprawidłowe dane zdjęcia")
+    try:
+        png = render_question_preview(
+            str(payload.get("text", "")),
+            answers,
+            image_path=payload.get("image_path"),
+            image_root=settings.uploads_dir,
+            image_bytes=image_bytes,
+        )
+    except (ValueError, RuntimeError) as exc:
+        return _fail(friendly_error(exc))
+    return Response(png, media_type="image/png")
+
+
+@router.post("/questions/{question_id}/image")
+async def question_image(question_id: int, request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    question = get_question(db, question_id)
+    if question is None:
+        return _fail("question not found", 404)
+    settings = request.app.state.settings
+    suffix = Path(file.filename or "image.png").suffix.lower() or ".png"
+    if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+        return _fail("nieobsługiwany format obrazu")
+    directory = settings.uploads_dir / "questions"
+    directory.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid4().hex}{suffix}"
+    (directory / name).write_bytes(await file.read())
+    question.image_path = f"questions/{name}"
+    db.commit()
+    return {"ok": True, "image_path": question.image_path}
+
+
+@router.get("/questions/{question_id}/image")
+def question_image_get(question_id: int, request: Request, db: Session = Depends(get_db)):
+    question = get_question(db, question_id)
+    if question is None or not question.image_path:
+        return _fail("question has no image", 404)
+    path = request.app.state.settings.uploads_dir / question.image_path
+    if not path.is_file():
+        return _fail("question image not found", 404)
+    return FileResponse(path)
 
 
 @router.get("/students")
@@ -367,6 +431,7 @@ async def exam_create(request: Request, db: Session = Depends(get_db)):
             force_unit_points=bool(payload.get("force_unit_points", False)),
             variant_mode=str(payload.get("variant_mode", "student")),
             separate_answer_sheet=bool(payload.get("separate_answer_sheet", False)),
+            is_retake=bool(payload.get("is_retake", False)),
         )
         db.commit()
     except (ValueError, TypeError) as exc:
@@ -393,6 +458,7 @@ async def exam_update(exam_id: int, request: Request, db: Session = Depends(get_
             force_unit_points=bool(payload.get("force_unit_points", False)),
             variant_mode=str(payload.get("variant_mode", "student")),
             separate_answer_sheet=bool(payload.get("separate_answer_sheet", False)),
+            is_retake=bool(payload.get("is_retake", False)),
         )
         db.commit()
     except (ValueError, TypeError) as exc:
@@ -477,6 +543,7 @@ def session_build(session_id: int, request: Request, db: Session = Depends(get_d
             session_id,
             request.app.state.settings.builds_dir,
             instructor=preferences.instructor,
+            image_root=request.app.state.settings.uploads_dir,
         )
     except (ValueError, RuntimeError) as exc:
         db.rollback()
@@ -837,12 +904,28 @@ async def session_retake_failed(
     payload = await request.json()
     preferences = app_settings.load(request.app.state.settings.data_dir)
     threshold = float(payload.get("threshold", preferences.pass_threshold) or 0)
+    exam_id = payload.get("exam_id")
+    if exam_id is None:
+        source = get_session(db, session_id)
+        title = source.exam.title if source and source.exam else ""
+        candidates = [exam for exam in list_exams(db) if exam.is_retake]
+        match = next(
+            (exam for exam in candidates if title and title in exam.title),
+            candidates[0] if candidates else None,
+        )
+        if match is None:
+            return _fail(
+                "Brak poprawkowego zbioru pytań. Utwórz go najpierw w Zbiorze pytań "
+                "(opcja „Zbiór poprawkowy” i wybór procentu pytań z testu)."
+            )
+        exam_id = match.id
     try:
         item = retake_failed(
             db,
             session_id,
             threshold=threshold,
             name=str(payload.get("name", "")).strip() or None,
+            exam_id=int(exam_id),
         )
         db.commit()
     except (ValueError, TypeError) as exc:

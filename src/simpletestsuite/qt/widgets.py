@@ -6,9 +6,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QStandardPaths, Qt, QUrl
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtGui import QFont
+from PySide6.QtCore import QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QFont, QGuiApplication
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
@@ -25,6 +24,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QSpinBox,
     QTableWidget,
@@ -101,9 +101,26 @@ def table(headers: list[str], stretch: int | None = None) -> QTableWidget:
     widget.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     widget.setAlternatingRowColors(True)
     widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+    widget.setSortingEnabled(True)
     widget.horizontalHeader().setStretchLastSection(True)
     if stretch is not None:
         widget.horizontalHeader().setSectionResizeMode(stretch, QHeaderView.ResizeMode.Stretch)
+    return widget
+
+
+def configure_table(widget: QTableWidget, stretch: int) -> None:
+    """Keep one column flexible and let the other columns size to content."""
+
+    header = widget.horizontalHeader()
+    for column in range(widget.columnCount()):
+        header.setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
+    header.setSectionResizeMode(stretch, QHeaderView.ResizeMode.Stretch)
+    header.setStretchLastSection(False)
+
+
+def table_with_stretch(headers: list[str], stretch: int) -> QTableWidget:
+    widget = table(headers)
+    configure_table(widget, stretch)
     return widget
 
 
@@ -115,6 +132,7 @@ def fill_table(
     ids: list[Any] | None = None,
 ) -> None:
     rows = list(rows)
+    widget.setSortingEnabled(False)
     widget.setRowCount(len(rows))
     for row_index, row in enumerate(rows):
         for column, value in enumerate(cells(row)):
@@ -125,6 +143,8 @@ def fill_table(
         ids.clear()
         ids.extend(row.get("id") for row in rows)
     widget.resizeColumnsToContents()
+    widget.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+    widget.setSortingEnabled(True)
 
 
 def selected_id(widget: QTableWidget) -> Any | None:
@@ -147,17 +167,42 @@ class FormDialog(QDialog):
     def __init__(self, parent: QWidget, title: str, width: int = 620):
         super().__init__(parent)
         self.setWindowTitle(title)
+        available = QGuiApplication.primaryScreen().availableGeometry()
+        width = min(width, max(420, available.width() - 120))
         self.setMinimumWidth(width)
+        self.setMaximumHeight(max(360, min(860, available.height() - 120)))
         self.root = QVBoxLayout(self)
         self.root.setContentsMargins(18, 16, 18, 16)
         self.root.setSpacing(12)
         self.form = QFormLayout()
         self.form.setSpacing(9)
         self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
-        self.root.addLayout(self.form)
         self.extra = QVBoxLayout()
         self.extra.setSpacing(8)
-        self.root.addLayout(self.extra)
+        main_content = QWidget()
+        main = QVBoxLayout(main_content)
+        main.setContentsMargins(0, 0, 0, 0)
+        main.setSpacing(8)
+        main.addLayout(self.form)
+        main.addLayout(self.extra)
+        main.addStretch(1)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(main_content)
+        columns = QHBoxLayout()
+        columns.setContentsMargins(0, 0, 0, 0)
+        columns.setSpacing(14)
+        columns.addWidget(scroll, 1)
+        self.side = QVBoxLayout()
+        self.side.setContentsMargins(0, 0, 0, 0)
+        self.side.setSpacing(8)
+        columns.addLayout(self.side, 0)
+        self.root.addLayout(columns, 1)
+        self._main_content = main_content
+        self._dialog_width = width
+        self._available = available
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
@@ -167,6 +212,15 @@ class FormDialog(QDialog):
         self.buttons.rejected.connect(self.reject)
         self.root.addWidget(self.buttons)
         self._snapshot: tuple | None = None
+        QTimer.singleShot(0, self._fit)
+
+    def _fit(self) -> None:
+        hint = self._main_content.sizeHint().height() + 130
+        side = self.side.itemAt(0).widget() if self.side.count() else None
+        if side is not None:
+            hint = max(hint, side.sizeHint().height() + 90)
+        height = min(hint, 860, self._available.height() - 120)
+        self.resize(self._dialog_width, max(360, height))
 
     def _state(self) -> tuple:
         values = []
@@ -197,6 +251,10 @@ class FormDialog(QDialog):
 
     def add(self, widget: QWidget) -> None:
         self.extra.addWidget(widget)
+
+    def add_side(self, widget: QWidget, width: int = 420) -> None:
+        widget.setMinimumWidth(width)
+        self.side.addWidget(widget, 1)
 
     def title_label(self, text: str) -> QLabel:
         label = QLabel(text)
