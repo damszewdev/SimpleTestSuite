@@ -1,0 +1,11 @@
+{
+  "id": "dev.simpletestsuite.gpui",
+  "name": "SimpleTestSuite (GPUI Kit)",
+  "version": "0.9.0",
+  "entry": "main.js",
+  "window": {"width": 1280, "height": 900},
+  "capabilities": {
+    "network": {"hosts": ["127.0.0.1"]},
+    "storage": true
+  }
+}

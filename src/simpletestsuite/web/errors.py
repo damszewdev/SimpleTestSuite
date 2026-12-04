@@ -4,8 +4,9 @@ from __future__ import annotations
 
 FRIENDLY = (
     ("question text must not be empty", "Wpisz treść pytania."),
-    ("at least 2 answers", "Dodaj co najmniej 2 odpowiedzi."),
+    ("at least two answers", "Dodaj co najmniej 2 odpowiedzi."),
     ("exactly one correct", "Zaznacz dokładnie jedną poprawną odpowiedź."),
+    ("single-choice question", "Zaznacz dokładnie jedną poprawną odpowiedź."),
     ("at least one correct", "Zaznacz co najmniej jedną poprawną odpowiedź."),
     ("answers must", "Popraw odpowiedzi."),
     ("question with external_id", "Taki kod pytania już jest w bazie."),

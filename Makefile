@@ -1,9 +1,12 @@
-.PHONY: install dev test run demo build appimage appimage-test backend android-apk clean
+.PHONY: install install-qt dev test run demo build appimage appimage-test qt-appimage gpui-kit-appimage backend android-apk clean
 
 install:
 	python3 -m venv .venv
 	.venv/bin/pip install --upgrade pip
 	.venv/bin/pip install -e ".[dev]"
+
+install-qt:
+	.venv/bin/pip install -e ".[dev,qt]"
 
 test:
 	PYTHONPATH=src .venv/bin/python -m pytest -q
@@ -26,9 +29,15 @@ appimage:
 appimage-test:
 	./scripts/smoke-test-nsh-appimage.sh dist-nsh/SimpleTestSuite-$$(uname -m).AppImage
 
+qt-appimage:
+	./scripts/build-qt-appimage.sh
+
+gpui-kit-appimage:
+	./scripts/build-gpui-kit-appimage.sh
+
 android-apk:
 	./scripts/build-android-apk.sh
 
 clean:
-	rm -rf build dist dist-nsh AppDir .pytest_cache src/*.egg-info desktop/.nsh desktop/target
+	rm -rf build dist dist-nsh dist-qt dist-gpui-kit AppDir .pytest_cache src/*.egg-info desktop/.nsh desktop/target
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +

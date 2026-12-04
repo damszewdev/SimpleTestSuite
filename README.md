@@ -52,6 +52,8 @@ the sheets it prints.
   and a Linux AppImage built by NSH. No WebView, GTK or WebKit.
 - **Portable NSH AppImage** — the GPUI host, the native TSX bundle and the
   Python/Typst/OpenCV backend in one file.
+- **Native Qt AppImage** — a second desktop frontend built with PySide6 and
+  native Qt widgets; it shares the same local database.
 - **Android scanner** — a standalone CameraX/OpenCV app in [`android/`](android/)
   that imports a test key, scans sheets, grades offline and exports CSV.
 
@@ -278,6 +280,25 @@ the AppDir and runs `appimagetool`. The result is
 
 The host links no GTK, WebKitGTK or GStreamer. It needs a Vulkan driver, X11 or
 Wayland with `libxkbcommon`, and `libfontconfig.so.1`, which every desktop has.
+
+A second, native Qt frontend is built with:
+
+```sh
+./scripts/build-qt-appimage.sh
+./scripts/smoke-test-qt-appimage.sh dist-qt/SimpleTestSuite-Qt-x86_64.AppImage
+```
+
+It uses PySide6 widgets (no WebView) and the same Python backend; see
+[`docs/QT.md`](docs/QT.md).
+
+A third, GPUI Kit frontend is available as a separate AppImage:
+
+```sh
+./scripts/build-gpui-kit-appimage.sh
+```
+
+It is a native GPUI application (`gpui-shell`, no WebView); see
+[`docs/GPUI_KIT.md`](docs/GPUI_KIT.md).
 Building the host needs Rust 1.100+ (`rustup update stable`).
 `APPIMAGE_EXTRACT_AND_RUN=1` works without FUSE.
 

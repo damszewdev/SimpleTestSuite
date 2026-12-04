@@ -24,6 +24,10 @@ uploads/
 
 # Android / IDE
 dist-nsh/
+build/gpui-kit/
+build/qt/
+dist-gpui-kit/
+dist-qt/
 .cache/
 desktop/.nsh/
 desktop/target/

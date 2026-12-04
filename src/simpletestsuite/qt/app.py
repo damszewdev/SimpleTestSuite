@@ -1,0 +1,297 @@
+"""Qt/PySide6 desktop application."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any
+
+from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QMessageBox,
+    QStackedWidget,
+    QStatusBar,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .. import __version__
+from ..config import Settings
+from .backend import Api, Backend, BackendError
+from .pages_core import DashboardPage, ExamsPage, QuestionsPage, StudentsPage
+from .pages_sessions import SessionsPage, SettingsPage, SyncPage, TemplatesPage
+from .workers import Tasks
+from .widgets import error
+
+LIGHT = """
+* { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 13px; }
+QMainWindow, QWidget { background: #f4f5f7; color: #1b2430; }
+#sidebar { background: #ffffff; border-right: 1px solid #e1e5ea; }
+#brand { font-size: 18px; font-weight: 700; padding: 16px 14px 10px 16px; }
+#nav { background: transparent; border: none; outline: 0; }
+#nav::item { padding: 9px 12px; border-radius: 7px; margin: 1px 8px; color: #5c6875; }
+#nav::item:selected { background: #e7f0f8; color: #17496f; font-weight: 600; }
+#nav::item:hover { background: #f0f3f6; }
+#pageTitle { font-size: 24px; font-weight: 700; }
+#pageSubtitle, #muted { color: #68737f; }
+#cardTitle { font-size: 15px; font-weight: 600; }
+#stat { font-size: 28px; font-weight: 700; }
+#statSmall { font-size: 22px; font-weight: 700; }
+#card, #preview { background: #ffffff; border: 1px solid #e1e5ea; border-radius: 10px; }
+#preview { color: #68737f; }
+QPushButton { background: #ffffff; border: 1px solid #d7dde4; border-radius: 7px; padding: 7px 12px; }
+QPushButton:hover { background: #f2f5f8; }
+QPushButton[primary="true"] { background: #1f5f8b; border-color: #1f5f8b; color: white; font-weight: 600; }
+QPushButton[primary="true"]:hover { background: #184d72; }
+QLineEdit, QPlainTextEdit, QSpinBox, QDateEdit, QComboBox {
+  background: #ffffff; border: 1px solid #d7dde4; border-radius: 7px; padding: 6px;
+  selection-background-color: #cfe4f4;
+}
+QComboBox::drop-down { border: none; width: 20px; }
+QTableWidget { background: #ffffff; alternate-background-color: #f8fafb; border: 1px solid #e1e5ea; border-radius: 8px; gridline-color: #edf0f3; }
+QHeaderView::section { background: #f7f9fb; border: none; border-bottom: 1px solid #e1e5ea; padding: 7px; color: #68737f; font-weight: 600; }
+QTableWidget::item:selected { background: #dcebf7; color: #12212e; }
+QStatusBar { color: #68737f; }
+QCheckBox { spacing: 6px; }
+QDialog { background: #f4f5f7; color: #1b2430; }
+"""
+
+DARK = """
+* { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 13px; }
+QMainWindow, QWidget { background: #0d1117; color: #e6edf3; }
+#sidebar { background: #161b22; border-right: 1px solid #2a3038; }
+#brand { font-size: 18px; font-weight: 700; padding: 16px 14px 10px 16px; color: #e6edf3; }
+#nav { background: transparent; border: none; outline: 0; }
+#nav::item { padding: 9px 12px; border-radius: 7px; margin: 1px 8px; color: #9aa7b4; }
+#nav::item:selected { background: #1b2b3a; color: #8dc3ec; font-weight: 600; }
+#nav::item:hover { background: #1c232c; }
+#pageTitle { font-size: 24px; font-weight: 700; color: #e6edf3; }
+#pageSubtitle, #muted { color: #9aa7b4; }
+#cardTitle { font-size: 15px; font-weight: 600; color: #e6edf3; }
+#stat { font-size: 28px; font-weight: 700; color: #e6edf3; }
+#statSmall { font-size: 22px; font-weight: 700; color: #e6edf3; }
+#card, #preview { background: #161b22; border: 1px solid #2a3038; border-radius: 10px; }
+#preview { color: #9aa7b4; }
+QPushButton { background: #161b22; border: 1px solid #303841; border-radius: 7px; padding: 7px 12px; color: #e6edf3; }
+QPushButton:hover { background: #1c232c; }
+QPushButton[primary="true"] { background: #6ea8d8; border-color: #6ea8d8; color: #08121b; font-weight: 600; }
+QPushButton[primary="true"]:hover { background: #8abce3; }
+QLineEdit, QPlainTextEdit, QSpinBox, QDateEdit, QComboBox {
+  background: #0f151c; border: 1px solid #303841; border-radius: 7px; padding: 6px; color: #e6edf3;
+  selection-background-color: #284a66;
+}
+QComboBox QAbstractItemView { background: #161b22; color: #e6edf3; selection-background-color: #1b2b3a; }
+QComboBox::drop-down { border: none; width: 20px; }
+QTableWidget { background: #161b22; alternate-background-color: #121820; border: 1px solid #2a3038; border-radius: 8px; gridline-color: #232a32; color: #e6edf3; }
+QHeaderView::section { background: #1b222b; border: none; border-bottom: 1px solid #2a3038; padding: 7px; color: #9aa7b4; font-weight: 600; }
+QTableWidget::item:selected { background: #22384b; color: #e6edf3; }
+QStatusBar { color: #9aa7b4; }
+QCheckBox { spacing: 6px; color: #e6edf3; }
+QDialog { background: #0d1117; color: #e6edf3; }
+QMessageBox { background: #0d1117; color: #e6edf3; }
+"""
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, api: Api, settings: Settings, tasks: Tasks):
+        super().__init__()
+        self.api = api
+        self.settings = settings
+        self.tasks = tasks
+        self.store = QSettings("SimpleTestSuite", "SimpleTestSuite")
+        self.dark = self.store.value("dark", False, type=bool)
+        self.bootstrap: dict = {}
+        self.questions: list[dict] = []
+        self.students: list[dict] = []
+        self.exams: list[dict] = []
+        self.sessions: list[dict] = []
+        self.templates: list[dict] = []
+        self._busy = 0
+
+        self.setWindowTitle(f"SimpleTestSuite {__version__}")
+        self.resize(1280, 900)
+
+        root = QWidget()
+        layout = QHBoxLayout(root)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        sidebar = QWidget()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(220)
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(0, 0, 0, 12)
+        side.setSpacing(0)
+        title = QWidget()
+        title_layout = QVBoxLayout(title)
+        title_layout.setContentsMargins(0, 0, 0, 0)
+        brand_item = QLabel("SimpleTestSuite")
+        brand_item.setObjectName("brand")
+        title_layout.addWidget(brand_item)
+        side.addWidget(title)
+        self.nav = QListWidget()
+        self.nav.setObjectName("nav")
+        self.nav.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        side.addWidget(self.nav, 1)
+        layout.addWidget(sidebar)
+
+        self.stack = QStackedWidget()
+        layout.addWidget(self.stack, 1)
+        self.setCentralWidget(root)
+        self.setStatusBar(QStatusBar())
+        self.statusBar().showMessage("Gotowe.")
+
+        self.pages: dict[str, Any] = {
+            "dashboard": DashboardPage(self),
+            "questions": QuestionsPage(self),
+            "students": StudentsPage(self),
+            "exams": ExamsPage(self),
+            "sessions": SessionsPage(self),
+            "templates": TemplatesPage(self),
+            "sync": SyncPage(self),
+            "settings": SettingsPage(self),
+        }
+        labels = [
+            ("dashboard", "Pulpit"),
+            ("questions", "Pytania"),
+            ("students", "Uczniowie"),
+            ("exams", "Testy"),
+            ("sessions", "Sprawdziany"),
+            ("templates", "Szablony"),
+            ("sync", "Synchronizacja"),
+            ("settings", "Ustawienia"),
+        ]
+        for key, label in labels:
+            self.stack.addWidget(self.pages[key])
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, key)
+            self.nav.addItem(item)
+        self.nav.currentRowChanged.connect(self.switch_page)
+        self.nav.setCurrentRow(0)
+        self.apply_theme()
+        QTimer.singleShot(0, self.reload_all)
+
+    # -- infrastructure -------------------------------------------------
+    def run(self, work, done=None, failed=None, busy: str | None = None) -> None:
+        if busy:
+            self.statusBar().showMessage(busy)
+            self._busy += 1
+            self.setCursor(Qt.CursorShape.BusyCursor)
+
+        def finish() -> None:
+            if busy:
+                self._busy = max(0, self._busy - 1)
+                if self._busy == 0:
+                    self.unsetCursor()
+                    self.statusBar().showMessage("Gotowe.", 3000)
+
+        def success(result: Any) -> None:
+            finish()
+            if done is not None:
+                done(result)
+
+        def failure(message: str) -> None:
+            finish()
+            if failed is not None:
+                failed(message)
+            else:
+                error(self, message)
+
+        self.tasks.run(work, success, failure)
+
+    def notify(self, message: str) -> None:
+        self.statusBar().showMessage(message, 5000)
+
+    def reload_all(self) -> None:
+        def work() -> dict:
+            return {
+                "bootstrap": self.api.bootstrap(),
+                "questions": self.api.questions(),
+                "students": self.api.students(),
+                "exams": self.api.exams(),
+                "sessions": self.api.sessions(),
+                "templates": self.api.templates(),
+            }
+
+        def done(data: dict) -> None:
+            self.bootstrap = data["bootstrap"]
+            self.questions = data["questions"]
+            self.students = data["students"]
+            self.exams = data["exams"]
+            self.sessions = data["sessions"]
+            self.templates = data["templates"]
+            self.pages["questions"].sync_filters()
+            self.pages["students"].sync_filters()
+            for page in self.pages.values():
+                page.refresh()
+
+        self.run(work, done, busy="Wczytuję dane…")
+
+    def switch_page(self, row: int) -> None:
+        if row < 0:
+            return
+        key = self.nav.item(row).data(Qt.ItemDataRole.UserRole)
+        page = self.pages[key]
+        self.stack.setCurrentWidget(page)
+        if key == "sync":
+            page.refresh()
+
+    def open_session_from_table(self, table) -> None:
+        from .widgets import selected_id
+
+        session_id = selected_id(table)
+        if session_id is not None:
+            self.nav.setCurrentRow(4)
+            self.pages["sessions"].open_session(session_id)
+
+    def apply_theme(self) -> None:
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(DARK if self.dark else LIGHT)
+        settings = self.pages.get("settings") if hasattr(self, "pages") else None
+        if settings is not None:
+            settings.dark.blockSignals(True)
+            settings.dark.setChecked(self.dark)
+            settings.dark.blockSignals(False)
+
+    def set_dark(self, value: bool) -> None:
+        self.dark = bool(value)
+        self.store.setValue("dark", self.dark)
+        self.apply_theme()
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv if argv is None else argv)
+    data_dir = None
+    for index, argument in enumerate(argv):
+        if argument == "--data-dir" and index + 1 < len(argv):
+            data_dir = Path(argv[index + 1]).expanduser()
+    settings = Settings(data_dir=data_dir) if data_dir else Settings()
+    app = QApplication(argv)
+    app.setApplicationName("SimpleTestSuite")
+    app.setApplicationVersion(__version__)
+    app.setStyle("Fusion")
+    backend = Backend(settings)
+    try:
+        api = backend.start()
+    except BackendError as exc:
+        QMessageBox.critical(None, "SimpleTestSuite", str(exc))
+        return 1
+    tasks = Tasks()
+    window = MainWindow(api, settings, tasks)
+    window.show()
+    try:
+        return app.exec()
+    finally:
+        tasks.wait(3000)
+        api.close()
+        backend.stop()
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

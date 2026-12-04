@@ -60,6 +60,15 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_qt(args) -> int:
+    from .qt.app import main as qt_main
+
+    argv = [sys.argv[0]]
+    if getattr(args, "data_dir", None):
+        argv += ["--data-dir", str(Path(args.data_dir).expanduser())]
+    return qt_main(argv)
+
+
 def cmd_demo(args) -> int:
     from .seed import create_demo
 
@@ -138,6 +147,9 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=None)
     serve.add_argument("--open", action="store_true", help="open the browser")
     serve.set_defaults(func=cmd_serve)
+
+    qt = sub.add_parser("qt", help="start the native Qt/PySide6 desktop app")
+    qt.set_defaults(func=cmd_qt)
 
     init = sub.add_parser("init", help="create the database and built-in templates")
     init.set_defaults(func=cmd_init)
