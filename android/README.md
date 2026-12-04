@@ -1,14 +1,17 @@
 # SimpleTestSuite Android scanner
 
 A standalone Android app that grades printed SimpleTestSuite answer sheets
-offline. It does not connect to the desktop server.
+offline. It does not connect to the desktop server; keys can be imported from a
+file or fetched through encrypted Google Drive sync.
 
 ## Workflow
 
 1. On the computer build the session PDF and click **Klucz do telefonu**
-   (`/sessions/{id}/mobile-key.json`).
-2. Transfer the JSON file to the phone.
-3. In the app tap **Wybierz plik klucza** and pick the file.
+   (`/sessions/{id}/mobile-key.json`), or use encrypted Google Drive sync
+   ([`docs/SYNC.md`](../docs/SYNC.md)).
+2. Transfer the JSON file to the phone, or download keys on the
+   **Synchronizacja** screen.
+3. In the app tap **Wgraj klucz** and pick the file.
 4. Scan each sheet. The app finds the four ArUco markers, warps the photo,
    decodes the QR copy code and samples the answer bubbles with OpenCV.
 5. The score is calculated on the phone. Results are stored locally.
@@ -33,7 +36,9 @@ offline. It does not connect to the desktop server.
   sheets that have not been scanned.
 - CSV export with a UTF-8 BOM for Excel, including per-question answers.
 - Manual light/dark mode switch.
-- No network permission at all.
+- Encrypted Google Drive sync: downloads answer keys, uploads scan results,
+  AES-256-GCM with a passphrase; the passphrase can be kept in Android Keystore.
+- Network permission is used only for Google Drive sync.
 - The scanner stays native (Compose + CameraX + OpenCV) and is built with
   Gradle; NSH is used only for the desktop shell.
 

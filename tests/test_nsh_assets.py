@@ -38,6 +38,18 @@ def test_nsh_app_uses_the_native_api_and_no_webview():
     assert "STS_PORT" in source
     for screen in ("Pulpit", "Pytania", "Uczniowie", "Testy", "Sprawdziany", "Szablony"):
         assert screen in source
+    assert "Synchronizacja" in source
+    assert "/api/native/sync/run" in source
+
+
+def test_android_sync_assets():
+    manifest = (ROOT / "android" / "app" / "src" / "main" / "AndroidManifest.xml").read_text()
+    assert "android.permission.INTERNET" in manifest
+    gradle = (ROOT / "android" / "gradle" / "libs.versions.toml").read_text()
+    assert "play-services-auth" in gradle
+    for name in ("SyncCrypto.kt", "SyncManager.kt", "GoogleDrive.kt", "GoogleAuth.kt"):
+        assert (ROOT / "android" / "app" / "src" / "main" / "java" / "dev" / "simpletestsuite" / "mobile" / name).is_file()
+    assert (ROOT / "docs" / "SYNC.md").is_file()
 
 
 def test_gpui_host_has_no_webview_or_video():

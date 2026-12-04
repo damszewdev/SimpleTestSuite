@@ -6,6 +6,7 @@ lives under ``data_dir`` (``$STS_DATA_DIR`` or ``~/.local/share/simpletestsuite`
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -42,6 +43,37 @@ class Settings:
     @property
     def builds_dir(self) -> Path:
         return self.data_dir / "builds"
+
+    @property
+    def google_credentials_path(self) -> Path:
+        return self.data_dir / "google-oauth.json"
+
+    def google_credentials(self) -> tuple[str, str] | None:
+        client_id = os.environ.get("STS_GOOGLE_CLIENT_ID", "")
+        client_secret = os.environ.get("STS_GOOGLE_CLIENT_SECRET", "")
+        if not client_id or not client_secret:
+            try:
+                data = json.loads(self.google_credentials_path.read_text())
+            except (OSError, ValueError):
+                data = {}
+            client_id = str(data.get("client_id", "") or "")
+            client_secret = str(data.get("client_secret", "") or "")
+        if not client_id or not client_secret:
+            return None
+        return client_id, client_secret
+
+    def save_google_credentials(self, client_id: str, client_secret: str) -> None:
+        self.ensure_dirs()
+        path = self.google_credentials_path
+        path.write_text(
+            json.dumps(
+                {"client_id": client_id.strip(), "client_secret": client_secret.strip()}
+            )
+        )
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
 
     def ensure_dirs(self) -> None:
         for path in (self.data_dir, self.uploads_dir, self.builds_dir):

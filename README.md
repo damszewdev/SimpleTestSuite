@@ -43,6 +43,9 @@ the sheets it prints.
 - **Results** — per-question breakdown, CSV export with index/group fallback for
   anonymous sheets, re-grading, and retakes with fresh copy codes.
 - **Local data** — one SQLite file, backup and restore from the UI or CLI.
+- **Encrypted Google Drive sync** — answer keys travel to the Android scanner
+  and scan results come back, encrypted with a passphrase before upload; see
+  [`docs/SYNC.md`](docs/SYNC.md).
 - **Dark mode** — a persisted light/dark switch in the web UI and in the Android
   app.
 - **NSH desktop app** — native NSH/GPUI screens, a bundled PyInstaller backend
@@ -277,18 +280,6 @@ The host links no GTK, WebKitGTK or GStreamer. It needs a Vulkan driver, X11 or
 Wayland with `libxkbcommon`, and `libfontconfig.so.1`, which every desktop has.
 Building the host needs Rust 1.100+ (`rustup update stable`).
 `APPIMAGE_EXTRACT_AND_RUN=1` works without FUSE.
-
-## Linux builds
-
-Local Python builds remain available:
-
-```sh
-python -m build            # wheel + sdist in dist/
-pip install dist/*.whl
-```
-
-GitHub Actions covers the Android APK (`android.yml`). Desktop AppImages are
-built locally with the NSH script.
 
 ## Linux builds
 

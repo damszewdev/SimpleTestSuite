@@ -44,6 +44,7 @@ echo "health: $(cat /tmp/simpletestsuite-nsh-health.json)"
 curl -fsS "http://127.0.0.1:$PORT/api/native/bootstrap" >/tmp/simpletestsuite-nsh-bootstrap.json
 grep -q '"version"' /tmp/simpletestsuite-nsh-bootstrap.json
 grep -q '"sessions"' /tmp/simpletestsuite-nsh-bootstrap.json
+curl -fsS "http://127.0.0.1:$PORT/api/native/sync/status" | grep -q '"configured"'
 
 sleep 5
 if ! pgrep -f sts-gpui-host >/dev/null 2>&1; then

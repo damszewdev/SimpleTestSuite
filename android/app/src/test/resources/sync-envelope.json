@@ -1,0 +1,26 @@
+{
+  "passphrase": "wspólne hasło testowe",
+  "vault": {
+    "format": "simpletestsuite.sync-vault",
+    "version": 1,
+    "kdf": {
+      "algorithm": "PBKDF2-HMAC-SHA256",
+      "salt": "aJwtwS/uTusX1SphPhCc4A==",
+      "iterations": 210000
+    },
+    "check": {
+      "format": "simpletestsuite.sync",
+      "version": 1,
+      "cipher": "AES-256-GCM",
+      "nonce": "v6Xw+L1XwYq8LFTt",
+      "data": "2mT4IUMnmj+p18jif6fC/M9G4loemtaqAOzsyHGhI/YS7+/WQZFSNolZ"
+    }
+  },
+  "envelope": {
+    "format": "simpletestsuite.sync",
+    "version": 1,
+    "cipher": "AES-256-GCM",
+    "nonce": "W9EyCbkZCzX2WSaH",
+    "data": "sZAxU5Ie5ti457JjVewrbdfJ/NS05QGcN/L7c6axMyP6u1ovVmjT4/JCMZm3cz3u0dnGZsyt075CvbiXGnTqvqtRTADc4SWcq2wb2Oq748z06EgWkKGGi/u7MvxXVBaZ46KBS/Ju5csVvm3HIPeHGhMwqg=="
+  }
+}

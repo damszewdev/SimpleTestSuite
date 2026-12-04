@@ -1,11 +1,15 @@
 package dev.simpletestsuite.mobile
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,9 +33,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -46,7 +52,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.google.android.gms.auth.api.identity.Identity
 import dev.simpletestsuite.mobile.ui.theme.SimpleTestSuiteTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,6 +71,13 @@ private sealed interface Screen {
     data class Result(val result: ScanResult, val replaced: Boolean) : Screen
     data object Results : Screen
     data class Detail(val result: ScanResult) : Screen
+    data object Sync : Screen
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 class MainActivity : ComponentActivity() {
@@ -92,6 +107,7 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val keyStore = remember { KeyStore(context) }
+    val passphraseStore = remember { PassphraseStore(context) }
     val snackbar = remember { SnackbarHostState() }
 
     var keys by remember { mutableStateOf<List<MobileKey>>(emptyList()) }
@@ -106,6 +122,33 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
     var pendingOverwrite by remember { mutableStateOf<ScanResult?>(null) }
     var pendingDelete by remember { mutableStateOf<MobileKey?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var syncAuthorize by remember {
+        mutableStateOf<((String?, String?) -> Unit)?>(null)
+    }
+    val syncLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val callback = syncAuthorize
+        syncAuthorize = null
+        val data = result.data
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            runCatching {
+                Identity.getAuthorizationClient(context)
+                    .getAuthorizationResultFromIntent(data)
+                    .accessToken
+            }.onSuccess { token ->
+                if (token.isNullOrBlank()) {
+                    callback?.invoke(null, "Google nie zwrócił tokenu dostępu.")
+                } else {
+                    callback?.invoke(token, null)
+                }
+            }.onFailure { error ->
+                callback?.invoke(null, error.message ?: "Autoryzacja Google nie powiodła się.")
+            }
+        } else {
+            callback?.invoke(null, "Autoryzacja Google została anulowana.")
+        }
+    }
 
     fun resultStoreFor(key: MobileKey): ResultStore =
         ResultStore(File(context.filesDir, "results/${key.id}.json"))
@@ -279,6 +322,7 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
         is Screen.Result -> "Wynik skanu"
         is Screen.Results -> "Wyniki"
         is Screen.Detail -> "Szczegóły"
+        is Screen.Sync -> "Synchronizacja"
     }
 
     BackHandler(enabled = screen !is Screen.Home) { back() }
@@ -310,7 +354,8 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
                     onImport = { openImport() },
                     onScan = { key -> openKey(key, Screen.Scanner) },
                     onResults = { key -> openKey(key, Screen.Results) },
-                    onDelete = { key -> pendingDelete = key }
+                    onDelete = { key -> pendingDelete = key },
+                    onSync = { screen = Screen.Sync }
                 )
 
                 is Screen.Scanner -> CameraScanner(
@@ -341,6 +386,53 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
                 is Screen.Detail -> DetailScreen(
                     result = current.result,
                     onBack = { screen = Screen.Results }
+                )
+
+                is Screen.Sync -> SyncScreen(
+                    passphraseStore = passphraseStore,
+                    busy = processing,
+                    onSync = { passphrase, remember, done ->
+                        val activity = context.findActivity()
+                        if (activity == null) {
+                            done(null, "Brak aktywnego okna aplikacji.")
+                        } else {
+                            syncAuthorize = { token, error ->
+                                if (token == null) {
+                                    processing = false
+                                    done(null, error)
+                                } else {
+                                    scope.launch {
+                                        try {
+                                            val report = withContext(Dispatchers.IO) {
+                                                SyncManager(keyStore) { key -> resultStoreFor(key) }
+                                                    .sync(token, passphrase)
+                                            }
+                                            runCatching {
+                                                if (remember) passphraseStore.save(passphrase)
+                                                else passphraseStore.clear()
+                                            }
+                                            refreshKeys()
+                                            done(report, null)
+                                        } catch (exception: Exception) {
+                                            done(
+                                                null,
+                                                exception.message ?: "Synchronizacja nie powiodła się."
+                                            )
+                                        } finally {
+                                            processing = false
+                                        }
+                                    }
+                                }
+                            }
+                            processing = true
+                            GoogleAuth.authorize(activity, syncLauncher) { token, error ->
+                                val callback = syncAuthorize
+                                syncAuthorize = null
+                                callback?.invoke(token, error)
+                            }
+                        }
+                    },
+                    onBack = { screen = Screen.Home }
                 )
             }
         }
@@ -434,6 +526,136 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
 }
 
 @Composable
+private fun SyncScreen(
+    passphraseStore: PassphraseStore,
+    busy: Boolean,
+    onSync: (passphrase: String, remember: Boolean, done: (SyncReport?, String?) -> Unit) -> Unit,
+    onBack: () -> Unit
+) {
+    val saved = remember { passphraseStore.load() }
+    var passphrase by remember { mutableStateOf(saved.orEmpty()) }
+    var remember by remember { mutableStateOf(saved != null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var report by remember { mutableStateOf<SyncReport?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Szyfrowana synchronizacja",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Komputer wysyła klucze sprawdzianów, a telefon pobiera je i " +
+                        "odsyła wyniki skanów. Pliki na Dysku Google są szyfrowane " +
+                        "AES-256-GCM; bez hasła nie da się ich odczytać.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = passphrase,
+                    onValueChange = { passphrase = it },
+                    label = { Text("Hasło synchronizacji") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Pamiętaj hasło na tym telefonie",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(checked = remember, onCheckedChange = { remember = it })
+                }
+                Button(
+                    onClick = {
+                        if (passphrase.isBlank()) {
+                            message = "Podaj hasło synchronizacji."
+                        } else {
+                            message = "Łączę z Google Drive…"
+                            report = null
+                            onSync(passphrase, remember) { result, error ->
+                                if (error != null) {
+                                    message = error
+                                } else {
+                                    report = result
+                                    message = "Synchronizacja zakończona."
+                                }
+                            }
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (busy) "Pracuję…" else "Synchronizuj z Google Drive")
+                }
+                if (busy) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+
+        report?.let { result ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "Wynik",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text("Pobrane klucze: ${result.keysImported}")
+                    Text("Wysłane pliki wyników: ${result.resultsUploaded}")
+                    if (result.vaultCreated) Text("Utworzono nowy sejf synchronizacji.")
+                }
+            }
+        }
+
+        message?.let { text ->
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (text.contains("Nie ", ignoreCase = true) ||
+                    text.contains("błąd", ignoreCase = true)
+                ) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+
+        Text(
+            "Google: przy pierwszym połączeniu wybierz konto i zezwól aplikacji " +
+                "na dostęp do ukrytego folderu SimpleTestSuite na Dysku. " +
+                "To samo hasło wpisz na komputerze w ekranie Synchronizacja.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            Text("Wróć")
+        }
+    }
+}
+
+@Composable
 private fun HomeScreen(
     keys: List<MobileKey>,
     stamps: Map<String, Long>,
@@ -441,7 +663,8 @@ private fun HomeScreen(
     onImport: () -> Unit,
     onScan: (MobileKey) -> Unit,
     onResults: (MobileKey) -> Unit,
-    onDelete: (MobileKey) -> Unit
+    onDelete: (MobileKey) -> Unit,
+    onSync: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -466,7 +689,10 @@ private fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Button(onClick = onImport) { Text("Wgraj klucz") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onSync) { Text("Synchronizacja") }
+                Button(onClick = onImport) { Text("Wgraj klucz") }
+            }
         }
 
         if (keys.isEmpty()) {

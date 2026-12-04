@@ -11,6 +11,7 @@ opencv = "4.11.0"
 openpnp = "4.9.0-0"
 json = "20240303"
 junit = "4.13.2"
+playServicesAuth = "22.0.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -32,6 +33,7 @@ opencv = { group = "org.opencv", name = "opencv", version.ref = "opencv" }
 openpnp-opencv = { group = "org.openpnp", name = "opencv", version.ref = "openpnp" }
 json = { group = "org.json", name = "json", version.ref = "json" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

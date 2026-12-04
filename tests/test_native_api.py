@@ -130,6 +130,41 @@ def test_templates(client):
     assert client.delete(f"/api/native/templates/{source['id']}").status_code == 400
 
 
+def test_sync_configuration_and_status(client, monkeypatch):
+    status = client.get("/api/native/sync/status").json()
+    assert status == {
+        "configured": False,
+        "client_id": "",
+        "connected": False,
+        "email": None,
+        "pending": None,
+    }
+
+    saved = client.put(
+        "/api/native/sync/google",
+        json={"client_id": "id.apps.googleusercontent.com", "client_secret": "secret"},
+    ).json()
+    assert saved["configured"] is True
+    assert saved["client_id"] == "id.apps.googleusercontent.com"
+    assert saved["connected"] is False
+
+    monkeypatch.setattr(
+        "simpletestsuite.web.routes.native.start_authorization",
+        lambda settings: "https://accounts.google.com/oauth?state=x",
+    )
+    connected = client.post("/api/native/sync/google/connect").json()
+    assert connected["url"].startswith("https://accounts.google.com/")
+
+    reset = client.delete("/api/native/sync/google").json()
+    assert reset["connected"] is False
+
+
+def test_sync_run_requires_a_google_connection(client):
+    response = client.post("/api/native/sync/run", json={"passphrase": "hasło"})
+    assert response.status_code == 400
+    assert "Google" in response.json()["error"]
+
+
 def test_import_and_export(client):
     questions = (
         "external_id,text,kind,category,tags,difficulty,points,explanation,"

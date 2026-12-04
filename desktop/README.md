@@ -30,3 +30,12 @@ nsh build App.tsx --release
 The AppImage carries the GPUI host, the bundle and `backend/sts`. It links no
 GTK, WebKitGTK or GStreamer; it uses the system's Vulkan, X11/Wayland,
 `libxkbcommon` and `libfontconfig.so.1`.
+
+## Google Drive sync
+
+The **Synchronizacja** screen uploads built session keys and imports results
+scanned on the phone. Files go to the hidden Drive `appDataFolder`, encrypted
+with AES-256-GCM using a passphrase you enter on both devices. Connect Google
+once with OAuth client credentials (Desktop app type) in the same Google Cloud
+project as the Android app; the Android scanner uses its registered Android
+client. Setup and conflict rules: [`docs/SYNC.md`](../docs/SYNC.md).

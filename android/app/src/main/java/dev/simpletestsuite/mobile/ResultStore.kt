@@ -32,13 +32,13 @@ class ResultStore(private val file: File) {
 
     fun load(): List<ScanResult> {
         if (!file.exists()) return emptyList()
-        return runCatching { parse(file.readText()) }.getOrDefault(emptyList())
+        return runCatching { decode(file.readText()) }.getOrDefault(emptyList())
     }
 
     fun save(results: List<ScanResult>) {
         file.parentFile?.mkdirs()
         val temporary = File(file.parentFile, "${file.name}.tmp")
-        temporary.writeText(JSONArray(results.map(::toJson)).toString())
+        temporary.writeText(encode(results))
         if (!temporary.renameTo(file)) {
             file.writeText(temporary.readText())
             temporary.delete()
@@ -54,6 +54,11 @@ class ResultStore(private val file: File) {
     fun clear() {
         file.delete()
     }
+
+    fun encode(results: List<ScanResult>): String =
+        JSONArray(results.map(::toJson)).toString()
+
+    fun decode(raw: String): List<ScanResult> = parse(raw)
 
     private fun toJson(result: ScanResult): JSONObject = JSONObject().apply {
         put("code", result.code)

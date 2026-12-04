@@ -28,6 +28,7 @@ type Screen =
   | "session"
   | "templates"
   | "template-editor"
+  | "sync"
   | "settings";
 
 const screen = signal<Screen>("dashboard");
@@ -45,6 +46,13 @@ const editingTemplate = signal<any>(null);
 const previewNonce = signal(0);
 const notice = signal("");
 const error = signal("");
+const syncStatus = signal<any>(null);
+const syncPassphrase = signal("");
+const syncBusy = signal(false);
+const syncMessage = signal("");
+const syncClientId = signal("");
+const syncClientSecret = signal("");
+const syncShowConfig = signal(false);
 
 const dark = () => colorScheme() === "dark";
 const colors = () => ({
@@ -381,6 +389,7 @@ function Sidebar() {
     { id: "exams", label: "Testy" },
     { id: "sessions", label: "Sprawdziany" },
     { id: "templates", label: "Szablony" },
+    { id: "sync", label: "Synchronizacja" },
     { id: "settings", label: "Ustawienia" },
   ];
   return (
@@ -1161,6 +1170,239 @@ function TemplateEditor() {
   );
 }
 
+function SyncScreen() {
+  const status = () => syncStatus();
+  const pending = () => status()?.pending;
+  const connected = () => Boolean(status()?.connected);
+
+  const load = async () => {
+    try {
+      const next = await api("/api/native/sync/status");
+      syncStatus.set(next);
+      syncClientId.set(next?.client_id || syncClientId());
+    } catch (reason: any) {
+      syncMessage.set(reason?.message || String(reason));
+    }
+  };
+
+  const waitForGoogle = async (attempt: number): Promise<void> => {
+    try {
+      const next = await api("/api/native/sync/status");
+      syncStatus.set(next);
+      if (next.connected) {
+        syncBusy.set(false);
+        syncMessage.set(`Połączono z Google${next.email ? ` jako ${next.email}` : ""}.`);
+        return;
+      }
+      if (next.pending?.error) {
+        syncBusy.set(false);
+        syncMessage.set(next.pending.error);
+        return;
+      }
+      if (attempt < 150) {
+        setTimeout(() => void waitForGoogle(attempt + 1), 1500);
+        return;
+      }
+      syncBusy.set(false);
+      syncMessage.set("Nie doczekano się autoryzacji Google.");
+    } catch (reason: any) {
+      syncBusy.set(false);
+      syncMessage.set(reason?.message || String(reason));
+    }
+  };
+
+  const connect = async () => {
+    syncBusy.set(true);
+    syncMessage.set("Autoryzacja w przeglądarce…");
+    try {
+      const next = await api("/api/native/sync/google/connect", { method: "POST" });
+      syncMessage.set(next?.url ? "Potwierdź dostęp w przeglądarce." : "Czekam na Google…");
+      void waitForGoogle(0);
+    } catch (reason: any) {
+      syncBusy.set(false);
+      syncMessage.set(reason?.message || String(reason));
+    }
+  };
+
+  const saveCredentials = async () => {
+    syncBusy.set(true);
+    try {
+      const next = await api("/api/native/sync/google", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: syncClientId(),
+          client_secret: syncClientSecret(),
+        }),
+      });
+      syncStatus.set(next);
+      syncShowConfig.set(false);
+      syncMessage.set("Dane OAuth zapisane.");
+    } catch (reason: any) {
+      syncMessage.set(reason?.message || String(reason));
+    } finally {
+      syncBusy.set(false);
+    }
+  };
+
+  const disconnect = async () => {
+    syncBusy.set(true);
+    try {
+      syncStatus.set(await api("/api/native/sync/google", { method: "DELETE" }));
+      syncMessage.set("Rozłączono z Google.");
+    } catch (reason: any) {
+      syncMessage.set(reason?.message || String(reason));
+    } finally {
+      syncBusy.set(false);
+    }
+  };
+
+  const synchronize = async () => {
+    if (!syncPassphrase()) {
+      syncMessage.set("Podaj hasło synchronizacji.");
+      return;
+    }
+    syncBusy.set(true);
+    syncMessage.set("Synchronizacja…");
+    try {
+      const report = await api("/api/native/sync/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passphrase: syncPassphrase() }),
+      });
+      const parts = [
+        `wysłane klucze: ${report.keys_uploaded}`,
+        `pliki wyników: ${report.results_files}`,
+        `zaimportowane wyniki: ${report.results_imported}`,
+        `pominięte: ${report.results_skipped}`,
+      ];
+      if (report.vault_created) parts.push("utworzono sejf");
+      if ((report.errors || []).length) parts.push(report.errors.join("; "));
+      syncMessage.set(parts.join(" · "));
+      await refreshAll();
+    } catch (reason: any) {
+      syncMessage.set(reason?.message || String(reason));
+    } finally {
+      syncBusy.set(false);
+    }
+  };
+
+  effect(() => {
+    void load();
+  });
+
+  return (
+    <Page title="Synchronizacja" subtitle="Zaszyfrowane klucze i wyniki przez Google Drive">
+      <Notice />
+      <Scroll style={{ flex: 1 }}>
+        <View style={{ padding: 24, gap: 12 }}>
+          <Card>
+            <Text style={{ ...text(), fontWeight: "600", marginBottom: 6 }}>Konto Google</Text>
+            <Text style={{ color: colors().muted, fontSize: 12 }}>
+              {connected()
+                ? `Połączono${status()?.email ? ` jako ${status().email}` : ""}.`
+                : status()?.configured
+                  ? "Aplikacja nie jest jeszcze połączona z Google."
+                  : "Brak Client ID i Client secret aplikacji OAuth typu Desktop."}
+            </Text>
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+              {connected() ? (
+                <AppButton label="Rozłącz" onPress={disconnect} disabled={syncBusy()} />
+              ) : (
+                <AppButton
+                  label="Połącz z Google"
+                  primary
+                  onPress={connect}
+                  disabled={syncBusy() || !status()?.configured}
+                />
+              )}
+              <AppButton
+                label={syncShowConfig() ? "Ukryj dane OAuth" : "Dane OAuth"}
+                onPress={() => syncShowConfig.update((value) => !value)}
+              />
+            </View>
+            {!status()?.configured || syncShowConfig() ? (
+              <View style={{ gap: 8, marginTop: 12 }}>
+                <Text style={{ color: colors().muted, fontSize: 12 }}>
+                  Google Cloud → włącz Google Drive API → utwórz OAuth client typu
+                  „Desktop app”. Android używa tego samego projektu (klient Android).
+                </Text>
+                <Field label="Client ID">
+                  <TextInput value={syncClientId()} onChange={syncClientId.set} placeholder="…apps.googleusercontent.com" />
+                </Field>
+                <Field label="Client secret">
+                  <Input
+                    value={syncClientSecret()}
+                    onChange={({ value }) => syncClientSecret.set(value)}
+                    masked
+                    placeholder="GOCSPX-…"
+                    style={inputStyle()}
+                  />
+                </Field>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <AppButton label="Zapisz dane OAuth" primary onPress={saveCredentials} disabled={syncBusy()} />
+                </View>
+              </View>
+            ) : null}
+          </Card>
+
+          <Card>
+            <Text style={{ ...text(), fontWeight: "600", marginBottom: 6 }}>Sejf synchronizacji</Text>
+            <Text style={{ color: colors().muted, fontSize: 12, marginBottom: 10 }}>
+              Wpisz to samo hasło na komputerze i telefonie. Pliki na Dysku Google są
+              szyfrowane AES-256-GCM; bez hasła nie da się ich odczytać.
+            </Text>
+            <Field label="Hasło synchronizacji">
+              <Input
+                value={syncPassphrase()}
+                onChange={({ value }) => syncPassphrase.set(value)}
+                masked
+                placeholder="długie hasło znane obu urządzeniom"
+                style={inputStyle()}
+              />
+            </Field>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <AppButton
+                label={syncBusy() ? "Pracuję…" : "Synchronizuj teraz"}
+                primary
+                onPress={synchronize}
+                disabled={syncBusy() || !connected()}
+              />
+            </View>
+            {pending()?.url && !pending()?.done ? (
+              <Text style={{ color: colors().muted, fontSize: 12, marginTop: 8 }}>
+                Czekam na potwierdzenie w przeglądarce.
+              </Text>
+            ) : null}
+            {syncMessage() ? (
+              <Text
+                style={{
+                  color: syncMessage().match(/błąd|nie |Brak|odrzucił|Nie /i)
+                    ? colors().bad
+                    : colors().ok,
+                  fontSize: 13,
+                  marginTop: 10,
+                }}
+              >
+                {syncMessage()}
+              </Text>
+            ) : null}
+          </Card>
+
+          <Card>
+            <Text style={{ ...text(), fontWeight: "600", marginBottom: 6 }}>Co jest synchronizowane</Text>
+            <Text style={{ color: colors().muted, fontSize: 13 }}>
+              Komputer wysyła klucze sprawdzianów (po zrobieniu PDF). Telefon pobiera
+              klucze i wysyła wyniki skanów. Ręczne poprawki na komputerze nie są
+              nadpisywane przez starsze skany z telefonu.
+            </Text>
+          </Card>
+        </View>
+      </Scroll>
+    </Page>
+  );
+}
+
 function Settings() {
   const info = () => boot()?.settings || {};
   return (
@@ -1257,6 +1499,7 @@ function App() {
         <If when={screen() === "session"}><SessionScreen /></If>
         <If when={screen() === "templates"}><Templates /></If>
         <If when={screen() === "template-editor"}><TemplateEditor /></If>
+        <If when={screen() === "sync"}><SyncScreen /></If>
         <If when={screen() === "settings"}><Settings /></If>
       </View>
     </View>

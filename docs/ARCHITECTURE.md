@@ -8,6 +8,8 @@ and grades scanned answer sheets with optical mark recognition (OMR).
 - License: GPL-3.0-or-later
 - Platform: Linux desktop + a standalone Android CameraX/OpenCV scanner
 - Storage: one SQLite file under `STS_DATA_DIR`
+- Sync: encrypted files in the Google Drive `appDataFolder`, shared by the
+  desktop and Android OAuth clients in one Google Cloud project
 - Rendering: the `typst` Python wheel compiles in-process
 - UI: FastAPI + Jinja + a small vanilla-JS layer, bound to loopback
 - Desktop UI: native NSH TSX screens on GPUI over the local JSON API

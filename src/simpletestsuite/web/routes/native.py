@@ -14,6 +14,12 @@ from sqlalchemy.orm import Session
 from ... import __version__
 from ...models import Exam, Question, Session as ExamSession, Student, Template
 from ...services.backup import backup_database
+from ...services.google_drive import (
+    DriveError,
+    authorization_status,
+    disconnect,
+    start_authorization,
+)
 from ...services.exams import create_exam, delete_exam, get_exam, list_exams, update_exam
 from ...services.imports import (
     export_questions_csv,
@@ -38,6 +44,8 @@ from ...services.sessions import (
     list_sessions,
     render_session,
 )
+from ...services.sync import run_sync
+from ...services.sync_crypto import SyncCryptoError
 from ...services.students import (
     create_student,
     delete_student,
@@ -639,6 +647,50 @@ def student_export(request: Request, db: Session = Depends(get_db)):
     )
     open_path(path)
     return {"ok": True}
+
+
+@router.get("/sync/status")
+def sync_status(request: Request):
+    return authorization_status(request.app.state.settings)
+
+
+@router.put("/sync/google")
+async def sync_google(request: Request):
+    payload = await request.json()
+    client_id = str(payload.get("client_id", "")).strip()
+    client_secret = str(payload.get("client_secret", "")).strip()
+    if not client_id or not client_secret:
+        return _fail("podaj Client ID i Client secret")
+    request.app.state.settings.save_google_credentials(client_id, client_secret)
+    return authorization_status(request.app.state.settings)
+
+
+@router.post("/sync/google/connect")
+def sync_connect(request: Request):
+    try:
+        url = start_authorization(request.app.state.settings)
+    except DriveError as exc:
+        return _fail(str(exc))
+    return {"url": url}
+
+
+@router.delete("/sync/google")
+def sync_disconnect(request: Request):
+    disconnect(request.app.state.settings)
+    return authorization_status(request.app.state.settings)
+
+
+@router.post("/sync/run")
+async def sync_run(request: Request, db: Session = Depends(get_db)):
+    payload = await request.json()
+    try:
+        summary = run_sync(
+            db, request.app.state.settings, str(payload.get("passphrase", ""))
+        )
+    except (DriveError, SyncCryptoError, ValueError) as exc:
+        db.rollback()
+        return _fail(str(exc))
+    return {"ok": True, **summary}
 
 
 @router.post("/demo")

@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import csv
-import hashlib
 import io
-import json
-from datetime import date, datetime, timezone
+from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
@@ -17,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from ...models import Scan
 from ...services.exams import list_exams
+from ...services.mobile import mobile_key_payload
 from ...services.open import open_path, write_generated
 from ...typst.render import render_question_cards
 from ...services.templates import layout_for_template
@@ -35,7 +34,6 @@ from ...services.sessions import (
     grade_session,
     list_sessions,
     render_session,
-    session_geometry,
 )
 from ...services.students import group_options, list_students
 from ..deps import get_db
@@ -200,77 +198,16 @@ def session_mobile_key(
     exam_session = get_session(db, session_id)
     if exam_session is None:
         return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
-    _layout, geometry = session_geometry(exam_session)
-    # The printed PDF may use a template that has changed since the build.
-    # Prefer the geometry stored next to that PDF.
-    spec_path = (
-        request.app.state.settings.builds_dir / f"session-{session_id}" / "spec.json"
-    )
-    if spec_path.exists():
-        try:
-            built = json.loads(spec_path.read_text())
-            geometry = built.get("geometry") or geometry
-        except (OSError, ValueError):
-            pass
-    copies = []
-    for copy in exam_session.copies:
-        if not copy.key_data:
-            continue
-        student = copy.student
-        copies.append(
-            {
-                "code": copy.code,
-                "student": student.full_name if student else None,
-                "group": student.group_name if student else None,
-                "external_id": student.external_id if student else None,
-                "variant": copy.variant,
-                "key": copy.key_data,
-            }
+    try:
+        payload = mobile_key_payload(
+            db, exam_session, request.app.state.settings.builds_dir
         )
-    if not copies:
+    except ValueError:
         return flash_redirect(
             f"/sessions/{session_id}",
             "Najpierw zrób PDF, żeby powstały klucze arkuszy.",
             "bad",
         )
-    roster = list_students(
-        db,
-        group=exam_session.group_name or None,
-        active_only=True,
-    )
-    key_id = "sts-" + hashlib.sha1(
-        f"{exam_session.id}|{exam_session.name}|{exam_session.session_date}|"
-        f"{exam_session.exam.title if exam_session.exam else ''}".encode("utf-8")
-    ).hexdigest()[:12]
-    payload = {
-        "format": "simpletestsuite.mobile-key",
-        "version": 1,
-        "id": key_id,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "students": [
-            {
-                "external_id": student.external_id,
-                "name": student.full_name,
-                "group": student.group_name,
-            }
-            for student in roster
-            if student.external_id
-        ],
-        "exam": {
-            "title": exam_session.exam.title if exam_session.exam else None,
-            "negative_points": (
-                exam_session.exam.negative_points if exam_session.exam else 0.0
-            ),
-        },
-        "session": {
-            "id": exam_session.id,
-            "name": exam_session.name,
-            "date": exam_session.session_date.isoformat(),
-            "group": exam_session.group_name,
-        },
-        "geometry": geometry,
-        "copies": copies,
-    }
     return JSONResponse(
         payload,
         headers={
