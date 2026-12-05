@@ -34,7 +34,7 @@
     {
       "type": "instructions",
       "title": "Instrukcja",
-      "text": "Zamaluj jedno pole przy każdym pytaniu. Aby anulować zaznaczenie, otocz zamalowane pole kółkiem. Numer indeksu i grupę zakoduj, zamalowując segmenty tworzące każdą cyfrę."
+      "text": "Zamaluj jedno pole przy każdym pytaniu. Aby anulować zaznaczenie, otocz zamalowane pole kółkiem. Numer indeksu zakoduj, zamalowując segmenty tworzące każdą cyfrę; grupę zaznacz polem A–D."
     },
     {
       "type": "questions",
@@ -57,8 +57,11 @@
       "show_name": true,
       "show_code": true,
       "student_id_digits": 6,
-      "group_digits": 2,
-      "title": "Karta odpowiedzi 7-segment"
+      "group_digits": 0,
+      "title": "Karta odpowiedzi 7-segment",
+      "header_style": "boxes",
+      "group_letters": true,
+      "show_legend": true
     },
     {
       "type": "footer",

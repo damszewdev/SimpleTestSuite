@@ -246,27 +246,116 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
         )
     header = geometry["header"]
     qr = geometry["qr"]
-    text_width = max(60.0, qr["x_mm"] - header["x_mm"] - 5.0)
-    name_expr = "#c.student_name" if block.show_name else ""
-    meta_expr = (
-        "#{"
-        "let parts = ();"
-        'if c.group_short != "" { parts.push("grupa " + c.group_short) };'
-        'if c.student_id != "" { parts.push("nr indeksu: " + c.student_id) };'
-        'parts.push("wersja " + str(c.variant + 1));'
-        'if c.code != "" { parts.push(c.code) };'
-        'parts.join(" · ")'
-        "}"
-    )
-    parts.append(
-        f"#place(dx: {header['x_mm']:.3f}mm, dy: {header['y_mm']:.3f}mm)["
-        f"#block(width: {text_width:.3f}mm)["
-        f"#text(size: 13pt, weight: \"bold\")[{_markup(block.title)}]"
-        + (f"#linebreak()#text(size: 10.5pt, weight: \"medium\")[{name_expr}]" if name_expr else "")
-        + "#linebreak()#text(size: 8pt, fill: luma(95))["
-        + meta_expr
-        + "]]]"
-    )
+    boxes = geometry.get("boxes")
+    if boxes:
+        left = boxes["left_mm"]
+        right = boxes["right_mm"]
+        top = boxes["top_mm"]
+        bottom = boxes["bottom_mm"]
+        split = boxes["split_mm"]
+        parts.append(
+            f"#place(dx: {left:.3f}mm, dy: {top:.3f}mm)["
+            f"#rect(width: {right - left:.3f}mm, height: {bottom - top:.3f}mm, "
+            f"stroke: 0.7pt + luma(90))]"
+        )
+        parts.append(
+            f"#place(dx: {split:.3f}mm, dy: {top:.3f}mm)["
+            f"#line(length: {bottom - top:.3f}mm, angle: 90deg, stroke: 0.7pt + luma(90))]"
+        )
+        for title, x in (
+            (boxes["left_title"], left + 3),
+            (boxes["right_title"], split + 3),
+        ):
+            parts.append(
+                f"#place(dx: {x:.3f}mm, dy: {top + 2:.3f}mm)["
+                f"#text(size: 8pt, weight: \"bold\")[{title}]]"
+            )
+        group_letters = (geometry.get("identity") or {}).get("group_letters")
+        if group_letters:
+            parts.append(
+                f"#place(dx: {group_letters['label_x_mm']:.3f}mm, "
+                f"dy: {group_letters['label_y_mm']:.3f}mm)["
+                f"#text(size: 8pt, weight: \"bold\")[{group_letters['label']}]]"
+            )
+            for bubble in group_letters["bubbles"]:
+                x = bubble["x_mm"]
+                y = bubble["y_mm"]
+                r = bubble["radius_mm"]
+                parts.append(
+                    f"#place(dx: {bubble['label_x_mm']:.3f}mm, "
+                    f"dy: {bubble['label_y_mm']:.3f}mm)["
+                    f"#text(size: 8pt, weight: \"bold\")[{bubble['letter']}]]"
+                )
+                parts.append(
+                    f"#place(dx: {x - r:.3f}mm, dy: {y - r:.3f}mm)["
+                    f"#rect(width: {2 * r:.3f}mm, height: {2 * r:.3f}mm, "
+                    f"stroke: 0.7pt + rgb({_lit(accent)}))]"
+                )
+        lines = boxes.get("line_y_mm") or []
+        line_labels = ("Imię i nazwisko:", "Kierunek / Rok:", "Podpis studenta:")
+        line_values = ("#c.student_name", "#c.group_short", "")
+        for y, label, value in zip(lines, line_labels, line_values):
+            parts.append(
+                f"#place(dx: {split + 4:.3f}mm, dy: {y - 4.2:.3f}mm)["
+                f"#text(size: 7.5pt)[{label}]]"
+            )
+            parts.append(
+                f"#place(dx: {split + 38:.3f}mm, dy: {y:.3f}mm)["
+                f"#line(length: {right - split - 42:.3f}mm, stroke: 0.45pt + luma(150))]"
+            )
+            if value:
+                parts.append(
+                    f"#place(dx: {split + 39:.3f}mm, dy: {y - 4.2:.3f}mm)["
+                    f"#text(size: 7.5pt)[{value}]]"
+                )
+        legend = geometry.get("legend") or []
+        if legend:
+            parts.append(
+                f"#place(dx: {left + 4:.3f}mm, dy: {boxes['legend_title_y_mm']:.3f}mm)["
+                f"#text(size: 6.5pt, fill: luma(80))[Wzór zapisu cyfr 0–9]]"
+            )
+            for item in legend:
+                for segment in item["segments"]:
+                    x = segment["x_mm"] - segment["width_mm"] / 2
+                    y = segment["y_mm"] - segment["height_mm"] / 2
+                    fill = (
+                        f"rgb({_lit(accent)})"
+                        if segment["on"]
+                        else "rgb(255, 255, 255)"
+                    )
+                    parts.append(
+                        f"#place(dx: {x:.3f}mm, dy: {y:.3f}mm)["
+                        f"#rect(width: {segment['width_mm']:.3f}mm, "
+                        f"height: {segment['height_mm']:.3f}mm, "
+                        f"fill: {fill}, stroke: 0.25pt + luma(120))]"
+                    )
+                parts.append(
+                    f"#place(dx: {item['x_mm'] + item['width_mm'] / 2 - 1.4:.3f}mm, "
+                    f"dy: {item['y_mm'] + item['height_mm'] + 0.8:.3f}mm)["
+                    f"#text(size: 5.5pt)[{item['digit']}]]"
+                )
+    else:
+        text_width = max(60.0, qr["x_mm"] - header["x_mm"] - 5.0)
+        name_expr = "#c.student_name" if block.show_name else ""
+        meta_expr = (
+            "#{"
+            "let parts = ();"
+            'if c.group_short != "" { parts.push("grupa " + c.group_short) };'
+            'if c.student_id != "" { parts.push("nr indeksu: " + c.student_id) };'
+            'parts.push("wersja " + str(c.variant + 1));'
+            'if c.code != "" { parts.push(c.code) };'
+            'parts.join(" · ")'
+            "}"
+        )
+        parts.append(
+            f"#place(dx: {header['x_mm']:.3f}mm, dy: {header['y_mm']:.3f}mm)["
+            f"#block(width: {text_width:.3f}mm)["
+            f"#text(size: 13pt, weight: \"bold\")[{_markup(block.title)}]"
+            + (f"#linebreak()#text(size: 10.5pt, weight: \"medium\")[{name_expr}]" if name_expr else "")
+            + "#linebreak()#text(size: 8pt, fill: luma(95))["
+            + meta_expr
+            + "]]]"
+        )
     parts.append(
         f"#place(dx: {qr['x_mm']:.3f}mm, dy: {qr['y_mm']:.3f}mm)["
         f"#image(\"qr/\" + c.code + \".png\", width: {qr['size_mm']:.3f}mm)]"
@@ -325,7 +414,30 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
             f"#text(size: 9pt, weight: \"bold\")[{header['letter']}]]"
         )
     grid_style = geometry.get("style") == "grid"
-    if grid_style and geometry.get("option_headers"):
+    tables = (geometry.get("grid") or {}).get("tables") or []
+    if grid_style and tables:
+        for table in tables:
+            left = table["left_mm"]
+            right = table["right_mm"]
+            top = table["top_mm"]
+            bottom = table["bottom_mm"]
+            parts.append(
+                f"#place(dx: {left:.3f}mm, dy: {top:.3f}mm)["
+                f"#rect(width: {right - left:.3f}mm, height: {bottom - top:.3f}mm, "
+                f"stroke: 0.5pt + luma(120))]"
+            )
+            for x in table["column_x_mm"]:
+                parts.append(
+                    f"#place(dx: {x:.3f}mm, dy: {top:.3f}mm)["
+                    f"#line(length: {bottom - top:.3f}mm, angle: 90deg, "
+                    f"stroke: 0.35pt + luma(160))]"
+                )
+            for y in table["row_y_mm"]:
+                parts.append(
+                    f"#place(dx: {left:.3f}mm, dy: {y:.3f}mm)["
+                    f"#line(length: {right - left:.3f}mm, stroke: 0.35pt + luma(160))]"
+                )
+    elif grid_style and geometry.get("option_headers"):
         top = geometry["grid"]["top_mm"]
         parts.append(
             f"#place(dx: {geometry['grid']['left_mm']:.3f}mm, dy: {top - 1.2:.3f}mm)["

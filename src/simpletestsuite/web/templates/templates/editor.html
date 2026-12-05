@@ -131,6 +131,13 @@
       <div class="card-head"><h2>Arkusz odpowiedzi</h2></div>
       <div class="grid two">
         <div class="field">
+          <label for="header_style">Nagłówek</label>
+          <select id="header_style" name="header_style">
+            <option value="standard" {{ 'selected' if val('header_style', 'standard') == 'standard' else '' }}>Standardowy</option>
+            <option value="boxes" {{ 'selected' if val('header_style', 'standard') == 'boxes' else '' }}>Ramki: indeks + dane</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="answer_style">Układ</label>
           <select id="answer_style" name="answer_style">
             <option value="columns" {{ 'selected' if val('answer_style', 'columns') == 'columns' else '' }}>Kolumny pytań</option>
@@ -145,7 +152,11 @@
           </select>
         </div>
       </div>
-      <label class="check"><input type="checkbox" name="cancel_circles" {{ checked('cancel_circles', true) }}> Otocz zamalowane pole kółkiem, aby anulować</label>
+      <div class="check-row">
+        <label class="check"><input type="checkbox" name="group_letters" {{ checked('group_letters', false) }}> Grupa A–D</label>
+        <label class="check"><input type="checkbox" name="show_legend" {{ checked('show_legend', true) }}> Wzór cyfr 0–9</label>
+        <label class="check"><input type="checkbox" name="cancel_circles" {{ checked('cancel_circles', true) }}> Kółko anuluje odpowiedź</label>
+      </div>
       <div class="grid three">
         <div class="field"><label for="answer_columns">Kolumny</label><input id="answer_columns" type="number" min="1" max="8" name="answer_columns" value="{{ val('answer_columns', 3) }}"></div>
         <div class="field"><label for="bubble_radius_mm">Połowa boku pola (mm)</label><input id="bubble_radius_mm" type="number" step="0.1" name="bubble_radius_mm" value="{{ val('bubble_radius_mm', 3.0) }}"></div>

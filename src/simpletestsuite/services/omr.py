@@ -15,25 +15,14 @@ from typing import Any
 import cv2
 import numpy as np
 
+from ..typst.layout import SEGMENT_DIGITS
+
 MARKER_DICT = cv2.aruco.DICT_4X4_50
 MARKER_IDS = (0, 1, 2, 3)
 DEFAULT_PX_PER_MM = 8.0
 FILL_THRESHOLD = 0.32
 AMBIGUOUS_THRESHOLD = 0.16
 CANCEL_THRESHOLD = 0.12
-
-SEGMENT_DIGITS = {
-    frozenset("abcdef"): "0",
-    frozenset("bc"): "1",
-    frozenset("abdeg"): "2",
-    frozenset("abcdg"): "3",
-    frozenset("bcfg"): "4",
-    frozenset("acdfg"): "5",
-    frozenset("acdefg"): "6",
-    frozenset("abc"): "7",
-    frozenset("abcdefg"): "8",
-    frozenset("abcdfg"): "9",
-}
 
 
 class OmrError(RuntimeError):
@@ -207,6 +196,24 @@ def _read_segments(binary: np.ndarray, field: dict[str, Any], px_per_mm: float) 
     return "".join(result).strip() or None
 
 
+def _read_group_letters(
+    binary: np.ndarray, field: dict[str, Any], px_per_mm: float
+) -> str | None:
+    best = ""
+    best_fill = 0.0
+    for bubble in field.get("bubbles", []):
+        fill = _bubble_fill(
+            binary,
+            bubble["x_mm"] * px_per_mm + 8,
+            bubble["y_mm"] * px_per_mm + 8,
+            bubble["radius_mm"] * px_per_mm * 0.72,
+        )
+        if fill > best_fill:
+            best_fill = fill
+            best = str(bubble.get("letter", ""))
+    return best if best_fill >= FILL_THRESHOLD else None
+
+
 def _read_digits(
     binary: np.ndarray, field: dict[str, Any], px_per_mm: float
 ) -> str | None:
@@ -315,7 +322,12 @@ def read_page(
     student_id = _read_digits(
         binary, identity.get("student_id") or {}, px_per_mm
     )
-    group_number = _read_digits(binary, identity.get("group") or {}, px_per_mm)
+    if identity.get("group_letters"):
+        group_number = _read_group_letters(
+            binary, identity["group_letters"], px_per_mm
+        )
+    else:
+        group_number = _read_digits(binary, identity.get("group") or {}, px_per_mm)
 
     question_count = len(geometry["labels"])
     answers = {str(index + 1): sorted(by_question.get(index, [])) for index in range(question_count)}

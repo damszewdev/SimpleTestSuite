@@ -222,6 +222,27 @@ def test_markers_inset_by_margin_plus_half_size(geom):
     assert h - by_id[3]["y_mm"] == pytest.approx(inset)
 
 
+def test_grid_boxes_layout_splits_40_questions_into_two_tables():
+    layout = _sheet_layout(
+        style="grid",
+        header_style="boxes",
+        identity_style="segments",
+        group_letters=True,
+        student_id_digits=6,
+        show_legend=True,
+    )
+    geometry = answer_sheet_geometry(layout, 40, 4)
+    assert geometry["style"] == "grid"
+    assert geometry["header_style"] == "boxes"
+    assert len(geometry["grid"]["tables"]) == 2
+    assert [table["rows"] for table in geometry["grid"]["tables"]] == [20, 20]
+    assert len(geometry["bubbles"]) == 160
+    assert len(geometry["labels"]) == 40
+    assert len(geometry["legend"]) == 10
+    assert len(geometry["identity"]["group_letters"]["bubbles"]) == 4
+    assert len(geometry["identity"]["student_id"]["segments"]) == 42
+
+
 # --- geometry: overflow ----------------------------------------------------
 
 

@@ -154,3 +154,42 @@ def test_grid_sheet_segment_identity_and_cancelled_answer(tmp_path):
     cancelled_bubbles = [bubble for bubble in result.bubbles if bubble.cancelled]
     assert len(cancelled_bubbles) == 1
     assert (cancelled_bubbles[0].question, cancelled_bubbles[0].option) == (2, 3)
+
+
+def test_boxed_sheet_reads_group_letters(tmp_path):
+    layout = default_layout()
+    layout.blocks = [
+        AnswerSheetBlock(
+            style="grid",
+            header_style="boxes",
+            identity_style="segments",
+            group_letters=True,
+            student_id_digits=3,
+            show_legend=True,
+        )
+        if block.type == "answer_sheet"
+        else block
+        for block in layout.blocks
+    ]
+    pdf = render_layout_preview(layout, tmp_path, question_count=10, max_options=4)
+    document = pdfium.PdfDocument(str(pdf))
+    page = document[len(document) - 1]
+    dpi = 200
+    px = dpi / 25.4
+    rgb = np.array(page.render(scale=dpi / 72).to_pil().convert("RGB"))
+    image = np.ascontiguousarray(rgb[:, :, ::-1])
+    geometry = answer_sheet_geometry(layout, 10, 4)
+
+    bubble = next(
+        item
+        for item in geometry["identity"]["group_letters"]["bubbles"]
+        if item["letter"] == "B"
+    )
+    x = int(bubble["x_mm"] * px)
+    y = int(bubble["y_mm"] * px)
+    r = int(bubble["radius_mm"] * px * 0.8)
+    cv2.rectangle(image, (x - r, y - r), (x + r, y + r), (0, 0, 0), -1)
+
+    result = read_page(image, geometry, px_per_mm=px)
+    assert result.status == "ok"
+    assert result.group_number == "B"

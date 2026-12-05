@@ -150,7 +150,10 @@ Allowed field names: `name`, `group`, `student_id`, `code`, `date`, `signature`.
 | --- | --- | --- | --- |
 | `title` | string | `"Answer sheet"` | |
 | `style` | string | `"columns"` | `columns` or `grid` |
+| `header_style` | string | `"standard"` | `standard` or `boxes` (index + student data boxes) |
 | `identity_style` | string | `"bubbles"` | `bubbles` or `segments` (7-segment) |
+| `group_letters` | boolean | `false` | Print A–D group checkboxes in the boxed header |
+| `show_legend` | boolean | `true` | Print the 0–9 7-segment legend |
 | `cancel_circles` | boolean | `true` | A filled box circled by hand cancels the answer |
 | `columns` | integer | `3` | 1 to 8 |
 | `bubble_radius_mm` | number | `3.0` | 1.4 to 4.5 |
@@ -169,6 +172,10 @@ it. Group and index are printed when the copy has them.
 per answer letter (A–D), with a header row containing only the letters. Rows
 are spread over the available height; too many questions raise `LayoutError`
 instead of printing a second page.
+
+`header_style: "boxes"` prints the reference layout: a boxed index field with
+the 0–9 legend, a boxed student data area with A–D group checkboxes, and the
+question tables below.
 
 `identity_style: "segments"` replaces the index/group bubble grids with
 7-segment displays. The student fills the segments that form each digit; the
