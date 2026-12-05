@@ -5,7 +5,13 @@ from datetime import date
 import pytest
 
 from simpletestsuite.models import Answer, Copy, Exam, ExamQuestion, Question, Session, Student
-from simpletestsuite.typst.layout import default_layout, parse_layout
+from simpletestsuite.typst.layout import (
+    AnswerSheetBlock,
+    FooterBlock,
+    PageBreakBlock,
+    default_layout,
+    parse_layout,
+)
 from simpletestsuite.typst.render import (
     RenderError,
     _short_group,
@@ -98,6 +104,30 @@ def test_render_uses_weak_breaks_and_no_blank_pages(db_session, tmp_path):
         assert len(text) > 30
 
 
+def test_footer_adds_page_numbers_and_ignores_trailing_breaks(db_session, tmp_path):
+    import pypdfium2 as pdfium
+
+    layout = default_layout()
+    sheet = next(b for b in layout.blocks if isinstance(b, AnswerSheetBlock))
+    layout.blocks = [
+        block
+        for block in layout.blocks
+        if block.type not in {"answer_sheet", "footer"}
+    ] + [
+        sheet,
+        PageBreakBlock(),
+        FooterBlock(text="{exam_title}"),
+    ]
+    exam, exam_session, copies = _make_exam(db_session)
+    result = render_exam(exam, exam_session, copies, layout, tmp_path)
+
+    document = pdfium.PdfDocument(str(result.pdf_path))
+    assert len(document) == 4
+    for page in document:
+        text = page.get_textpage().get_text_range()
+        assert "strona" in text
+
+
 def test_footer_page_numbers_increment(db_session, tmp_path):
     import pypdfium2 as pdfium
 
@@ -153,7 +183,17 @@ def test_render_rejects_question_without_correct_answer(db_session, tmp_path):
 
 @pytest.mark.parametrize(
     "name",
-    ["anonimowy", "default", "egzaminacyjny", "klasyczny", "kolorowy", "kompakt", "nowoczesny"],
+    [
+        "anonimowy",
+        "default",
+        "egzaminacyjny",
+        "karta_7segment",
+        "karta_siatka",
+        "klasyczny",
+        "kolorowy",
+        "kompakt",
+        "nowoczesny",
+    ],
 )
 def test_every_builtin_template_previews(name, tmp_path):
     import json

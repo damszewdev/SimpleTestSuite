@@ -622,6 +622,12 @@ class TemplateDialog(QDialog):
         left_form.addWidget(self.name)
         left_form.addWidget(QLabel("Opis"))
         left_form.addWidget(self.description)
+        self.grayscale = QCheckBox("Zdjęcia czarno-białe")
+        self.grayscale.setChecked(
+            bool((source.get("layout") or {}).get("theme", {}).get("image_grayscale", True))
+        )
+        self.grayscale.toggled.connect(self._set_grayscale)
+        left_form.addWidget(self.grayscale)
         left_form.addWidget(QLabel("Layout JSON"))
         left_form.addWidget(self.layout, 1)
         left_form.addWidget(QLabel("Własny Typst"))
@@ -657,9 +663,32 @@ class TemplateDialog(QDialog):
         self.preview_timer = QTimer(self)
         self.preview_timer.setSingleShot(True)
         self.preview_timer.timeout.connect(self.load_preview)
+        self.layout.textChanged.connect(self._sync_grayscale)
         self.layout.textChanged.connect(lambda: self.preview_timer.start(700))
         self.override.textChanged.connect(lambda: self.preview_timer.start(700))
         QTimer.singleShot(250, self.load_preview)
+
+    def _sync_grayscale(self) -> None:
+        try:
+            data = json.loads(self.layout.toPlainText())
+        except ValueError:
+            return
+        enabled = bool((data.get("theme") or {}).get("image_grayscale", True))
+        self.grayscale.blockSignals(True)
+        self.grayscale.setChecked(enabled)
+        self.grayscale.blockSignals(False)
+
+    def _set_grayscale(self, enabled: bool) -> None:
+        try:
+            data = json.loads(self.layout.toPlainText())
+        except ValueError:
+            return
+        theme = data.setdefault("theme", {})
+        theme["image_grayscale"] = bool(enabled)
+        self.layout.blockSignals(True)
+        self.layout.setPlainText(json.dumps(data, ensure_ascii=False, indent=2))
+        self.layout.blockSignals(False)
+        self.preview_timer.start(150)
 
     def load_preview(self) -> None:
         if self.source is None:

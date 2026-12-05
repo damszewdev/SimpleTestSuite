@@ -81,7 +81,10 @@ it. It uses a temporary data directory.
   Osobny przycisk buduje **zbiór poprawkowy** z wybranego testu i procentu
   losowych pytań; taki zbiór jest wymagany przez poprawkę w sprawdzianach.
 - **Szablony**: podgląd testu i karty odpowiedzi w zakładkach, z zoomem i
-  odświeżaniem bieżącego (także niezapisanego) layoutu.
+  odświeżaniem bieżącego (także niezapisanego) layoutu. Domyślne szablony są
+  czarno-białe, a zdjęcia można opcjonalnie konwertować do skali szarości.
+  Dostępne są też warianty **Karta 7Segment** i **Karta Siatka** z jedną stroną
+  odpowiedzi, kolumnami A–D i kodowaniem indeksu/grupy.
 - **Sprawdziany**: wybór testu i szablonu, uproszczony tryb arkuszy
   anonimowych, ręczna poprawa arkusza, poprawka dla uczniów poniżej progu.
   Nazwa domyślna to `Test poprawkowy - <oryginalny test>`, a poprawka korzysta

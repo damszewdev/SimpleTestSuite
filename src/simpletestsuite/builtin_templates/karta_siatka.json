@@ -1,0 +1,68 @@
+{
+  "version": 3,
+  "page": {
+    "size": "a4",
+    "orientation": "portrait",
+    "margin_mm": 15
+  },
+  "theme": {
+    "font": "Liberation Sans",
+    "font_size_pt": 10,
+    "accent": "#111111",
+    "show_borders": true,
+    "image_grayscale": true
+  },
+  "blocks": [
+    {
+      "type": "header",
+      "title": "{exam_title}",
+      "subtitle": "{session_name} · {date}",
+      "align": "center",
+      "show_rule": true
+    },
+    {
+      "type": "student_info",
+      "fields": [
+        "name",
+        "group",
+        "student_id",
+        "code"
+      ],
+      "style": "line",
+      "columns": 4
+    },
+    {
+      "type": "instructions",
+      "title": "Instrukcja",
+      "text": "Zamaluj jedno pole przy każdym pytaniu. Aby anulować zaznaczenie, otocz zamalowane pole kółkiem. Użyj ciemnego długopisu."
+    },
+    {
+      "type": "questions",
+      "columns": 1,
+      "show_points": true,
+      "show_option_letters": true,
+      "spacing_mm": 4
+    },
+    {
+      "type": "answer_sheet",
+      "style": "grid",
+      "identity_style": "bubbles",
+      "cancel_circles": true,
+      "columns": 4,
+      "bubble_radius_mm": 3.0,
+      "bubble_gap_mm": 10.8,
+      "row_gap_mm": 12.0,
+      "margin_mm": 12,
+      "marker_size_mm": 10,
+      "show_name": true,
+      "show_code": true,
+      "student_id_digits": 6,
+      "group_digits": 2,
+      "title": "Karta odpowiedzi (siatka)"
+    },
+    {
+      "type": "footer",
+      "text": "{exam_title} · strona {page}"
+    }
+  ]
+}

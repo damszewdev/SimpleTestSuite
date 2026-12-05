@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "page": {
     "size": "a4",
     "orientation": "portrait",
@@ -8,8 +8,9 @@
   "theme": {
     "font": "New Computer Modern",
     "font_size_pt": 11,
-    "accent": "#7f1d1d",
-    "show_borders": true
+    "accent": "#111111",
+    "show_borders": true,
+    "image_grayscale": true
   },
   "blocks": [
     {
@@ -35,7 +36,7 @@
     {
       "type": "instructions",
       "title": "Instrukcja egzaminacyjna",
-      "text": "Czas pracy zgodny z poleceniem. Zamaluj odpowiedzi ołówkiem lub ciemnym długopisem. Nie korzystaj z materiałów pomocniczych, jeśli prowadzący nie zdecydował inaczej."
+      "text": "Czas pracy zgodny z poleceniem. Zamaluj odpowiedzi ołówkiem lub ciemnym długopisem. Nie korzystaj z materiałów pomocniczych, jeśli prowadzący nie zdecydował inaczej. Aby anulować zaznaczenie, otocz zamalowane pole kółkiem."
     },
     {
       "type": "questions",

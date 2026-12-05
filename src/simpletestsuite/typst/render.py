@@ -218,7 +218,10 @@ def _footer_content(block: FooterBlock, meta: dict[str, str]) -> str:
     """Footer for the page template; supports ``{page}`` via the page counter."""
 
     page_token = "\u0000PAGE\u0000"
-    text = _fill(block.text.replace("{page}", page_token), meta)
+    footer_text = block.text.strip()
+    if "{page}" not in footer_text:
+        footer_text = f"{footer_text} · strona {{page}}" if footer_text else "strona {page}"
+    text = _fill(footer_text.replace("{page}", page_token), meta)
     style = "#text(size: 7.5pt, fill: luma(92))"
     chunks = text.split(page_token)
     body = _markup(chunks[0])
@@ -290,6 +293,17 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
             f"dy: {identity_field['label_y_mm']:.3f}mm)["
             f"#text(size: 7pt, weight: \"bold\")[{_markup(identity_field['label'])}]]"
         )
+        if identity_field.get("segments"):
+            for segment in identity_field["segments"]:
+                x = segment["x_mm"] - segment["width_mm"] / 2
+                y = segment["y_mm"] - segment["height_mm"] / 2
+                parts.append(
+                    f"#place(dx: {x:.3f}mm, dy: {y:.3f}mm)["
+                    f"#rect(width: {segment['width_mm']:.3f}mm, "
+                    f"height: {segment['height_mm']:.3f}mm, "
+                    f"stroke: 0.45pt + rgb({_lit(accent)}))]"
+                )
+            continue
         for position in range(int(identity_field["digits"])):
             x = identity_field["x_mm"] + position * identity_field["column_gap_mm"] - 1.5
             parts.append(
@@ -305,6 +319,19 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
                     str(bubble["digit"]),
                 )
             )
+    for header in geometry.get("option_headers") or []:
+        parts.append(
+            f"#place(dx: {header['x_mm'] - 1.8:.3f}mm, dy: {header['y_mm']:.3f}mm)["
+            f"#text(size: 9pt, weight: \"bold\")[{header['letter']}]]"
+        )
+    grid_style = geometry.get("style") == "grid"
+    if grid_style and geometry.get("option_headers"):
+        top = geometry["grid"]["top_mm"]
+        parts.append(
+            f"#place(dx: {geometry['grid']['left_mm']:.3f}mm, dy: {top - 1.2:.3f}mm)["
+            f"#line(length: {geometry['grid']['right_mm'] - geometry['grid']['left_mm']:.3f}mm, "
+            f"stroke: 0.5pt + luma(165))]"
+        )
     for label in geometry["labels"]:
         parts.append(
             f"#place(dx: {label['x_mm']:.3f}mm, dy: {label['y_mm']:.3f}mm)["
@@ -314,11 +341,15 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
         x = bubble["x_mm"]
         y = bubble["y_mm"]
         size = 2 * bubble["radius_mm"]
+        inside = (
+            ""
+            if grid_style
+            else f"#place(center + horizon)[#text(size: 5.6pt, fill: luma(45))[{bubble['label']}]]"
+        )
         parts.append(
             f"#place(dx: {x - size / 2:.3f}mm, dy: {y - size / 2:.3f}mm)["
             f"#rect(width: {size:.3f}mm, height: {size:.3f}mm, "
-            f"stroke: 0.7pt + rgb({_lit(accent)}))"
-            f"#place(center + horizon)[#text(size: 5.6pt, fill: luma(45))[{bubble['label']}]]]"
+            f"stroke: 0.7pt + rgb({_lit(accent)})){inside}]"
         )
     parts.append("]")
     return "".join(parts)
@@ -396,6 +427,29 @@ def build_copy_specs(exam, session, copies: Iterable) -> tuple[list[CopySpec], i
     return specs, len(exam_questions), max_options
 
 
+def _write_image(source: Path, destination: Path, grayscale: bool) -> None:
+    data = source.read_bytes()
+    if grayscale:
+        try:
+            import io
+
+            from PIL import Image
+
+            image = Image.open(io.BytesIO(data)).convert("L")
+            fmt = {
+                ".png": "PNG",
+                ".jpg": "JPEG",
+                ".jpeg": "JPEG",
+                ".webp": "WEBP",
+                ".gif": "GIF",
+            }.get(destination.suffix.lower(), "PNG")
+            image.save(destination, format=fmt)
+            return
+        except Exception:  # noqa: BLE001 - fall back to the original bytes
+            pass
+    destination.write_bytes(data)
+
+
 def _write_assets(workdir: Path, specs: list[CopySpec]) -> None:
     markers = workdir / "markers"
     qr = workdir / "qr"
@@ -439,8 +493,17 @@ def _render_source(
     if not include_answer_sheet and not answer_sheets_only:
         lines.append("#if i > 0 [#pagebreak(weak: true)]")
     sheet: AnswerSheetBlock | None = None
+    after_sheet = False
     for block in layout.blocks:
+        if after_sheet:
+            # The answer sheet is always the final page; ignore trailing blocks.
+            continue
         if answer_sheets_only and not isinstance(block, AnswerSheetBlock):
+            continue
+        if isinstance(block, AnswerSheetBlock):
+            if include_answer_sheet:
+                sheet = block
+            after_sheet = True
             continue
         if isinstance(block, HeaderBlock):
             lines.append(_header_block(block, meta, accent) + "#v(5pt)")
@@ -451,9 +514,6 @@ def _render_source(
             lines.append(_instructions_block(block) + "#v(6pt)")
         elif isinstance(block, QuestionsBlock):
             lines.append(_questions_block(block) + "#v(4pt)")
-        elif isinstance(block, AnswerSheetBlock):
-            if include_answer_sheet:
-                sheet = block
         elif block.type == "page_break":
             if not answer_sheets_only and include_answer_sheet:
                 lines.append("#pagebreak(weak: true)")
@@ -501,7 +561,7 @@ def render_exam(
                     target = workdir / "questions"
                     target.mkdir(exist_ok=True)
                     destination = target / source_image.name
-                    destination.write_bytes(source_image.read_bytes())
+                    _write_image(source_image, destination, layout.theme.image_grayscale)
                     question["image"] = f"questions/{destination.name}"
                 else:
                     question["image"] = ""

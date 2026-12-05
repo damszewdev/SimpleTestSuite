@@ -278,6 +278,7 @@ def test_question_preview_and_image(client):
 
 def test_exam_pdf_embeds_question_image(client):
     import io
+    from pathlib import Path
 
     import numpy as np
     import pypdfium2 as pdfium
@@ -319,8 +320,13 @@ def test_exam_pdf_embeds_question_image(client):
 
     document = pdfium.PdfDocument(built["pdf"])
     image = np.array(document[0].render(scale=2.0).to_pil().convert("RGB"))
-    red = (image[:, :, 0] > 180) & (image[:, :, 1] < 90) & (image[:, :, 2] < 90)
-    assert red.sum() > 1000
+    # Templates default to grayscale, so the embedded red block is dark gray.
+    dark = image.mean(axis=2) < 100
+    assert dark.sum() > 5000
+
+    workdir = Path(built["pdf"]).parent / f"session-{session['id']}" / "questions"
+    copied = next(workdir.glob("*.png"))
+    assert Image.open(copied).mode == "L"
 
 
 def test_template_preview_uses_current_layout(client):

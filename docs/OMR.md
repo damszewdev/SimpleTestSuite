@@ -17,6 +17,11 @@ Each answer sheet contains:
 - A grid of square answer boxes at absolute millimetre coordinates, with
   question-number labels and option letters A, B, C, … The printed boxes are
   larger than the sampled area, so a mark does not have to fill the outline.
+- Optionally a 7-segment index/group encoding and a grid layout with one column
+  per answer letter.
+- A cancel ring: a filled box with a hand-drawn circle around it is removed
+  from the answer. The ring is sampled outside the printed square, so a normal
+  filled box is never mistaken for a cancellation.
 
 A session PDF contains every copy in sequence: question pages followed by that
 copy's answer-sheet page, then the next copy. Test pages have no markers and no
@@ -38,6 +43,10 @@ QR, so the scanner skips them.
    `0.72 * radius_mm` at the bubble centre. The disk sits inside the printed
    square, so the outline and letter do not count as a mark. `fill` is the
    fraction of ink pixels.
+   When `cancel_circles` is enabled, a ring between `1.35 * r` and `2.15 * r`
+   is also sampled; enough ink there marks the bubble as cancelled.
+   Identity fields with `segments` sample the seven segment rectangles and
+   decode the filled set as a digit (0–9).
    - `fill >= 0.32` → marked.
    - `0.16 <= fill < 0.32` → ambiguous, not marked.
 6. Group marks by question. `PageRead.answers` is

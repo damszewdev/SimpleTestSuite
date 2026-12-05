@@ -22,7 +22,7 @@ def test_builtin_templates_upgrade_old_layouts(db_session):
 
     template = get_template_by_name(db_session, "Domyślny")
     assert template is not None
-    assert template.layout["version"] == 2
+    assert template.layout["version"] == 3
     answer_sheet = next(
         block for block in template.layout["blocks"] if block["type"] == "answer_sheet"
     )

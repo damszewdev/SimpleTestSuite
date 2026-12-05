@@ -6,10 +6,10 @@ A template is a JSON document validated by the Pydantic models in
 coordinates that OMR will sample.
 
 Status: validation, rendering, geometry, database storage and the visual editor
-are implemented. Seven built-in layouts are seeded from
+are implemented. Nine built-in layouts are seeded from
 `src/simpletestsuite/builtin_templates/` on `sts init` and when the web app
 starts: Domyślny, Anonimowy, Klasyczny, Nowoczesny, Kompakt, Egzaminacyjny and
-Kolorowy. The editor is at `/templates/{id}/editor`; it edits the common knobs and
+Kolorowy, Karta 7Segment and Karta Siatka. The editor is at `/templates/{id}/editor`; it edits the common knobs and
 saves a full layout document. There is no template import/export UI yet, but
 templates can be duplicated from the list page.
 
@@ -103,6 +103,7 @@ it does not affect answer-sheet geometry.
 | `font_size_pt` | number | `10.0` | 6 to 18 |
 | `accent` | string | `"#1f4e79"` | Exactly `#rrggbb` |
 | `show_borders` | boolean | `true` | Accepted but not read by the renderer yet |
+| `image_grayscale` | boolean | `true` | Convert attached question images to grayscale in the PDF |
 
 ## Blocks
 
@@ -148,6 +149,9 @@ Allowed field names: `name`, `group`, `student_id`, `code`, `date`, `signature`.
 | Key | Type | Default | Allowed |
 | --- | --- | --- | --- |
 | `title` | string | `"Answer sheet"` | |
+| `style` | string | `"columns"` | `columns` or `grid` |
+| `identity_style` | string | `"bubbles"` | `bubbles` or `segments` (7-segment) |
+| `cancel_circles` | boolean | `true` | A filled box circled by hand cancels the answer |
 | `columns` | integer | `3` | 1 to 8 |
 | `bubble_radius_mm` | number | `3.0` | 1.4 to 4.5 |
 | `bubble_gap_mm` | number | `10.8` | 5 to 18 |
@@ -161,7 +165,16 @@ Allowed field names: `name`, `group`, `student_id`, `code`, `date`, `signature`.
 hides the copy code there; the QR code is always printed because scanning needs
 it. Group and index are printed when the copy has them.
 
-The bubbles are square. `bubble_radius_mm` is half of the square side; the
+`style: "grid"` prints one page with a question-number column and one column
+per answer letter (A–D), with a header row containing only the letters. Rows
+are spread over the available height; too many questions raise `LayoutError`
+instead of printing a second page.
+
+`identity_style: "segments"` replaces the index/group bubble grids with
+7-segment displays. The student fills the segments that form each digit; the
+OMR reader decodes the digit from the filled segment set.
+
+The boxes are square. `bubble_radius_mm` is half of the square side; the
 default is a 6 mm box. The renderer spreads rows over the available page height
 and expands option gaps up to the column width, so short exams fill the sheet
 instead of leaving a large empty area. `row_gap_mm` is the minimum row spacing,
@@ -173,12 +186,16 @@ not a hard cap.
 | --- | --- | --- |
 | `text` | string | `"{exam_title} · strona {page}"` |
 
+If `{page}` is missing from the footer text, the renderer appends
+`· strona {page}` automatically, so every content page is numbered.
+
 ### `page_break`
 
 No fields. Emits a weak Typst page break (`#pagebreak(weak: true)`). A weak
 break at the top of a page does nothing, so an explicit `page_break` before
 `answer_sheet` cannot create an empty page. The answer sheet automatically
-starts on a new page with the same weak break.
+starts on a new page with the same weak break. Blocks placed after
+`answer_sheet` are ignored, so a trailing break cannot add a footer-only page.
 
 ## Placeholder and markup behaviour
 
@@ -209,6 +226,12 @@ millimetres:
   width grows with the number of digits.
 - Rows are distributed over `bottom - top`; `row_gap_mm` is the minimum. Short
   exams get wider spacing instead of a large blank area at the bottom.
+- `style: "grid"` uses absolute table coordinates: question numbers in the
+  left column, one column per option letter, and a header with the letters.
+- `identity_style: "segments"` returns seven segment rectangles per digit
+  instead of ten digit bubbles.
+- `cancel_circles` enables the OMR ring check: a filled box surrounded by a
+  hand-drawn circle is removed from the answer.
 - Option gaps expand to fill the column width (up to 18 mm) and shrink when the
   requested gap would not fit.
 - Questions are printed with the number in its own column, so wrapped text
@@ -266,6 +289,9 @@ This is accepted by `parse_layout` and contains the blocks `render_exam` expects
     },
     {
       "type": "answer_sheet",
+      "style": "grid",
+      "identity_style": "segments",
+      "cancel_circles": true,
       "columns": 3,
       "bubble_radius_mm": 3.0,
       "bubble_gap_mm": 10.8,

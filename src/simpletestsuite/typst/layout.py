@@ -50,8 +50,9 @@ class PageCfg(_Model):
 class ThemeCfg(_Model):
     font: str = "Libertinus Serif"
     font_size_pt: float = Field(default=10.0, ge=6.0, le=18.0)
-    accent: str = "#1f4e79"
+    accent: str = "#111111"
     show_borders: bool = True
+    image_grayscale: bool = True
 
     @field_validator("accent")
     @classmethod
@@ -86,7 +87,10 @@ class StudentInfoBlock(_Model):
 class InstructionsBlock(_Model):
     type: Literal["instructions"] = "instructions"
     title: str = "Instrukcja"
-    text: str = "Zamaluj jedno pole przy każdym pytaniu. Użyj ciemnego długopisu. Nie zaginaj arkusza."
+    text: str = (
+        "Zamaluj jedno pole przy każdym pytaniu. Aby anulować zaznaczenie, "
+        "otocz zamalowane pole kółkiem. Użyj ciemnego długopisu."
+    )
 
 
 class QuestionsBlock(_Model):
@@ -99,6 +103,9 @@ class QuestionsBlock(_Model):
 
 class AnswerSheetBlock(_Model):
     type: Literal["answer_sheet"] = "answer_sheet"
+    style: Literal["columns", "grid"] = "columns"
+    identity_style: Literal["bubbles", "segments"] = "bubbles"
+    cancel_circles: bool = True
     columns: int = Field(default=3, ge=1, le=8)
     bubble_radius_mm: float = Field(default=3.0, ge=1.4, le=4.5)
     bubble_gap_mm: float = Field(default=10.8, ge=5.0, le=18.0)
@@ -187,6 +194,220 @@ def _r(value: float) -> float:
     return round(value, 3)
 
 
+def _bubble_identity(
+    *,
+    left: float,
+    right: float,
+    base_top: float,
+    id_digits: int,
+    group_digits: int,
+) -> tuple[dict[str, dict], float]:
+    column_gap = 8.0
+    row_gap = 3.0
+    digit_radius = 1.15
+    identity_label_width = 30.0
+    bubble_y0 = base_top + 7.0
+
+    def digit_field(name: str, label: str, x: float, digits: int) -> dict:
+        entries = []
+        for position in range(digits):
+            for digit in range(10):
+                entries.append(
+                    {
+                        "field": name,
+                        "position": position,
+                        "digit": digit,
+                        "x_mm": _r(x + position * column_gap),
+                        "y_mm": _r(bubble_y0 + digit * row_gap),
+                        "radius_mm": digit_radius,
+                    }
+                )
+        return {
+            "label": label,
+            "digits": digits,
+            "x_mm": _r(x),
+            "y_mm": _r(bubble_y0),
+            "column_gap_mm": column_gap,
+            "row_gap_mm": row_gap,
+            "radius_mm": digit_radius,
+            "label_x_mm": _r(left if name == "student_id" else x),
+            "label_y_mm": _r(base_top),
+            "header_y_mm": _r(base_top + 3.8),
+            "bubbles": entries,
+        }
+
+    identity: dict[str, dict] = {}
+    student_x = left + identity_label_width
+    identity["student_id"] = digit_field(
+        "student_id", "Numer indeksu", student_x, id_digits
+    )
+    group_x = student_x + max(id_digits, 1) * column_gap + 14.0
+    identity["group"] = digit_field("group", "Grupa", group_x, group_digits)
+    if group_x + max(group_digits, 1) * column_gap > right:
+        raise LayoutError(
+            "answer sheet is too narrow for the index/group digit grids; "
+            "reduce the number of digits or use a larger page"
+        )
+    top = bubble_y0 + 9 * row_gap + 6.0
+    return identity, top
+
+
+def _segment_identity(
+    *,
+    left: float,
+    right: float,
+    base_top: float,
+    id_digits: int,
+    group_digits: int,
+) -> tuple[dict[str, dict], float]:
+    width = 8.0
+    height = 14.0
+    gap = 2.0
+    thickness = 1.4
+    label_y = base_top
+    digit_y = base_top + 6.0
+
+    def segments_for(x: float, y: float, field: str, position: int) -> list[dict]:
+        entries: list[dict] = []
+
+        def add(name: str, sx: float, sy: float, sw: float, sh: float) -> None:
+            entries.append(
+                {
+                    "field": field,
+                    "position": position,
+                    "segment": name,
+                    "x_mm": _r(sx + sw / 2),
+                    "y_mm": _r(sy + sh / 2),
+                    "width_mm": _r(sw),
+                    "height_mm": _r(sh),
+                }
+            )
+
+        # 7-segment display: a top, b upper-right, c lower-right, d bottom,
+        # e lower-left, f upper-left, g middle.
+        add("a", x + thickness, y, width - 2 * thickness, thickness)
+        add("b", x + width - thickness, y + thickness, thickness, height / 2 - 1.5 * thickness)
+        add("c", x + width - thickness, y + height / 2 + thickness / 2, thickness, height / 2 - 1.5 * thickness)
+        add("d", x + thickness, y + height - thickness, width - 2 * thickness, thickness)
+        add("e", x, y + height / 2 + thickness / 2, thickness, height / 2 - 1.5 * thickness)
+        add("f", x, y + thickness, thickness, height / 2 - 1.5 * thickness)
+        add("g", x + thickness, y + height / 2 - thickness / 2, width - 2 * thickness, thickness)
+        return entries
+
+    def field(name: str, label: str, x: float, digits: int) -> dict:
+        entries: list[dict] = []
+        for position in range(digits):
+            entries.extend(segments_for(x + position * (width + gap), digit_y, name, position))
+        return {
+            "label": label,
+            "digits": digits,
+            "x_mm": _r(x),
+            "y_mm": _r(digit_y),
+            "digit_width_mm": width,
+            "digit_height_mm": height,
+            "digit_gap_mm": gap,
+            "label_x_mm": _r(x),
+            "label_y_mm": _r(label_y),
+            "segments": entries,
+        }
+
+    identity: dict[str, dict] = {}
+    student_x = left
+    identity["student_id"] = field("student_id", "Numer indeksu", student_x, id_digits)
+    group_x = student_x + id_digits * (width + gap) + (12.0 if id_digits else 0.0)
+    identity["group"] = field("group", "Grupa", group_x, group_digits)
+    end = group_x + max(group_digits, 1) * (width + gap) - gap
+    if end > right:
+        raise LayoutError(
+            "answer sheet is too narrow for the 7-segment index/group fields; "
+            "reduce the number of digits or use a larger page"
+        )
+    return identity, digit_y + height + 6.0
+
+
+def _grid_answer_sheet(
+    *,
+    sheet: AnswerSheetBlock,
+    left: float,
+    right: float,
+    top: float,
+    bottom: float,
+    question_count: int,
+    max_options: int,
+) -> tuple[list[dict], list[dict], list[dict], dict]:
+    rows = question_count
+    header_height = 9.0
+    rows_top = top + header_height
+    available = bottom - rows_top
+    row_height = min(20.0, available / max(rows, 1))
+    if row_height < 4.2:
+        raise LayoutError(
+            "answer sheet does not fit: "
+            f"{question_count} questions need {question_count * 4.2:.1f} mm "
+            f"but only {available:.1f} mm is available; reduce the number of questions"
+        )
+    number_width = max(10.0, 5.0 + len(str(question_count)) * 2.2)
+    options_left = left + number_width
+    option_width = (right - options_left) / max_options
+    box = min(6.0, row_height * 0.62, option_width * 0.42)
+    if box < 2.0:
+        raise LayoutError(
+            "answer sheet options do not fit in a column; "
+            "reduce the number of options or use a larger page"
+        )
+    radius = box / 2
+    option_headers: list[dict] = []
+    for option in range(max_options):
+        letter = OPTION_LABELS[option] if option < len(OPTION_LABELS) else str(option + 1)
+        option_headers.append(
+            {
+                "letter": letter,
+                "x_mm": _r(options_left + (option + 0.5) * option_width),
+                "y_mm": _r(top + 1.5),
+            }
+        )
+    labels: list[dict] = []
+    bubbles: list[dict] = []
+    for index in range(question_count):
+        row_top = rows_top + index * row_height
+        center_y = row_top + row_height / 2
+        labels.append(
+            {
+                "x_mm": _r(left),
+                "y_mm": _r(center_y - 2.2),
+                "text": str(index + 1),
+                "kind": "question",
+            }
+        )
+        for option in range(max_options):
+            bubbles.append(
+                {
+                    "question": index,
+                    "option": option,
+                    "x_mm": _r(options_left + (option + 0.5) * option_width),
+                    "y_mm": _r(center_y),
+                    "radius_mm": _r(radius),
+                    "label": OPTION_LABELS[option]
+                    if option < len(OPTION_LABELS)
+                    else str(option + 1),
+                }
+            )
+    grid = {
+        "style": "grid",
+        "left_mm": _r(left),
+        "right_mm": _r(right),
+        "top_mm": _r(rows_top),
+        "bottom_mm": _r(bottom),
+        "columns": max_options,
+        "rows": question_count,
+        "row_gap_mm": _r(row_height),
+        "option_header_y_mm": _r(top),
+        "option_header_height_mm": header_height,
+        "number_width_mm": _r(number_width),
+    }
+    return bubbles, labels, option_headers, grid
+
+
 def answer_sheet_geometry(
     layout: Layout,
     question_count: int,
@@ -210,7 +431,12 @@ def answer_sheet_geometry(
     m = sheet.margin_mm
     s = sheet.marker_size_mm
     r = sheet.bubble_radius_mm
-    header_h = 20.0 if (sheet.show_name or sheet.show_code or sheet.student_id_digits or sheet.group_digits) else 4.0
+    header_h = 20.0 if (
+        sheet.show_name
+        or sheet.show_code
+        or sheet.student_id_digits
+        or sheet.group_digits
+    ) else 4.0
 
     markers = [
         {"id": 0, "x_mm": _r(m + s / 2), "y_mm": _r(m + s / 2), "size_mm": s},
@@ -231,56 +457,66 @@ def answer_sheet_geometry(
     id_digits = sheet.student_id_digits
     group_digits = sheet.group_digits
     if id_digits or group_digits:
-        column_gap = 8.0
-        row_gap = 3.0
-        digit_radius = 1.15
-        identity_label_width = 30.0
-        bubble_y0 = base_top + 7.0
-
-        def digit_field(name: str, label: str, x: float, digits: int) -> dict:
-            entries = []
-            for position in range(digits):
-                for digit in range(10):
-                    entries.append(
-                        {
-                            "field": name,
-                            "position": position,
-                            "digit": digit,
-                            "x_mm": _r(x + position * column_gap),
-                            "y_mm": _r(bubble_y0 + digit * row_gap),
-                            "radius_mm": digit_radius,
-                        }
-                    )
-            return {
-                "label": label,
-                "digits": digits,
-                "x_mm": _r(x),
-                "y_mm": _r(bubble_y0),
-                "column_gap_mm": column_gap,
-                "row_gap_mm": row_gap,
-                "radius_mm": digit_radius,
-                "label_x_mm": _r(left if name == "student_id" else x),
-                "label_y_mm": _r(base_top),
-                "header_y_mm": _r(base_top + 3.8),
-                "bubbles": entries,
-            }
-
-        student_x = left + identity_label_width
-        identity["student_id"] = digit_field(
-            "student_id", "Numer indeksu", student_x, id_digits
-        )
-        group_x = student_x + max(id_digits, 1) * column_gap + 14.0
-        identity["group"] = digit_field("group", "Grupa", group_x, group_digits)
-        if group_x + max(group_digits, 1) * column_gap > right:
-            raise LayoutError(
-                "answer sheet is too narrow for the index/group digit grids; "
-                "reduce the number of digits or use a larger page"
+        if sheet.identity_style == "segments":
+            identity, top = _segment_identity(
+                left=left,
+                right=right,
+                base_top=base_top,
+                id_digits=id_digits,
+                group_digits=group_digits,
             )
-        top = bubble_y0 + 9 * row_gap + 6.0
+        else:
+            identity, top = _bubble_identity(
+                left=left,
+                right=right,
+                base_top=base_top,
+                id_digits=id_digits,
+                group_digits=group_digits,
+            )
+
+    qr_size = 18.0
+    qr = {
+        "x_mm": _r(right - qr_size),
+        "y_mm": _r(m + s + 3.0),
+        "size_mm": qr_size,
+    }
+    header = {
+        "x_mm": _r(left),
+        "y_mm": _r(m + s + 3.0),
+        "width_mm": _r(right - left),
+        "height_mm": header_h,
+    }
+    common = {
+        "page_mm": {"width": _r(page_w), "height": _r(page_h)},
+        "markers": markers,
+        "identity": identity,
+        "qr": qr,
+        "header": header,
+        "cancel_circles": sheet.cancel_circles,
+        "style": sheet.style,
+        "identity_style": sheet.identity_style,
+    }
+
+    if sheet.style == "grid":
+        bubbles, labels, option_headers, grid = _grid_answer_sheet(
+            sheet=sheet,
+            left=left,
+            right=right,
+            top=top,
+            bottom=bottom,
+            question_count=question_count,
+            max_options=max_options,
+        )
+        common.update(
+            bubbles=bubbles,
+            labels=labels,
+            option_headers=option_headers,
+            grid=grid,
+        )
+        return common
 
     rows = ceil(question_count / sheet.columns)
     available_height = bottom - top
-    # Spread rows a little, but keep the answer sheet compact enough to scan.
     row_gap = min(18.0, max(sheet.row_gap_mm, available_height / max(rows, 1)))
     if row_gap * rows > available_height:
         row_gap = available_height / max(rows, 1)
@@ -292,13 +528,11 @@ def answer_sheet_geometry(
             f"{available_height:.1f} mm is available; "
             "increase columns or use a larger page"
         )
+
     col_width = (right - left) / sheet.columns
     label_width = 5.0 + len(str(question_count)) * 1.6
     option_space = col_width - label_width - 2.0
-    bubble_gap = min(
-        18.0,
-        max(4.5, (option_space - 2 * r) / max(max_options - 1, 1)),
-    )
+    bubble_gap = min(18.0, max(4.5, (option_space - 2 * r) / max(max_options - 1, 1)))
     option_span = (max_options - 1) * bubble_gap + 2 * r
     if option_span > option_space:
         raise LayoutError(
@@ -326,32 +560,18 @@ def answer_sheet_geometry(
                     "x_mm": _r(x),
                     "y_mm": _r(y),
                     "radius_mm": r,
-                    "label": OPTION_LABELS[option] if option < len(OPTION_LABELS) else str(option + 1),
+                    "label": OPTION_LABELS[option]
+                    if option < len(OPTION_LABELS)
+                    else str(option + 1),
                 }
             )
 
-    qr_size = 18.0
-    qr = {
-        "x_mm": _r(right - qr_size),
-        "y_mm": _r(m + s + 3.0),
-        "size_mm": qr_size,
-    }
-    header = {
-        "x_mm": _r(left),
-        "y_mm": _r(m + s + 3.0),
-        "width_mm": _r(right - left),
-        "height_mm": header_h,
-    }
-
-    return {
-        "page_mm": {"width": _r(page_w), "height": _r(page_h)},
-        "markers": markers,
-        "bubbles": bubbles,
-        "labels": labels,
-        "identity": identity,
-        "qr": qr,
-        "header": header,
-        "grid": {
+    common.update(
+        bubbles=bubbles,
+        labels=labels,
+        option_headers=[],
+        grid={
+            "style": "columns",
             "left_mm": _r(left),
             "right_mm": _r(right),
             "top_mm": _r(top),
@@ -361,4 +581,5 @@ def answer_sheet_geometry(
             "row_gap_mm": _r(row_gap),
             "bubble_gap_mm": _r(bubble_gap),
         },
-    }
+    )
+    return common

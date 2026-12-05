@@ -20,6 +20,20 @@ MARKER_IDS = (0, 1, 2, 3)
 DEFAULT_PX_PER_MM = 8.0
 FILL_THRESHOLD = 0.32
 AMBIGUOUS_THRESHOLD = 0.16
+CANCEL_THRESHOLD = 0.12
+
+SEGMENT_DIGITS = {
+    frozenset("abcdef"): "0",
+    frozenset("bc"): "1",
+    frozenset("abdeg"): "2",
+    frozenset("abcdg"): "3",
+    frozenset("bcfg"): "4",
+    frozenset("acdfg"): "5",
+    frozenset("acdefg"): "6",
+    frozenset("abc"): "7",
+    frozenset("abcdefg"): "8",
+    frozenset("abcdfg"): "9",
+}
 
 
 class OmrError(RuntimeError):
@@ -33,6 +47,8 @@ class BubbleReading:
     fill: float
     filled: bool
     ambiguous: bool = False
+    cancelled: bool = False
+    cancel_fill: float = 0.0
 
 
 @dataclass
@@ -139,12 +155,66 @@ def _bubble_fill(binary: np.ndarray, x: float, y: float, radius: float) -> float
     return float(cv2.countNonZero(cv2.bitwise_and(binary, mask))) / total
 
 
+def _ring_fill(binary: np.ndarray, x: float, y: float, inner: float, outer: float) -> float:
+    mask = np.zeros(binary.shape, dtype=np.uint8)
+    center = (int(round(x)), int(round(y)))
+    cv2.circle(mask, center, max(1, int(round(outer))), 255, -1)
+    cv2.circle(mask, center, max(0, int(round(inner))), 0, -1)
+    total = int(cv2.countNonZero(mask))
+    if total == 0:
+        return 0.0
+    return float(cv2.countNonZero(cv2.bitwise_and(binary, mask))) / total
+
+
+def _rect_fill(binary: np.ndarray, x: float, y: float, width: float, height: float) -> float:
+    left = max(0, int(round(x - width / 2)))
+    top = max(0, int(round(y - height / 2)))
+    right = min(binary.shape[1], int(round(x + width / 2)))
+    bottom = min(binary.shape[0], int(round(y + height / 2)))
+    if right <= left or bottom <= top:
+        return 0.0
+    area = binary[top:bottom, left:right]
+    return float(np.count_nonzero(area)) / max(1, area.size)
+
+
+def _read_segments(binary: np.ndarray, field: dict[str, Any], px_per_mm: float) -> str | None:
+    result: list[str] = []
+    found_any = False
+    for position in range(int(field.get("digits", 0) or 0)):
+        on: set[str] = set()
+        for segment in field.get("segments", []):
+            if int(segment.get("position", -1)) != position:
+                continue
+            fill = _rect_fill(
+                binary,
+                segment["x_mm"] * px_per_mm + 8,
+                segment["y_mm"] * px_per_mm + 8,
+                segment["width_mm"] * px_per_mm * 0.65,
+                segment["height_mm"] * px_per_mm * 0.65,
+            )
+            if fill >= FILL_THRESHOLD:
+                on.add(str(segment["segment"]))
+        if not on:
+            result.append("")
+            continue
+        found_any = True
+        digit = SEGMENT_DIGITS.get(frozenset(on))
+        if digit is None:
+            return None
+        result.append(digit)
+    if not found_any:
+        return None
+    return "".join(result).strip() or None
+
+
 def _read_digits(
     binary: np.ndarray, field: dict[str, Any], px_per_mm: float
 ) -> str | None:
     digits = int(field.get("digits", 0) or 0)
     if digits <= 0:
         return None
+    if field.get("segments"):
+        return _read_segments(binary, field, px_per_mm)
     result: list[str] = []
     for position in range(digits):
         best_digit = ""
@@ -205,15 +275,28 @@ def read_page(
     _thr, binary = cv2.threshold(
         warped, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
     )
+    cancel_circles = bool(geometry.get("cancel_circles", False))
     bubbles: list[BubbleReading] = []
     by_question: dict[int, list[int]] = {}
     for bubble in geometry["bubbles"]:
         x = (bubble["x_mm"] * px_per_mm) + 8
         y = (bubble["y_mm"] * px_per_mm) + 8
-        radius = bubble["radius_mm"] * px_per_mm * 0.72
+        radius_mm = bubble["radius_mm"]
+        radius = radius_mm * px_per_mm * 0.72
         fill = _bubble_fill(binary, x, y, radius)
         filled = fill >= fill_threshold
         ambiguous = (not filled) and fill >= AMBIGUOUS_THRESHOLD
+        cancel_fill = 0.0
+        cancelled = False
+        if filled and cancel_circles:
+            cancel_fill = _ring_fill(
+                binary,
+                x,
+                y,
+                radius_mm * px_per_mm * 1.35,
+                radius_mm * px_per_mm * 2.15,
+            )
+            cancelled = cancel_fill >= CANCEL_THRESHOLD
         bubbles.append(
             BubbleReading(
                 question=int(bubble["question"]),
@@ -221,9 +304,11 @@ def read_page(
                 fill=round(fill, 3),
                 filled=filled,
                 ambiguous=ambiguous,
+                cancelled=cancelled,
+                cancel_fill=round(cancel_fill, 3),
             )
         )
-        if filled:
+        if filled and not cancelled:
             by_question.setdefault(int(bubble["question"]), []).append(int(bubble["option"]))
 
     identity = geometry.get("identity") or {}

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "page": {
     "size": "a4",
     "orientation": "portrait",
@@ -8,8 +8,9 @@
   "theme": {
     "font": "Liberation Sans",
     "font_size_pt": 10,
-    "accent": "#0f766e",
-    "show_borders": true
+    "accent": "#111111",
+    "show_borders": true,
+    "image_grayscale": true
   },
   "blocks": [
     {
@@ -33,7 +34,7 @@
     {
       "type": "instructions",
       "title": "Zasady",
-      "text": "Jedna odpowiedź może być wielokrotna. Zamaluj wszystkie poprawne pola. Brak odpowiedzi nie daje punktów."
+      "text": "Jedna odpowiedź może być wielokrotna. Zamaluj wszystkie poprawne pola. Brak odpowiedzi nie daje punktów. Aby anulować zaznaczenie, otocz zamalowane pole kółkiem."
     },
     {
       "type": "questions",

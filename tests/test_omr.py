@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
+import pypdfium2 as pdfium
 import segno
 
-from simpletestsuite.services.omr import read_page
-from simpletestsuite.typst.layout import answer_sheet_geometry, default_layout
+from simpletestsuite.services.omr import SEGMENT_DIGITS, read_page
+from simpletestsuite.typst.layout import AnswerSheetBlock, answer_sheet_geometry, default_layout
+from simpletestsuite.typst.render import render_layout_preview
 
 PX_PER_MM = 8.0
 
@@ -89,3 +91,66 @@ def test_read_page_reports_missing_markers(tmp_path):
     assert result.status == "error"
     assert result.markers_found == 0
     assert "narożn" in result.message
+
+
+def test_grid_sheet_segment_identity_and_cancelled_answer(tmp_path):
+    layout = default_layout()
+    layout.blocks = [
+        AnswerSheetBlock(
+            style="grid",
+            identity_style="segments",
+            student_id_digits=3,
+            group_digits=2,
+            show_name=False,
+        )
+        if block.type == "answer_sheet"
+        else block
+        for block in layout.blocks
+    ]
+    pdf = render_layout_preview(layout, tmp_path, question_count=10, max_options=4)
+    document = pdfium.PdfDocument(str(pdf))
+    page = document[len(document) - 1]
+    dpi = 200
+    px = dpi / 25.4
+    rgb = np.array(page.render(scale=dpi / 72).to_pil().convert("RGB"))
+    image = np.ascontiguousarray(rgb[:, :, ::-1])
+    geometry = answer_sheet_geometry(layout, 10, 4)
+
+    marked = {0: [0], 1: [2], 2: [3], 3: [1]}
+    cancelled = {(2, 3)}
+    for bubble in geometry["bubbles"]:
+        if bubble["option"] not in marked.get(bubble["question"], []):
+            continue
+        x = int(bubble["x_mm"] * px)
+        y = int(bubble["y_mm"] * px)
+        r = int(bubble["radius_mm"] * px * 0.8)
+        cv2.rectangle(image, (x - r, y - r), (x + r, y + r), (0, 0, 0), -1)
+        if (bubble["question"], bubble["option"]) in cancelled:
+            cv2.circle(image, (x, y), int(bubble["radius_mm"] * px * 1.65), (0, 0, 0), 2)
+
+    inverse = {digit: segments for segments, digit in SEGMENT_DIGITS.items()}
+    for field_name, value in (("student_id", "123"), ("group", "45")):
+        field = geometry["identity"][field_name]
+        for position, digit in enumerate(value):
+            on = inverse[digit]
+            for segment in field["segments"]:
+                if int(segment["position"]) != position or segment["segment"] not in on:
+                    continue
+                x = int(segment["x_mm"] * px)
+                y = int(segment["y_mm"] * px)
+                w = int(segment["width_mm"] * px)
+                h = int(segment["height_mm"] * px)
+                cv2.rectangle(image, (x - w // 2, y - h // 2), (x + w // 2, y + h // 2), (0, 0, 0), -1)
+
+    result = read_page(image, geometry, px_per_mm=px)
+    assert result.status == "ok"
+    assert result.copy_code == "PREVIEW-0001"
+    assert result.student_id == "123"
+    assert result.group_number == "45"
+    assert result.answers["1"] == [0]
+    assert result.answers["2"] == [2]
+    assert result.answers["3"] == []
+    assert result.answers["4"] == [1]
+    cancelled_bubbles = [bubble for bubble in result.bubbles if bubble.cancelled]
+    assert len(cancelled_bubbles) == 1
+    assert (cancelled_bubbles[0].question, cancelled_bubbles[0].option) == (2, 3)

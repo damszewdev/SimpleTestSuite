@@ -71,6 +71,9 @@ def layout_from_form(form) -> Layout:
             spacing_mm=float(form.get("spacing_mm", 4) or 4),
         ),
         AnswerSheetBlock(
+            style=str(form.get("answer_style", "columns")),
+            identity_style=str(form.get("identity_style", "bubbles")),
+            cancel_circles=_checked(form, "cancel_circles", True),
             columns=int(form.get("answer_columns", 3) or 3),
             bubble_radius_mm=float(form.get("bubble_radius_mm", 3.0) or 3.0),
             bubble_gap_mm=float(form.get("bubble_gap_mm", 10.8) or 10.8),
@@ -94,7 +97,8 @@ def layout_from_form(form) -> Layout:
         theme=ThemeCfg(
             font=str(form.get("font", "Libertinus Serif")),
             font_size_pt=float(form.get("font_size_pt", 10) or 10),
-            accent=str(form.get("accent", "#1f4e79")),
+            accent=str(form.get("accent", "#111111")),
+            image_grayscale=_checked(form, "theme_image_grayscale", True),
         ),
         blocks=blocks,
     )
@@ -114,6 +118,7 @@ def _layout_values(layout: Layout) -> dict:
         "font": layout.theme.font,
         "font_size_pt": layout.theme.font_size_pt,
         "accent": layout.theme.accent,
+        "theme_image_grayscale": layout.theme.image_grayscale,
         "header_title": getattr(header, "title", "{exam_title}"),
         "header_subtitle": getattr(header, "subtitle", ""),
         "header_align": getattr(header, "align", "center"),
@@ -127,6 +132,9 @@ def _layout_values(layout: Layout) -> dict:
         "show_points": getattr(questions, "show_points", True),
         "show_option_letters": getattr(questions, "show_option_letters", True),
         "spacing_mm": getattr(questions, "spacing_mm", 4),
+        "answer_style": getattr(sheet, "style", "columns"),
+        "identity_style": getattr(sheet, "identity_style", "bubbles"),
+        "cancel_circles": getattr(sheet, "cancel_circles", True),
         "answer_columns": getattr(sheet, "columns", 4),
         "bubble_radius_mm": getattr(sheet, "bubble_radius_mm", 3.0),
         "bubble_gap_mm": getattr(sheet, "bubble_gap_mm", 10.8),
