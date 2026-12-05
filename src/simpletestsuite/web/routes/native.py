@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import tempfile
 from datetime import date
 from pathlib import Path
 from uuid import uuid4
@@ -51,6 +52,8 @@ from ...services.sessions import (
 )
 from ...services.sync import run_sync
 from ...services.sync_crypto import SyncCryptoError
+from ...typst.layout import parse_layout
+from ...typst.render import render_layout_preview, render_preview_png
 from ...services.students import (
     create_student,
     delete_student,
@@ -632,6 +635,31 @@ def session_delete(session_id: int, db: Session = Depends(get_db)):
 @router.get("/templates")
 def templates(db: Session = Depends(get_db)):
     return {"templates": [_template(item) for item in list_templates(db)]}
+
+
+@router.post("/templates/preview")
+async def template_preview(request: Request):
+    payload = await request.json()
+    target = str(payload.get("target", "test"))
+    override = str(payload.get("typst_override") or "").strip() or None
+    try:
+        layout = parse_layout(payload.get("layout") or {})
+        with tempfile.TemporaryDirectory(prefix="sts-preview-") as raw:
+            pdf = render_layout_preview(
+                layout,
+                Path(raw),
+                question_count=8,
+                max_options=4,
+                typst_override=override,
+            )
+            import pypdfium2 as pdfium
+
+            document = pdfium.PdfDocument(str(pdf))
+            page = 0 if target != "answer" else len(document) - 1
+            png = render_preview_png(pdf, page=page, dpi=140)
+    except (ValueError, TypeError, RuntimeError) as exc:
+        return _fail(friendly_error(exc))
+    return Response(png, media_type="image/png")
 
 
 @router.get("/templates/{template_id}")

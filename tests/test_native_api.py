@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 from fastapi.testclient import TestClient
 
 from simpletestsuite.config import Settings
+from simpletestsuite.typst.layout import default_layout
 from simpletestsuite.web.app import create_app
 
 
@@ -275,6 +274,71 @@ def test_question_preview_and_image(client):
     image = client.get(f"/api/native/questions/{created['id']}/image")
     assert image.status_code == 200
     assert image.content.startswith(b"\x89PNG")
+
+
+def test_exam_pdf_embeds_question_image(client):
+    import io
+
+    import numpy as np
+    import pypdfium2 as pdfium
+    from PIL import Image
+
+    created = client.post(
+        "/api/native/questions",
+        json={
+            "text": "Pytanie z czerwonym zdjęciem",
+            "answers": [
+                {"text": "A", "is_correct": True},
+                {"text": "B", "is_correct": False},
+            ],
+        },
+    ).json()
+    buffer = io.BytesIO()
+    Image.new("RGB", (240, 80), (220, 20, 20)).save(buffer, "PNG")
+    upload = client.post(
+        f"/api/native/questions/{created['id']}/image",
+        files={"file": ("red.png", buffer.getvalue(), "image/png")},
+    )
+    assert upload.status_code == 200
+
+    exam = client.post(
+        "/api/native/exams",
+        json={"title": "Test ze zdjęciem", "question_ids": [created["id"]]},
+    ).json()
+    session = client.post(
+        "/api/native/sessions",
+        json={
+            "exam_id": exam["id"],
+            "name": "Zdjęcie",
+            "date": "2026-12-05",
+            "anonymous_count": 1,
+        },
+    ).json()
+    built = client.post(f"/api/native/sessions/{session['id']}/build").json()
+    assert built["ok"] is True
+
+    document = pdfium.PdfDocument(built["pdf"])
+    image = np.array(document[0].render(scale=2.0).to_pil().convert("RGB"))
+    red = (image[:, :, 0] > 180) & (image[:, :, 1] < 90) & (image[:, :, 2] < 90)
+    assert red.sum() > 1000
+
+
+def test_template_preview_uses_current_layout(client):
+    layout = default_layout().model_dump()
+    preview = client.post(
+        "/api/native/templates/preview",
+        json={"layout": layout, "target": "test"},
+    )
+    assert preview.status_code == 200
+    assert preview.headers["content-type"].startswith("image/png")
+    assert preview.content.startswith(b"\x89PNG")
+
+    answer = client.post(
+        "/api/native/templates/preview",
+        json={"layout": layout, "target": "answer"},
+    )
+    assert answer.status_code == 200
+    assert answer.content.startswith(b"\x89PNG")
 
 
 def test_import_and_export(client):

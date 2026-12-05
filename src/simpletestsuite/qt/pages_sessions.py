@@ -28,12 +28,27 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QButtonGroup,
     QStackedWidget,
+    QTabWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from .widgets import Card, FormDialog, Page, error, fill_table, open_local, plural, save_bytes, selected_id, table_with_stretch
+from .widgets import (
+    Card,
+    FlowLayout,
+    FormDialog,
+    Page,
+    ZoomPreview,
+    error,
+    fill_table,
+    open_local,
+    plural,
+    save_bytes,
+    selected_id,
+    short_group,
+    table_with_stretch,
+)
 
 
 class SessionDialog(FormDialog):
@@ -49,7 +64,7 @@ class SessionDialog(FormDialog):
         self.group.setEditable(True)
         self.group.addItem("Wszyscy aktywni", "")
         for value in (page.main.bootstrap or {}).get("groups", []):
-            self.group.addItem(value, value)
+            self.group.addItem(short_group(value), value)
         self.date = QDateEdit(QDate.currentDate())
         self.date.setCalendarPopup(True)
         self.anonymous = QSpinBox()
@@ -111,8 +126,11 @@ class SessionDialog(FormDialog):
         if not self.name.text().strip():
             error(self, "Nazwa sprawdzianu jest wymagana.")
             return
-        group = self.group.currentText().strip()
-        if group == "Wszyscy aktywni":
+        group = self.group.currentData()
+        if group is None:
+            group = self.group.currentText().strip()
+        group = str(group or "").strip()
+        if group in {"Wszyscy aktywni", "Wszyscy aktywni "}:
             group = ""
         payload = {
             "exam_id": self.exam.currentData(),
@@ -161,8 +179,7 @@ class SessionsPage(QWidget):
 
         self.detail_page = Page("Sprawdzian", "")
         self.detail_page.add_action("Wróć", self.show_list)
-        detail_actions = QHBoxLayout()
-        detail_actions.setSpacing(6)
+        detail_actions = FlowLayout(spacing=6)
         for label, callback, primary in (
             ("Zbuduj PDF", lambda: self.action("build"), True),
             ("Zapisz PDF", self.save_pdf, False),
@@ -180,7 +197,6 @@ class SessionsPage(QWidget):
                 button.setProperty("primary", True)
             button.clicked.connect(callback)
             detail_actions.addWidget(button)
-        detail_actions.addStretch(1)
         self.detail_page.body.addLayout(detail_actions)
         self.stats = QHBoxLayout()
         self.stats.setSpacing(12)
@@ -216,7 +232,7 @@ class SessionsPage(QWidget):
                 item.get("name"),
                 item.get("exam") or "—",
                 item.get("date"),
-                item.get("group") or "wszyscy",
+                short_group(item.get("group") or "") or "wszyscy",
                 {
                     "draft": "szkic",
                     "ready": "gotowy",
@@ -289,7 +305,10 @@ class SessionsPage(QWidget):
             return
         self.detail = detail
         self.detail_page.title.setText(detail.get("name") or "Sprawdzian")
-        subtitle = f"{detail.get('exam') or ''} · {detail.get('date')} · {detail.get('group') or 'wszyscy'}"
+        subtitle = (
+            f"{detail.get('exam') or ''} · {detail.get('date')} · "
+            f"{short_group(detail.get('group') or '') or 'wszyscy'}"
+        )
         if detail.get("instructor"):
             subtitle = f"{detail['instructor']} · {subtitle}"
         self.detail_page.subtitle.setText(subtitle)
@@ -577,7 +596,10 @@ class TemplateDialog(QDialog):
         self.page = page
         self.source = source
         self.setWindowTitle("Edytuj szablon")
-        self.resize(1240, 820)
+        from PySide6.QtGui import QGuiApplication
+
+        available = QGuiApplication.primaryScreen().availableGeometry()
+        self.resize(min(1460, available.width() - 80), min(920, available.height() - 80))
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 14, 16, 14)
         root.setSpacing(10)
@@ -608,23 +630,18 @@ class TemplateDialog(QDialog):
         right = QWidget()
         right_column = QVBoxLayout(right)
         right_column.setContentsMargins(0, 0, 0, 0)
-        previews = QHBoxLayout()
-        self.preview_test = QLabel("Podgląd strony testu…")
-        self.preview_test.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview_test.setObjectName("preview")
-        self.preview_test.setMinimumSize(320, 600)
-        self.preview_answer = QLabel("Podgląd arkusza odpowiedzi…")
-        self.preview_answer.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview_answer.setObjectName("preview")
-        self.preview_answer.setMinimumSize(320, 600)
-        previews.addWidget(self.preview_test, 1)
-        previews.addWidget(self.preview_answer, 1)
         right_column.addWidget(QLabel("Podgląd Typst"))
-        right_column.addLayout(previews, 1)
+        self.preview_tabs = QTabWidget()
+        self.preview_test = ZoomPreview(fit_width=True)
+        self.preview_answer = ZoomPreview(fit_width=True)
+        self.preview_tabs.addTab(self.preview_test, "Strona testu")
+        self.preview_tabs.addTab(self.preview_answer, "Karta odpowiedzi")
+        self.preview_tabs.currentChanged.connect(lambda _: self.load_preview())
+        right_column.addWidget(self.preview_tabs, 1)
         refresh = QPushButton("Odśwież podgląd")
         refresh.clicked.connect(self.load_preview)
         right_column.addWidget(refresh)
-        split.addWidget(right, 6)
+        split.addWidget(right, 7)
         root.addLayout(split, 1)
         buttons = QHBoxLayout()
         buttons.addStretch(1)
@@ -636,44 +653,50 @@ class TemplateDialog(QDialog):
         buttons.addWidget(cancel)
         buttons.addWidget(save)
         root.addLayout(buttons)
-        QTimer.singleShot(100, self.load_preview)
+        self._preview_generation = 0
+        self.preview_timer = QTimer(self)
+        self.preview_timer.setSingleShot(True)
+        self.preview_timer.timeout.connect(self.load_preview)
+        self.layout.textChanged.connect(lambda: self.preview_timer.start(700))
+        self.override.textChanged.connect(lambda: self.preview_timer.start(700))
+        QTimer.singleShot(250, self.load_preview)
 
     def load_preview(self) -> None:
         if self.source is None:
             return
-        template_id = self.source["id"]
+        try:
+            layout = json.loads(self.layout.toPlainText())
+        except ValueError as exc:
+            message = f"Layout JSON jest niepoprawny: {exc}"
+            self.preview_test.set_message(message)
+            self.preview_answer.set_message(message)
+            return
+        override = self.override.toPlainText().strip() or None
+        self._preview_generation += 1
+        generation = self._preview_generation
 
         def work():
             return (
-                self.page.main.api.image(
-                    f"/templates/{template_id}/preview.png", {"target": "test", "v": 1}
+                self.page.main.api.post_bytes(
+                    "/api/native/templates/preview",
+                    {"layout": layout, "typst_override": override, "target": "test"},
                 ),
-                self.page.main.api.image(
-                    f"/templates/{template_id}/preview.png", {"target": "answer", "v": 1}
+                self.page.main.api.post_bytes(
+                    "/api/native/templates/preview",
+                    {"layout": layout, "typst_override": override, "target": "answer"},
                 ),
             )
 
-        def show(label: QLabel, data: bytes) -> None:
-            from PySide6.QtGui import QPixmap
-
-            pixmap = QPixmap()
-            if pixmap.loadFromData(data):
-                label.setPixmap(
-                    pixmap.scaled(
-                        label.size(),
-                        Qt.AspectRatioMode.KeepAspectRatio,
-                        Qt.TransformationMode.SmoothTransformation,
-                    )
-                )
-            else:
-                label.setText("Nie można wczytać podglądu.")
-
         def done(payload) -> None:
-            show(self.preview_test, payload[0])
-            show(self.preview_answer, payload[1])
+            if generation != self._preview_generation:
+                return
+            self.preview_test.set_image(payload[0])
+            self.preview_answer.set_image(payload[1])
 
         def failed(message: str) -> None:
-            self.preview_test.setText(message)
+            if generation == self._preview_generation:
+                self.preview_test.set_message(message)
+                self.preview_answer.set_message(message)
 
         self.page.main.tasks.run(work, done, failed)
 

@@ -6,10 +6,11 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QStandardPaths, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QFont, QGuiApplication
+from PySide6.QtCore import QPoint, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QFont, QGuiApplication, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QAbstractScrollArea,
     QDialog,
     QCheckBox,
     QComboBox,
@@ -20,6 +21,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLayout,
+    QLayoutItem,
     QLineEdit,
     QMessageBox,
     QPlainTextEdit,
@@ -32,6 +35,28 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+
+GROUP_LABELS = {
+    "wykładowa": "wyk",
+    "wykład": "wyk",
+    "ćwiczeniowa": "ćw",
+    "ćwiczenia": "ćw",
+    "kliniczna": "ćwpk",
+    "klinika": "ćwpk",
+    "ćwiczeniowa praktyczna": "ćwpk",
+    "praktyczna": "ćwpk",
+}
+
+
+def short_group(value: str) -> str:
+    """Return the compact display form of a group hierarchy."""
+
+    return " / ".join(
+        GROUP_LABELS.get(part.strip().lower(), part.strip())
+        for part in value.split(" / ")
+        if part.strip()
+    )
 
 
 def plural(count: int, one: str, few: str, many: str) -> str:
@@ -101,6 +126,12 @@ def table(headers: list[str], stretch: int | None = None) -> QTableWidget:
     widget.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     widget.setAlternatingRowColors(True)
     widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+    widget.setMinimumSize(1, 1)
+    widget.setWordWrap(False)
+    widget.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored)
+    widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+    widget.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+    widget.horizontalHeader().setMinimumSectionSize(36)
     widget.setSortingEnabled(True)
     widget.horizontalHeader().setStretchLastSection(True)
     if stretch is not None:
@@ -111,6 +142,7 @@ def table(headers: list[str], stretch: int | None = None) -> QTableWidget:
 def configure_table(widget: QTableWidget, stretch: int) -> None:
     """Keep one column flexible and let the other columns size to content."""
 
+    widget.setProperty("stretch_column", stretch)
     header = widget.horizontalHeader()
     for column in range(widget.columnCount()):
         header.setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
@@ -142,7 +174,14 @@ def fill_table(
     if ids is not None:
         ids.clear()
         ids.extend(row.get("id") for row in rows)
-    widget.resizeColumnsToContents()
+    stretch = widget.property("stretch_column")
+    for column in range(widget.columnCount()):
+        if stretch is not None and column == int(stretch):
+            continue
+        widget.resizeColumnToContents(column)
+        width = widget.horizontalHeader().sectionSize(column)
+        if width > 320:
+            widget.setColumnWidth(column, 320)
     widget.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
     widget.setSortingEnabled(True)
 
@@ -161,6 +200,186 @@ def error(parent: QWidget, message: str, title: str = "Nie udało się") -> None
 
 def info(parent: QWidget, message: str, title: str = "Gotowe") -> None:
     QMessageBox.information(parent, title, message)
+
+
+class FlowLayout(QLayout):
+    """A compact layout that wraps buttons instead of forcing a huge min width."""
+
+    def __init__(self, parent: QWidget | None = None, spacing: int = 6):
+        super().__init__(parent)
+        self._items: list[QLayoutItem] = []
+        self.setSpacing(spacing)
+
+    def addItem(self, item: QLayoutItem) -> None:  # noqa: N802
+        self._items.append(item)
+
+    def addWidget(self, widget: QWidget) -> None:  # noqa: N802
+        super().addWidget(widget)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, index: int) -> QLayoutItem | None:  # noqa: N802
+        return self._items[index] if 0 <= index < len(self._items) else None
+
+    def takeAt(self, index: int) -> QLayoutItem | None:  # noqa: N802
+        return self._items.pop(index) if 0 <= index < len(self._items) else None
+
+    def expandingDirections(self) -> Qt.Orientation:  # noqa: N802
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        return self._do_layout(QRect(0, 0, width, 0), test_only=True)
+
+    def setGeometry(self, rect: QRect) -> None:  # noqa: N802
+        super().setGeometry(rect)
+        self._do_layout(rect, test_only=False)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return self.minimumSize()
+
+    def minimumSize(self) -> QSize:  # noqa: N802
+        size = QSize()
+        for item in self._items:
+            size = size.expandedTo(item.minimumSize())
+        margins = self.contentsMargins()
+        return size + QSize(margins.left() + margins.right(), margins.top() + margins.bottom())
+
+    def _do_layout(self, rect: QRect, *, test_only: bool) -> int:
+        margins = self.contentsMargins()
+        area = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom())
+        x = area.x()
+        y = area.y()
+        line_height = 0
+        spacing = self.spacing()
+        for item in self._items:
+            hint = item.sizeHint()
+            if x + hint.width() > area.right() and line_height > 0:
+                x = area.x()
+                y += line_height + spacing
+                line_height = 0
+            if not test_only:
+                item.setGeometry(QRect(QPoint(x, y), hint))
+            x += hint.width() + spacing
+            line_height = max(line_height, hint.height())
+        return y + line_height - rect.y() + margins.bottom()
+
+
+class ZoomPreview(QWidget):
+    """A scrollable PDF preview with fit-to-width and zoom controls."""
+
+    def __init__(self, parent: QWidget | None = None, *, fit_width: bool = True):
+        super().__init__(parent)
+        self._pixmap = QPixmap()
+        self._fit = True
+        self._fit_width = fit_width
+        self._zoom = 1.0
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(5)
+        controls = QHBoxLayout()
+        controls.setSpacing(5)
+        self.zoom_label = QLabel("Dopasuj")
+        self.zoom_label.setObjectName("muted")
+        minus = QPushButton("−")
+        minus.setFixedWidth(32)
+        minus.clicked.connect(lambda: self.zoom_by(1 / 1.2))
+        plus = QPushButton("+")
+        plus.setFixedWidth(32)
+        plus.clicked.connect(lambda: self.zoom_by(1.2))
+        fit = QPushButton("Dopasuj")
+        fit.clicked.connect(self.fit)
+        actual = QPushButton("100%")
+        actual.clicked.connect(lambda: self.set_zoom(1.0))
+        controls.addWidget(minus)
+        controls.addWidget(plus)
+        controls.addWidget(fit)
+        controls.addWidget(actual)
+        controls.addWidget(self.zoom_label)
+        controls.addStretch(1)
+        layout.addLayout(controls)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(False)
+        self.scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.label = QLabel("Podgląd…")
+        self.label.setObjectName("preview")
+        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.label.setMinimumSize(1, 1)
+        self.scroll.setWidget(self.label)
+        layout.addWidget(self.scroll, 1)
+        self.setMinimumSize(260, 320)
+
+    def set_image(self, data: bytes) -> None:
+        pixmap = QPixmap()
+        if pixmap.loadFromData(data):
+            self._pixmap = pixmap
+            self._fit = True
+            self._render()
+        else:
+            self.set_message("Nie można wczytać podglądu.")
+
+    def set_message(self, text: str) -> None:
+        self._pixmap = QPixmap()
+        self.label.clear()
+        self.label.setText(text)
+        self.label.resize(self.scroll.viewport().size())
+        self.zoom_label.setText("—")
+
+    def fit(self) -> None:
+        self._fit = True
+        self._render()
+
+    def set_zoom(self, zoom: float) -> None:
+        self._fit = False
+        self._zoom = max(0.1, min(5.0, zoom))
+        self._render()
+
+    def zoom_by(self, factor: float) -> None:
+        current = self._current_scale()
+        self.set_zoom(current * factor)
+
+    def _current_scale(self) -> float:
+        if self._pixmap.isNull():
+            return 1.0
+        viewport = self.scroll.viewport().size()
+        if self._fit:
+            if self._fit_width:
+                return max(0.05, viewport.width() / self._pixmap.width())
+            return max(
+                0.05,
+                min(
+                    viewport.width() / self._pixmap.width(),
+                    viewport.height() / self._pixmap.height(),
+                ),
+            )
+        return self._zoom
+
+    def _render(self) -> None:
+        if self._pixmap.isNull():
+            return
+        scale = self._current_scale()
+        size = QSize(
+            max(1, int(self._pixmap.width() * scale)),
+            max(1, int(self._pixmap.height() * scale)),
+        )
+        self.label.setPixmap(
+            self._pixmap.scaled(
+                size,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
+        self.label.resize(size)
+        self.zoom_label.setText(f"{int(round(scale * 100))}%")
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        if self._fit:
+            QTimer.singleShot(0, self._render)
 
 
 class FormDialog(QDialog):
@@ -203,6 +422,7 @@ class FormDialog(QDialog):
         self._main_content = main_content
         self._dialog_width = width
         self._available = available
+        self._pinned: list[QWidget] = []
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
@@ -219,6 +439,8 @@ class FormDialog(QDialog):
         side = self.side.itemAt(0).widget() if self.side.count() else None
         if side is not None:
             hint = max(hint, side.sizeHint().height() + 90)
+        for widget in self._pinned:
+            hint += max(widget.minimumHeight(), widget.sizeHint().height()) + 10
         height = min(hint, 860, self._available.height() - 120)
         self.resize(self._dialog_width, max(360, height))
 
@@ -255,6 +477,12 @@ class FormDialog(QDialog):
     def add_side(self, widget: QWidget, width: int = 420) -> None:
         widget.setMinimumWidth(width)
         self.side.addWidget(widget, 1)
+
+    def add_pinned(self, widget: QWidget, stretch: int = 0) -> None:
+        """Place a widget below the scrollable form and above the buttons."""
+
+        self._pinned.append(widget)
+        self.root.insertWidget(self.root.count() - 1, widget, stretch)
 
     def title_label(self, text: str) -> QLabel:
         label = QLabel(text)

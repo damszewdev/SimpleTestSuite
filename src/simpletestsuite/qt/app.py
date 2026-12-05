@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QLibraryInfo, QLocale, QPointF, QSettings, QStandardPaths, Qt, QTimer, QTranslator
-from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -30,10 +30,35 @@ from .pages_sessions import SessionsPage, SettingsPage, SyncPage, TemplatesPage
 from .workers import Tasks
 from .widgets import error
 
+def _arrow_icon(direction: str) -> str:
+    """Visible spin-box / combo arrow generated for both themes."""
+
+    base = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation))
+    directory = base.parent / "simpletestsuite-icons"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"sts-arrow-{direction}.png"
+    if not path.exists():
+        pixmap = QPixmap(12, 12)
+        pixmap.fill(QColor(0, 0, 0, 0))
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#8a96a3"))
+        if direction == "up":
+            points = [QPointF(2.0, 8.2), QPointF(6.0, 3.4), QPointF(10.0, 8.2)]
+        else:
+            points = [QPointF(2.0, 3.8), QPointF(6.0, 8.6), QPointF(10.0, 3.8)]
+        painter.drawPolygon(points)
+        painter.end()
+        pixmap.save(str(path), "PNG")
+    return path.as_posix()
+
+
 def _check_icon() -> str:
     """A visible check mark for QSS-styled checkboxes, generated at run time."""
 
-    directory = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation))
+    base = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation))
+    directory = base.parent / "simpletestsuite-icons"
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "sts-check.png"
     if not path.exists():
@@ -79,7 +104,39 @@ QLineEdit:disabled, QPlainTextEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:d
 QDateEdit:disabled, QComboBox:disabled {
   color: #9aa7b4; background: #edf0f3; border-color: #d7dde4;
 }
-QComboBox::drop-down { border: none; width: 20px; }
+QComboBox::drop-down { border-left: 1px solid #d7dde4; width: 24px; }
+QComboBox::down-arrow { image: url({{DOWN}}); width: 10px; height: 10px; }
+QSpinBox::up-button, QDoubleSpinBox::up-button, QDateEdit::up-button {
+  subcontrol-origin: border; subcontrol-position: top right; width: 22px;
+  border-left: 1px solid #d7dde4; border-top-right-radius: 7px; background: #f7f9fb;
+}
+QSpinBox::down-button, QDoubleSpinBox::down-button, QDateEdit::down-button {
+  subcontrol-origin: border; subcontrol-position: bottom right; width: 22px;
+  border-left: 1px solid #d7dde4; border-bottom-right-radius: 7px; background: #f7f9fb;
+}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QDateEdit::up-arrow {
+  image: url({{UP}}); width: 10px; height: 10px;
+}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QDateEdit::down-arrow {
+  image: url({{DOWN}}); width: 10px; height: 10px;
+}
+QDateEdit::drop-down { border-left: 1px solid #d7dde4; width: 24px; }
+QScrollBar:vertical { background: transparent; width: 12px; margin: 2px 2px 2px 1px; }
+QScrollBar::handle:vertical { background: #b7c2cd; min-height: 28px; border-radius: 5px; }
+QScrollBar::handle:vertical:hover { background: #8fa0b0; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+QScrollBar:horizontal { background: transparent; height: 12px; margin: 1px 2px 2px 2px; }
+QScrollBar::handle:horizontal { background: #b7c2cd; min-width: 28px; border-radius: 5px; }
+QScrollBar::handle:horizontal:hover { background: #8fa0b0; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; }
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
+QSlider::groove:horizontal { height: 5px; background: #d7dde4; border-radius: 3px; }
+QSlider::sub-page:horizontal { background: #1f5f8b; border-radius: 3px; }
+QSlider::handle:horizontal {
+  width: 16px; height: 16px; margin: -6px 0; border-radius: 8px;
+  background: #1f5f8b; border: 2px solid #ffffff;
+}
 QTableWidget { background: #ffffff; alternate-background-color: #f8fafb; border: 1px solid #e1e5ea; border-radius: 8px; gridline-color: #edf0f3; }
 QHeaderView::section { background: #f7f9fb; border: none; border-bottom: 1px solid #e1e5ea; padding: 7px; color: #68737f; font-weight: 600; }
 QTableWidget::item:selected { background: #dcebf7; color: #12212e; }
@@ -131,7 +188,39 @@ QDateEdit:disabled, QComboBox:disabled {
   color: #6b7683; background: #121820; border-color: #262d35;
 }
 QComboBox QAbstractItemView { background: #161b22; color: #e6edf3; selection-background-color: #1b2b3a; }
-QComboBox::drop-down { border: none; width: 20px; }
+QComboBox::drop-down { border-left: 1px solid #303841; width: 24px; }
+QComboBox::down-arrow { image: url({{DOWN}}); width: 10px; height: 10px; }
+QSpinBox::up-button, QDoubleSpinBox::up-button, QDateEdit::up-button {
+  subcontrol-origin: border; subcontrol-position: top right; width: 22px;
+  border-left: 1px solid #303841; border-top-right-radius: 7px; background: #18212b;
+}
+QSpinBox::down-button, QDoubleSpinBox::down-button, QDateEdit::down-button {
+  subcontrol-origin: border; subcontrol-position: bottom right; width: 22px;
+  border-left: 1px solid #303841; border-bottom-right-radius: 7px; background: #18212b;
+}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QDateEdit::up-arrow {
+  image: url({{UP}}); width: 10px; height: 10px;
+}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QDateEdit::down-arrow {
+  image: url({{DOWN}}); width: 10px; height: 10px;
+}
+QDateEdit::drop-down { border-left: 1px solid #303841; width: 24px; }
+QScrollBar:vertical { background: transparent; width: 12px; margin: 2px 2px 2px 1px; }
+QScrollBar::handle:vertical { background: #3c4855; min-height: 28px; border-radius: 5px; }
+QScrollBar::handle:vertical:hover { background: #5c6e80; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+QScrollBar:horizontal { background: transparent; height: 12px; margin: 1px 2px 2px 2px; }
+QScrollBar::handle:horizontal { background: #3c4855; min-width: 28px; border-radius: 5px; }
+QScrollBar::handle:horizontal:hover { background: #5c6e80; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; }
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
+QSlider::groove:horizontal { height: 5px; background: #303841; border-radius: 3px; }
+QSlider::sub-page:horizontal { background: #6ea8d8; border-radius: 3px; }
+QSlider::handle:horizontal {
+  width: 16px; height: 16px; margin: -6px 0; border-radius: 8px;
+  background: #6ea8d8; border: 2px solid #0d1117;
+}
 QTableWidget { background: #161b22; alternate-background-color: #121820; border: 1px solid #2a3038; border-radius: 8px; gridline-color: #232a32; color: #e6edf3; }
 QHeaderView::section { background: #1b222b; border: none; border-bottom: 1px solid #2a3038; padding: 7px; color: #9aa7b4; font-weight: 600; }
 QTableWidget::item:selected { background: #22384b; color: #e6edf3; }
@@ -171,7 +260,11 @@ class MainWindow(QMainWindow):
         self._busy = 0
 
         self.setWindowTitle(f"SimpleTestSuite {__version__}")
-        self.resize(1280, 900)
+        available = QGuiApplication.primaryScreen().availableGeometry()
+        self.resize(
+            min(1280, max(760, available.width() - 80)),
+            min(900, max(560, available.height() - 80)),
+        )
 
         root = QWidget()
         layout = QHBoxLayout(root)
@@ -312,7 +405,10 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         if app is not None:
             check = _check_icon()
-            app.setStyleSheet((DARK if self.dark else LIGHT).replace("{{CHECK}}", check))
+            up = _arrow_icon("up")
+            down = _arrow_icon("down")
+            style = (DARK if self.dark else LIGHT).replace("{{CHECK}}", check)
+            app.setStyleSheet(style.replace("{{UP}}", up).replace("{{DOWN}}", down))
         settings = self.pages.get("settings") if hasattr(self, "pages") else None
         if settings is not None:
             settings.dark.blockSignals(True)

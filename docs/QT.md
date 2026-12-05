@@ -64,19 +64,24 @@ it. It uses a temporary data directory.
 ## Workflow
 
 - **Pytania**: wyszukiwanie po treści, dział i temat, edycja z zaznaczaniem
-  poprawnych odpowiedzi, podgląd renderowania Typst w drugiej kolumnie oraz
-  dodawanie zdjęć do pytania (zdjęcie trafia też do PDF). Przycisk usunięcia
+  poprawnych odpowiedzi, podgląd renderowania Typst w drugiej kolumnie z
+  dopasowaniem do szerokości i zoomem oraz dodawanie zdjęć do pytania (zdjęcie
+  trafia też do PDF). Przycisk usunięcia
   odpowiedzi jest czerwony i pyta o potwierdzenie, jeśli pole jest wypełnione.
 - **Tabele**: kliknięcie nagłówka sortuje kolumnę; przy zmianie szerokości okna
-  jedna kolumna się rozciąga, pozostałe zachowują czytelny rozmiar.
+  jedna kolumna się rozciąga, pozostałe zachowują czytelny rozmiar. Tabele nie
+  wymuszają szerokości okna, a długie paski akcji zawijają się do nowych linii.
 - **Uczniowie**: wyszukiwanie i filtr grupy; pięć pól hierarchii
   (kierunek → rok → wykładowa → ćwiczeniowa → ćwiczeniowa praktyczna) oraz
-  picker istniejącej grupy. W tabeli grupy są skracane do `wyk`, `ćw`, `ćwpk`.
+  picker istniejącej grupy. W tabelach, filtrach, wyborze grupy i podglądach
+  grupy są skracane do `wyk`, `ćw`, `ćwpk` (w bazie zostaje pełna nazwa).
   Domyślna kolejność to grupa, nazwisko, imię.
 - **Zbiór pytań**: wybór wielu działów i tematów, tryb „którykolwiek/wszystkie”
   dla tematów, „Wybierz wszystkie”, losowanie i elastyczna kolumna treści.
   Osobny przycisk buduje **zbiór poprawkowy** z wybranego testu i procentu
   losowych pytań; taki zbiór jest wymagany przez poprawkę w sprawdzianach.
+- **Szablony**: podgląd testu i karty odpowiedzi w zakładkach, z zoomem i
+  odświeżaniem bieżącego (także niezapisanego) layoutu.
 - **Sprawdziany**: wybór testu i szablonu, uproszczony tryb arkuszy
   anonimowych, ręczna poprawa arkusza, poprawka dla uczniów poniżej progu.
   Nazwa domyślna to `Test poprawkowy - <oryginalny test>`, a poprawka korzysta

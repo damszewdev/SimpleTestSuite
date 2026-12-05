@@ -17,14 +17,26 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
-    QSizePolicy,
     QSpinBox,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from .widgets import Card, FormDialog, Page, confirm, error, fill_table, plural, save_bytes, selected_id, table, table_with_stretch
+from .widgets import (
+    Card,
+    FormDialog,
+    Page,
+    ZoomPreview,
+    confirm,
+    error,
+    fill_table,
+    plural,
+    save_bytes,
+    selected_id,
+    short_group,
+    table_with_stretch,
+)
 
 
 class DashboardPage(Page):
@@ -54,7 +66,7 @@ class DashboardPage(Page):
 
         recent = Card()
         recent.body.addWidget(self._heading("Ostatnie sprawdziany"))
-        self.recent = table(["Nazwa", "Test", "Data", "Zeskanowane", "Ocenione"])
+        self.recent = table_with_stretch(["Nazwa", "Test", "Data", "Zeskanowane", "Ocenione"], 0)
         self.recent.cellDoubleClicked.connect(lambda *_: self.main.open_session_from_table(self.recent))
         recent.body.addWidget(self.recent)
         self.body.addWidget(recent, 1)
@@ -212,14 +224,10 @@ class QuestionDialog(FormDialog):
         preview_button.clicked.connect(self.refresh_preview)
         header.addWidget(preview_button)
         panel_layout.addLayout(header)
-        self.preview = QLabel("Podgląd renderowania…")
-        self.preview.setObjectName("preview")
-        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview = ZoomPreview(fit_width=True)
         self.preview.setMinimumSize(390, 460)
-        self.preview.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         panel_layout.addWidget(self.preview, 1)
-        self.add_side(panel, 420)
-        self._preview_pixmap = None
+        self.add_side(panel, 460)
         self._preview_generation = 0
         self.preview_timer = QTimer(self)
         self.preview_timer.setSingleShot(True)
@@ -257,6 +265,7 @@ class QuestionDialog(FormDialog):
         self.image_name = Path(path).name
         self.image_label.setText(f"Zdjęcie: {self.image_name} (zostanie wgrane po zapisie)")
         self.show_image_bytes(self.image_bytes)
+        self.refresh_preview()
 
     def clear_image(self) -> None:
         if self.image_bytes is not None or self.image_path:
@@ -266,7 +275,7 @@ class QuestionDialog(FormDialog):
         self.image_name = ""
         self.image_path = None
         self.image_label.setText("Brak zdjęcia")
-        self.preview.setText("Podgląd renderowania…")
+        self.preview.set_message("Podgląd renderowania…")
         self.refresh_preview()
 
     def show_image_bytes(self, data: bytes) -> None:
@@ -314,35 +323,13 @@ class QuestionDialog(FormDialog):
         def done(data):
             if generation != self._preview_generation:
                 return
-            from PySide6.QtGui import QPixmap
-
-            pixmap = QPixmap()
-            if pixmap.loadFromData(data):
-                self._preview_pixmap = pixmap
-                self.scale_preview()
-            else:
-                self.preview.setText("Nie można wyrenderować podglądu.")
+            self.preview.set_image(data)
 
         def failed(message):
             if generation == self._preview_generation:
-                self.preview.setText(message)
+                self.preview.set_message(message)
 
         self.page.main.tasks.run(work, done, failed)
-
-    def scale_preview(self) -> None:
-        if self._preview_pixmap is None or self._preview_pixmap.isNull():
-            return
-        self.preview.setPixmap(
-            self._preview_pixmap.scaled(
-                self.preview.size(),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
-
-    def resizeEvent(self, event) -> None:  # noqa: N802
-        super().resizeEvent(event)
-        self.scale_preview()
 
     def add_layout(self, layout: QVBoxLayout) -> None:
         wrapper = QWidget()
@@ -548,20 +535,6 @@ class QuestionsPage(Page):
             self.main.notify(f"Zapisano {path}.")
 
 
-def short_group(value: str) -> str:
-    mapping = {
-        "wykładowa": "wyk",
-        "wykład": "wyk",
-        "ćwiczeniowa": "ćw",
-        "ćwiczenia": "ćw",
-        "kliniczna": "ćwpk",
-        "klinika": "ćwpk",
-        "ćwiczeniowa praktyczna": "ćwpk",
-        "praktyczna": "ćwpk",
-    }
-    return " / ".join(mapping.get(part.strip().lower(), part.strip()) for part in value.split(" / ") if part.strip())
-
-
 class StudentDialog(FormDialog):
     def __init__(self, page: "StudentsPage", source: dict | None):
         super().__init__(page, "Edytuj ucznia" if source else "Nowy uczeń", 600)
@@ -588,7 +561,7 @@ class StudentDialog(FormDialog):
         self.group_picker = QComboBox()
         self.group_picker.addItem("Wybierz istniejącą grupę…", "")
         for value in (page.main.bootstrap or {}).get("groups", []):
-            self.group_picker.addItem(value, value)
+            self.group_picker.addItem(short_group(value), value)
         self.group_picker.currentIndexChanged.connect(self._load_group)
         self.active = QCheckBox("Aktywny")
         self.active.setChecked(bool(source.get("active", True)) if source else True)
@@ -730,7 +703,7 @@ class StudentsPage(Page):
         self.group.clear()
         self.group.addItem("Wszystkie grupy", None)
         for value in (self.main.bootstrap or {}).get("groups", []):
-            self.group.addItem(value, value)
+            self.group.addItem(short_group(value), value)
         if selected:
             self.group.setCurrentIndex(max(0, self.group.findData(selected)))
         self.group.blockSignals(False)
@@ -931,13 +904,12 @@ class ExamDialog(FormDialog):
         random_widget.setLayout(random_row)
         self.add(random_widget)
 
-        self.question_table = table(["✓", "Treść", "Dział / punkty"])
-        self.question_table.setMinimumHeight(260)
+        self.question_table = table_with_stretch(["✓", "Treść", "Dział / punkty"], 1)
+        self.question_table.setMinimumHeight(240)
         self.question_table.setColumnWidth(0, 34)
-        self.question_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.question_table.setColumnWidth(2, 190)
         self.question_table.itemChanged.connect(lambda *_: self.update_count())
-        self.add(self.question_table)
+        self.add_pinned(self.question_table, 1)
 
         self.selected_ids: set[int] = set(source.get("question_ids") or []) if source else set()
         self.rebuild_questions()
@@ -970,6 +942,7 @@ class ExamDialog(FormDialog):
 
     def rebuild_questions(self) -> None:
         self.question_table.blockSignals(True)
+        self.question_table.setSortingEnabled(False)
         rows = self.filtered_questions()
         self.question_table.setRowCount(len(rows))
         for index, question in enumerate(rows):
@@ -986,6 +959,8 @@ class ExamDialog(FormDialog):
                 2,
                 QTableWidgetItem(f"{question.get('category') or '—'} · {question.get('points')} pkt"),
             )
+        self.question_table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self.question_table.setSortingEnabled(True)
         self.question_table.blockSignals(False)
         self.update_count()
 
