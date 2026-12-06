@@ -12,12 +12,16 @@ PySide6/Qt/Kirigami and talks to the existing backend over HTTP.
 
 Requirements:
 
+- Native host: `sudo dnf install python3-pyside6` (plus `kf6-kirigami`,
+  `kf6-qqc2-desktop-style`, `kf6-kirigami-addons`).
+- Or a reproducible Distrobox container named `opencode`:
+
 ```sh
-sudo dnf install python3-pyside6
+./scripts/setup-kirigami-distrobox.sh
 ```
 
-The system package also installs `python3-shiboken6` and the QML/Kirigami
-modules.
+The setup script creates `opencode` from Fedora Toolbox 45 and installs
+`python3-pyside6`, Kirigami, the Qt 6 desktop style and the icon/font packages.
 
 ## Run
 
@@ -27,7 +31,9 @@ modules.
 
 The script starts `sts serve` on `127.0.0.1:8765` with the normal data
 directory, waits for `/api/health`, and then starts the QML app. The backend is
-stopped when the app exits. Options:
+stopped when the app exits. If the host has no PySide6 6.11 but the `opencode`
+Distrobox container exists, the launcher automatically re-executes itself
+inside the container. Options:
 
 ```sh
 STS_DATA_DIR=/path/to/data STS_PORT=8766 ./scripts/run-kirigami.sh
@@ -35,7 +41,8 @@ STS_DATA_DIR=/path/to/data STS_PORT=8766 ./scripts/run-kirigami.sh
 
 If PySide6 6.11 is installed in a non-standard prefix, set
 `STS_KIRIGAMI_PYTHON`, `STS_KIRIGAMI_PYTHONPATH`, and
-`STS_KIRIGAMI_LD_LIBRARY_PATH`.
+`STS_KIRIGAMI_LD_LIBRARY_PATH`. The container name can be changed with
+`STS_KIRIGAMI_CONTAINER`.
 
 ## What is ported
 

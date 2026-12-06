@@ -13,9 +13,21 @@ if [ -n "${STS_KIRIGAMI_LD_LIBRARY_PATH:-}" ]; then
 fi
 
 if ! "$PY" -c 'import PySide6; raise SystemExit(0 if PySide6.__version__.startswith("6.11") else 1)' 2>/dev/null; then
+    if [ "${STS_KIRIGAMI_IN_CONTAINER:-0}" != "1" ] \
+        && command -v distrobox >/dev/null 2>&1 \
+        && distrobox list 2>/dev/null | grep -qE "[|][[:space:]]+${STS_KIRIGAMI_CONTAINER:-opencode}[[:space:]]+[|]"; then
+        echo "Brak systemowego PySide6 6.11 — uruchamiam w distrobox ${STS_KIRIGAMI_CONTAINER:-opencode}." >&2
+        exec distrobox enter "${STS_KIRIGAMI_CONTAINER:-opencode}" -- env \
+            -u STS_KIRIGAMI_PYTHONPATH \
+            -u STS_KIRIGAMI_LD_LIBRARY_PATH \
+            STS_KIRIGAMI_IN_CONTAINER=1 \
+            STS_DATA_DIR="$DATA" \
+            STS_PORT="$PORT" \
+            "$ROOT/scripts/run-kirigami.sh" "$@"
+    fi
     echo "Kirigami wymaga PySide6 6.11 dopasowanego do systemowego Qt/Kirigami." >&2
     echo "Fedora/Bazzite: sudo dnf install python3-pyside6" >&2
-    echo "Albo wskaż interpreter przez STS_KIRIGAMI_PYTHON." >&2
+    echo "Albo utwórz kontener: ./scripts/setup-kirigami-distrobox.sh" >&2
     exit 1
 fi
 
@@ -48,8 +60,8 @@ fi
 
 export STS_API_URL="http://127.0.0.1:${PORT}"
 export QML2_IMPORT_PATH="/usr/lib64/qt6/qml:/usr/lib/qt6/qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"
-"$PY" -m simpletestsuite.kirigami.app "$@"
-STATUS=$?
+STATUS=0
+"$PY" -m simpletestsuite.kirigami.app "$@" || STATUS=$?
 if [ -n "${BACKEND_PID:-}" ]; then
     kill "$BACKEND_PID" 2>/dev/null || true
 fi

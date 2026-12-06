@@ -21,6 +21,8 @@ def test_kirigami_qml_assets_are_packaged():
 def test_kirigami_launcher_is_executable():
     from pathlib import Path
 
-    launcher = Path(__file__).resolve().parents[1] / "scripts" / "run-kirigami.sh"
-    assert launcher.is_file()
-    assert launcher.stat().st_mode & 0o111
+    scripts = Path(__file__).resolve().parents[1] / "scripts"
+    for name in ("run-kirigami.sh", "setup-kirigami-distrobox.sh"):
+        launcher = scripts / name
+        assert launcher.is_file(), name
+        assert launcher.stat().st_mode & 0o111, name
