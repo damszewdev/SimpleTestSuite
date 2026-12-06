@@ -20,6 +20,8 @@ distrobox enter "$NAME" -- sudo dnf install -y \
     kf6-qqc2-desktop-style \
     breeze-icon-theme \
     google-noto-sans-fonts \
+    binutils \
+    desktop-file-utils \
     xorg-x11-server-Xvfb
 
 echo "Kontener '$NAME' gotowy. Uruchom: ./scripts/run-kirigami.sh"

@@ -22,7 +22,12 @@ def test_kirigami_launcher_is_executable():
     from pathlib import Path
 
     scripts = Path(__file__).resolve().parents[1] / "scripts"
-    for name in ("run-kirigami.sh", "setup-kirigami-distrobox.sh"):
+    for name in (
+        "run-kirigami.sh",
+        "setup-kirigami-distrobox.sh",
+        "build-kirigami-appimage.sh",
+        "smoke-test-kirigami-appimage.sh",
+    ):
         launcher = scripts / name
         assert launcher.is_file(), name
         assert launcher.stat().st_mode & 0o111, name

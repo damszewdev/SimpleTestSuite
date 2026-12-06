@@ -28,6 +28,7 @@ build/gpui-kit/
 build/qt/
 dist-gpui-kit/
 dist-qt/
+dist-kirigami/
 .cache/
 desktop/.nsh/
 desktop/target/

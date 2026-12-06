@@ -61,6 +61,22 @@ The bridge is `src/simpletestsuite/kirigami/bridge.py`: a QObject exposing
 library for HTTP, so the QML process does not import FastAPI, SQLAlchemy or the
 rest of the backend.
 
+## AppImage
+
+The test port can also be packaged as an AppImage. It embeds the local backend
+and the Kirigami/QML runtime, so it does not need the `sts` process running
+outside the image.
+
+```sh
+./scripts/build-kirigami-appimage.sh
+./scripts/smoke-test-kirigami-appimage.sh \
+    dist-kirigami/SimpleTestSuite-Kirigami-x86_64.AppImage
+```
+
+Output: `dist-kirigami/SimpleTestSuite-Kirigami-x86_64.AppImage`.
+The build runs inside the `opencode` Distrobox and uses the system Qt 6.11 /
+Kirigami runtime. `STS_DATA_DIR` is honored, as in the other frontends.
+
 ## Not ported yet
 
 Editing dialogs, file pickers, PDF/CSV export, OMR scanning, manual review,

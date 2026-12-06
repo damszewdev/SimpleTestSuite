@@ -24,7 +24,14 @@ def _add_system_qml_paths(engine: QQmlApplicationEngine) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv if argv is None else argv)
-    base_url = os.environ.get("STS_API_URL", "http://127.0.0.1:8765")
+    base_url = os.environ.get("STS_API_URL", "")
+    embedded_backend = None
+    if os.environ.get("STS_EMBED_BACKEND") == "1" or not base_url:
+        from ..config import Settings
+        from ..qt.backend import Backend
+
+        embedded_backend = Backend(Settings())
+        base_url = embedded_backend.start().base
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop")
     app = QGuiApplication(argv)
     app.setApplicationName("SimpleTestSuite")
@@ -41,8 +48,14 @@ def main(argv: list[str] | None = None) -> int:
     qml = Path(__file__).with_name("qml") / "Main.qml"
     engine.load(QUrl.fromLocalFile(str(qml)))
     if not engine.rootObjects():
+        if embedded_backend is not None:
+            embedded_backend.stop()
         return 1
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        if embedded_backend is not None:
+            embedded_backend.stop()
 
 
 if __name__ == "__main__":
