@@ -54,6 +54,7 @@ simpletestsuite = [
   "web/templates/*.html",
   "web/templates/*/*.html",
   "web/static/*",
+  "kirigami/qml/*.qml",
 ]
 
 [tool.pytest.ini_options]
