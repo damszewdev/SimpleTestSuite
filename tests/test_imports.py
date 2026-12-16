@@ -5,8 +5,8 @@ import io
 
 import pytest
 
-from simpletestsuite.db import Database
-from simpletestsuite.services.imports import (
+from simpletestsuite.core.db import Database
+from simpletestsuite.core.services.imports import (
     QUESTION_HEADER,
     STUDENT_HEADER,
     ImportReport,
@@ -15,7 +15,7 @@ from simpletestsuite.services.imports import (
     import_questions_csv,
     import_students_csv,
 )
-from simpletestsuite.services.questions import list_questions, question_to_dict
+from simpletestsuite.core.services.questions import list_questions, question_to_dict
 
 
 @pytest.fixture

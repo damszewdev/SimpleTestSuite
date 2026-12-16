@@ -9,21 +9,21 @@ SimpleTestSuite is a from-scratch rewrite of the workflow popularised by
 with a smaller GUI, Typst instead of LaTeX, and an OMR reader that understands
 the sheets it prints.
 
-> Status: **0.9.0 alpha**. Native NSH/GPUI Linux desktop, Polish web UI and a standalone Android scanner. Local Python builds and an AppImage.
+> Status: **0.9.0 alpha**. Native Qt/PySide6 Linux desktop, Polish web UI and a standalone Android scanner. Local Python builds and AppImages.
 > The core workflow works end to end; accounts, migrations and Windows/macOS
 > packaging are not there yet.
 
 **[Download the latest AppImage or Android APK](https://github.com/damszewdev/SimpleTestSuite/releases/latest)**
-· [`docs/APPIMAGE.md`](docs/APPIMAGE.md)
+· [`docs/QT.md`](docs/QT.md)
 
 ## What works
 
 - **Question bank** — Typst markup, single or multiple correct answers derived
   from the marked options, category and topic pills, difficulty, points,
   explanations, CSV import/export.
-- **Student roster** — hierarchical groups (year → lecture → exercise →
-  clinical), index numbers, CSV import/export.
-- **Typst templates** — seven built-in looks, a JSON layout model, and an editor
+- **Student roster** — hierarchical groups (kierunek → year → lecture →
+  exercise → practical), index numbers, CSV import/export.
+- **Typst templates** — nine built-in looks, a JSON layout model, and an editor
   whose test and answer-sheet previews refresh automatically while you type.
 - **Exams and sessions** — search/filter questions by category and topic, pick
   X random questions, shuffle questions/answers, print variants, create one copy
@@ -48,12 +48,12 @@ the sheets it prints.
   [`docs/SYNC.md`](docs/SYNC.md).
 - **Dark mode** — a persisted light/dark switch in the web UI and in the Android
   app.
-- **NSH desktop app** — native NSH/GPUI screens, a bundled PyInstaller backend
-  and a Linux AppImage built by NSH. No WebView, GTK or WebKit.
-- **Portable NSH AppImage** — the GPUI host, the native TSX bundle and the
-  Python/Typst/OpenCV backend in one file.
-- **Native Qt AppImage** — a second desktop frontend built with PySide6 and
-  native Qt widgets; it shares the same local database.
+- **Native Qt desktop** — the primary desktop frontend, built with PySide6
+  widgets (no WebView); it shares the same local database and can be packaged
+  as an AppImage.
+- **Experimental Kirigami/QML port** — a read-first Qt Quick proof of concept;
+  see [`docs/KIRIGAMI.md`](docs/KIRIGAMI.md).
+- **Web UI** — the local Polish web interface served by the same backend.
 - **Android scanner** — a standalone CameraX/OpenCV app in [`android/`](android/)
   that imports a test key, scans sheets, grades offline and exports CSV.
 
@@ -77,7 +77,7 @@ Requires Python 3.11+ and a Linux desktop. Typst is compiled in-process by the
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,server]"
 
 sts init          # create the database and built-in templates
 sts demo          # optional: 20 questions, 8 students, one ready session
@@ -90,8 +90,8 @@ The server binds to loopback by default. All state lives under
 ### First real workflow
 
 1. **Questions** → add or import a CSV.
-2. **Students** → fill the four group levels (year → lecture → exercise →
-   clinical), or import `external_id,first_name,last_name,email,group`.
+2. **Students** → fill the five group levels (kierunek → year → lecture →
+   exercise → practical), or import `external_id,first_name,last_name,email,group`.
 3. **Exams** → filter by category/topic, pick random questions if you want, choose
    a template, variants and shuffle settings. You can force 1 point per question.
 4. **Sessions** → create a session for a group (subgroups are included); one copy
@@ -212,7 +212,7 @@ torch, front/back switch and tap-to-focus, a dark-mode switch, a gallery
 fallback, overwrite protection for a sheet scanned twice, per-question details
 and a missing-sheets list. Everything works offline.
 
-The Android scanner stays on Gradle: NSH standalone exposes only the system camera, while the current CameraX + OpenCV stack keeps the live preview and on-device OMR. Build the debug APK with Podman/Docker (no Android Studio needed):
+The Android scanner stays on Gradle: CameraX + OpenCV keeps the live preview and on-device OMR. Build the debug APK with Podman/Docker (no Android Studio needed):
 
 ```sh
 ./scripts/build-android-apk.sh
@@ -233,7 +233,7 @@ Store distribution.
 
 ```sh
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,server]"
 pytest -q
 ```
 
@@ -246,62 +246,51 @@ Layout:
 
 ```text
 src/simpletestsuite/
-  models.py, db.py, config.py, seed.py, cli.py
-  services/     questions, students, imports, exams, sessions, scans, omr,
-                grading, templates, backup
-  typst/        layout.py (geometry), render.py (Typst source + compile)
-  web/          FastAPI app, routes, Jinja templates, static CSS/JS
+  core/                 config, db, models, services, Typst, seed, errors
+  api/                  canonical /api/v1 FastAPI app and domain routes
+  apps/
+    web/                Jinja templates, static CSS/JS and HTML routes
+    qt/                 PySide6 desktop frontend (`sts-qt`)
+    kirigami/           experimental QML/Kirigami prototype
+  cli.py                headless `sts` commands
+  backend.py            in-process backend for desktop apps
   builtin_templates/*.json
 tests/
-android/            native Compose/CameraX/OpenCV scanner
-desktop/            NSH TSX native screens
-packaging/backend/  PyInstaller entry point
-packaging/android/  Android SDK container build
+android/                native Compose/CameraX/OpenCV scanner
+packaging/backend/      PyInstaller entry point for the backend
+packaging/qt/           PyInstaller entry point for Qt
+packaging/android/      Android SDK container build
 ```
 
-## NSH desktop
+## Desktop frontends
 
-The desktop build uses [NSH](https://nsh.dev) on GPUI instead of Tauri.
-`desktop/` is a TSX app of native screens (dashboard, questions, students,
-exams, sessions, templates, settings) talking to `/api/native`. The AppImage's
-`AppRun` starts the bundled Python backend, waits for `/api/health`, then opens
-the GPUI window; closing it stops the backend.
-
-```sh
-./scripts/build-nsh-appimage.sh
-./scripts/smoke-test-nsh-appimage.sh dist-nsh/SimpleTestSuite-x86_64.AppImage
-```
-
-The script first builds the backend as a single executable with PyInstaller
-(`scripts/build-backend.sh`), builds the GPUI host without NSH's WebView and
-video features (`scripts/build-gpui-host.sh`), builds the TSX bundle, assembles
-the AppDir and runs `appimagetool`. The result is
-`dist-nsh/SimpleTestSuite-x86_64.AppImage`.
-
-The host links no GTK, WebKitGTK or GStreamer. It needs a Vulkan driver, X11 or
-Wayland with `libxkbcommon`, and `libfontconfig.so.1`, which every desktop has.
-
-A second, native Qt frontend is built with:
+The primary desktop frontend is **Qt/PySide6** (`src/simpletestsuite/apps/qt`).
+It uses native Qt widgets (no WebView) and the same Python backend as the web UI.
 
 ```sh
 ./scripts/build-qt-appimage.sh
 ./scripts/smoke-test-qt-appimage.sh dist-qt/SimpleTestSuite-Qt-x86_64.AppImage
 ```
 
-It uses PySide6 widgets (no WebView) and the same Python backend; see
-[`docs/QT.md`](docs/QT.md).
-
-A third, GPUI Kit frontend is available as a separate AppImage:
+From a source checkout:
 
 ```sh
-./scripts/build-gpui-kit-appimage.sh
+pip install -e ".[dev,qt]"
+sts-qt
 ```
 
-It is a native GPUI application (`gpui-shell`, no WebView); see
-[`docs/GPUI_KIT.md`](docs/GPUI_KIT.md).
-Building the host needs Rust 1.100+ (`rustup update stable`).
-`APPIMAGE_EXTRACT_AND_RUN=1` works without FUSE.
+The **Kirigami/QML** port is an experimental read-first frontend. It requires
+system Qt 6.11/Kirigami (a Distrobox container named `opencode` is provided):
 
+```sh
+./scripts/setup-kirigami-distrobox.sh
+./scripts/run-kirigami.sh
+./scripts/build-kirigami-appimage.sh
+```
+
+The browser UI is served by `sts serve` (or `python -m simpletestsuite serve`).
+The old NSH/GPUI and GPUI Kit frontends were retired to keep one maintained
+desktop path. `APPIMAGE_EXTRACT_AND_RUN=1` works without FUSE.
 ## Linux builds
 
 Local Python builds remain available:
@@ -310,6 +299,10 @@ Local Python builds remain available:
 python -m build            # wheel + sdist in dist/
 pip install dist/*.whl
 ```
+
+Install extras by role: `[server]` for the FastAPI/web backend, `[qt]` for the
+native desktop, and `[dev]` for tests and PyInstaller. `sts` itself only needs
+the base package; `sts serve` needs `[server]`.
 
 AppImage releases are still built locally with the scripts above. GitHub Actions
 covers the Android APK (`android.yml`).

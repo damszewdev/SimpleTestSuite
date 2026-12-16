@@ -19,12 +19,8 @@ classifiers = [
   "Topic :: Education",
 ]
 dependencies = [
-  "fastapi>=0.115",
-  "uvicorn[standard]>=0.30",
-  "jinja2>=3.1",
   "sqlalchemy>=2.0",
   "pydantic>=2.7",
-  "python-multipart>=0.0.9",
   "opencv-python-headless>=4.10",
   "pypdfium2>=4.30",
   "segno>=1.6",
@@ -33,12 +29,25 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+server = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+]
 dev = ["pytest>=8", "httpx>=0.27", "build>=1.2", "pyinstaller>=6.10"]
-qt = ["PySide6>=6.12", "requests>=2.32"]
+qt = [
+  "PySide6>=6.12",
+  "requests>=2.32",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+]
 
 [project.scripts]
 sts = "simpletestsuite.cli:main"
-sts-qt = "simpletestsuite.qt.app:main"
+sts-qt = "simpletestsuite.apps.qt.app:main"
 
 [project.urls]
 Homepage = "https://github.com/damszewdev/SimpleTestSuite"
@@ -50,12 +59,12 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 simpletestsuite = [
-  "typst/assets/*.typ",
+  "core/typst/assets/*.typ",
   "builtin_templates/*.json",
-  "web/templates/*.html",
-  "web/templates/*/*.html",
-  "web/static/*",
-  "kirigami/qml/*.qml",
+  "apps/web/templates/*.html",
+  "apps/web/templates/*/*.html",
+  "apps/web/static/*",
+  "apps/kirigami/qml/*.qml",
 ]
 
 [tool.pytest.ini_options]

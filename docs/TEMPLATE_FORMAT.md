@@ -1,7 +1,7 @@
 # Template format
 
 A template is a JSON document validated by the Pydantic models in
-`src/simpletestsuite/typst/layout.py`. The same document drives Typst rendering
+`src/simpletestsuite/core/typst/layout.py`. The same document drives Typst rendering
 (`typst/render.py`) and, through `answer_sheet_geometry`, the millimetre
 coordinates that OMR will sample.
 

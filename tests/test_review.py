@@ -1,4 +1,4 @@
-"""Tests for simpletestsuite.services.review."""
+"""Tests for simpletestsuite.core.services.review."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from datetime import datetime
 
 import pytest
 
-from simpletestsuite.models import Copy, Exam, Scan, Session as ExamSession
-from simpletestsuite.services.review import (
+from simpletestsuite.core.models import Copy, Exam, Scan, Session as ExamSession
+from simpletestsuite.core.services.review import (
     latest_scan,
     parse_answers_form,
     save_manual_answers,

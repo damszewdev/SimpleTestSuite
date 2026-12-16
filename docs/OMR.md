@@ -1,6 +1,6 @@
 # Optical mark recognition (OMR)
 
-Status: implemented in `src/simpletestsuite/services/omr.py`, with synthetic
+Status: implemented in `src/simpletestsuite/core/services/omr.py`, with synthetic
 plain and perspective tests in `tests/test_omr.py`. The reader and the renderer
 share one geometry function, so printed and sampled bubble positions cannot
 drift apart.

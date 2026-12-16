@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the Python backend as a single executable for the NSH desktop app.
+# Build the Python backend as a single executable for packaged apps.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)

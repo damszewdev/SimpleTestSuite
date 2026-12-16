@@ -61,7 +61,7 @@ fi
 export STS_API_URL="http://127.0.0.1:${PORT}"
 export QML2_IMPORT_PATH="/usr/lib64/qt6/qml:/usr/lib/qt6/qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"
 STATUS=0
-"$PY" -m simpletestsuite.kirigami.app "$@" || STATUS=$?
+"$PY" -m simpletestsuite.apps.kirigami.app "$@" || STATUS=$?
 if [ -n "${BACKEND_PID:-}" ]; then
     kill "$BACKEND_PID" 2>/dev/null || true
 fi

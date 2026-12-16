@@ -5,18 +5,19 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from simpletestsuite.config import Settings
-from simpletestsuite.typst.layout import default_layout
-from simpletestsuite.web.app import create_app
+from simpletestsuite.core.config import Settings
+from simpletestsuite.core.typst.layout import default_layout
+from simpletestsuite.apps.web.app import create_app
 
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     opened: list[str] = []
-    monkeypatch.setattr(
-        "simpletestsuite.web.routes.native.open_path",
-        lambda path: opened.append(str(path)),
-    )
+    for module in ("questions", "students", "sessions", "system"):
+        monkeypatch.setattr(
+            f"simpletestsuite.api.routes.{module}.open_path",
+            lambda path: opened.append(str(path)),
+        )
     settings = Settings(data_dir=tmp_path)
     with TestClient(create_app(settings)) as test_client:
         test_client.opened = opened
@@ -24,8 +25,8 @@ def client(tmp_path, monkeypatch):
 
 
 def test_bootstrap_and_demo(client):
-    client.post("/api/native/demo")
-    data = client.get("/api/native/bootstrap").json()
+    client.post("/api/v1/demo")
+    data = client.get("/api/v1/bootstrap").json()
     assert data["counts"]["questions"] >= 20
     assert data["counts"]["students"] >= 8
     assert data["sessions"]
@@ -43,29 +44,29 @@ def test_question_crud_and_validation(client):
             {"text": "5", "is_correct": False},
         ],
     }
-    created = client.post("/api/native/questions", json=payload).json()
+    created = client.post("/api/v1/questions", json=payload).json()
     assert created["kind"] == "single"
     assert created["tags"] == ["arytmetyka"]
 
     payload["text"] = "Ile to 3+3?"
-    updated = client.put(f"/api/native/questions/{created['id']}", json=payload).json()
+    updated = client.put(f"/api/v1/questions/{created['id']}", json=payload).json()
     assert updated["text"] == "Ile to 3+3?"
 
-    listed = client.get("/api/native/questions", params={"q": "3+3"}).json()["questions"]
+    listed = client.get("/api/v1/questions", params={"q": "3+3"}).json()["questions"]
     assert [row["id"] for row in listed] == [created["id"]]
 
-    invalid = client.post("/api/native/questions", json={"text": "", "answers": []})
+    invalid = client.post("/api/v1/questions", json={"text": "", "answers": []})
     assert invalid.status_code == 400
     assert invalid.json()["error"]
 
-    assert client.delete(f"/api/native/questions/{created['id']}").json() == {"ok": True}
-    assert client.get(f"/api/native/questions/{created['id']}").status_code == 404
+    assert client.delete(f"/api/v1/questions/{created['id']}").json() == {"ok": True}
+    assert client.get(f"/api/v1/questions/{created['id']}").status_code == 404
 
 
 def test_students_exams_and_sessions(client):
-    client.post("/api/native/demo")
+    client.post("/api/v1/demo")
     student = client.post(
-        "/api/native/students",
+        "/api/v1/students",
         json={
             "first_name": "Anna",
             "last_name": "Nowak",
@@ -77,15 +78,15 @@ def test_students_exams_and_sessions(client):
     assert student["full_name"] == "Anna Nowak"
     assert student["group"] == "Rok 1 / A"
 
-    questions = client.get("/api/native/questions").json()["questions"][:2]
+    questions = client.get("/api/v1/questions").json()["questions"][:2]
     exam = client.post(
-        "/api/native/exams",
+        "/api/v1/exams",
         json={"title": "Test natywny", "question_ids": [q["id"] for q in questions]},
     ).json()
     assert exam["questions"] == 2
 
     session = client.post(
-        "/api/native/sessions",
+        "/api/v1/sessions",
         json={
             "exam_id": exam["id"],
             "name": "Sprawdzian natywny",
@@ -94,43 +95,43 @@ def test_students_exams_and_sessions(client):
             "anonymous_count": 1,
         },
     ).json()
-    detail = client.get(f"/api/native/sessions/{session['id']}").json()
+    detail = client.get(f"/api/v1/sessions/{session['id']}").json()
     assert detail["copies"]
     assert detail["exam"] == "Test natywny"
 
-    built = client.post(f"/api/native/sessions/{session['id']}/build").json()
+    built = client.post(f"/api/v1/sessions/{session['id']}/build").json()
     assert built["ok"] is True
     assert built["pdf"].endswith(".pdf")
 
-    graded = client.post(f"/api/native/sessions/{session['id']}/grade").json()
+    graded = client.post(f"/api/v1/sessions/{session['id']}/grade").json()
     assert graded["ok"] is True
 
-    client.post(f"/api/native/sessions/{session['id']}/open-results")
-    client.post(f"/api/native/sessions/{session['id']}/open-pdf")
+    client.post(f"/api/v1/sessions/{session['id']}/open-results")
+    client.post(f"/api/v1/sessions/{session['id']}/open-pdf")
     assert len(client.opened) == 2
 
 
 def test_templates(client):
-    templates = client.get("/api/native/templates").json()["templates"]
+    templates = client.get("/api/v1/templates").json()["templates"]
     assert templates
     source = templates[0]
-    copy = client.post(f"/api/native/templates/{source['id']}/duplicate").json()
+    copy = client.post(f"/api/v1/templates/{source['id']}/duplicate").json()
     assert copy["name"].startswith(source["name"])
     layout = copy["layout"]
     layout["page"]["margin_mm"] = 24
     changed = client.put(
-        f"/api/native/templates/{copy['id']}",
+        f"/api/v1/templates/{copy['id']}",
         json={"name": "Nowy szablon", "layout": layout, "typst_override": "#set page(margin: 1mm)"},
     ).json()
     assert changed["name"] == "Nowy szablon"
     assert changed["layout"]["page"]["margin_mm"] == 24
     assert changed["typst_override"] == "#set page(margin: 1mm)"
-    assert client.delete(f"/api/native/templates/{copy['id']}").status_code == 200
-    assert client.delete(f"/api/native/templates/{source['id']}").status_code == 400
+    assert client.delete(f"/api/v1/templates/{copy['id']}").status_code == 200
+    assert client.delete(f"/api/v1/templates/{source['id']}").status_code == 400
 
 
 def test_sync_configuration_and_status(client, monkeypatch):
-    status = client.get("/api/native/sync/status").json()
+    status = client.get("/api/v1/sync/status").json()
     assert status == {
         "configured": False,
         "client_id": "",
@@ -140,7 +141,7 @@ def test_sync_configuration_and_status(client, monkeypatch):
     }
 
     saved = client.put(
-        "/api/native/sync/google",
+        "/api/v1/sync/google",
         json={"client_id": "id.apps.googleusercontent.com", "client_secret": "secret"},
     ).json()
     assert saved["configured"] is True
@@ -148,25 +149,25 @@ def test_sync_configuration_and_status(client, monkeypatch):
     assert saved["connected"] is False
 
     monkeypatch.setattr(
-        "simpletestsuite.web.routes.native.start_authorization",
+        "simpletestsuite.api.routes.sync.start_authorization",
         lambda settings: "https://accounts.google.com/oauth?state=x",
     )
-    connected = client.post("/api/native/sync/google/connect").json()
+    connected = client.post("/api/v1/sync/google/connect").json()
     assert connected["url"].startswith("https://accounts.google.com/")
 
-    reset = client.delete("/api/native/sync/google").json()
+    reset = client.delete("/api/v1/sync/google").json()
     assert reset["connected"] is False
 
 
 def test_sync_run_requires_a_google_connection(client):
-    response = client.post("/api/native/sync/run", json={"passphrase": "hasło"})
+    response = client.post("/api/v1/sync/run", json={"passphrase": "hasło"})
     assert response.status_code == 400
     assert "Google" in response.json()["error"]
 
 
 def test_app_settings_and_retake(client):
     settings = client.put(
-        "/api/native/app-settings",
+        "/api/v1/app-settings",
         json={"instructor": "dr Jan Kowalski", "pass_threshold": 90, "grade_scale": [
             {"min": 0, "max": 50, "grade": "2"},
             {"min": 50, "max": 100, "grade": "3"},
@@ -175,18 +176,18 @@ def test_app_settings_and_retake(client):
     assert settings["instructor"] == "dr Jan Kowalski"
     assert settings["pass_threshold"] == 90
 
-    client.post("/api/native/demo")
-    detail = client.get("/api/native/sessions/2").json()
+    client.post("/api/v1/demo")
+    detail = client.get("/api/v1/sessions/2").json()
     assert detail["instructor"] == "dr Jan Kowalski"
     assert detail["copies"]
 
-    missing = client.post("/api/native/sessions/2/retake-failed", json={"threshold": 90})
+    missing = client.post("/api/v1/sessions/2/retake-failed", json={"threshold": 90})
     assert missing.status_code == 400
     assert "poprawkowego zbioru" in missing.json()["error"]
 
-    questions = client.get("/api/native/questions").json()["questions"][:4]
+    questions = client.get("/api/v1/questions").json()["questions"][:4]
     retake_exam = client.post(
-        "/api/native/exams",
+        "/api/v1/exams",
         json={
             "title": "Test poprawkowy - Przykładowy test",
             "question_ids": [question["id"] for question in questions],
@@ -195,7 +196,7 @@ def test_app_settings_and_retake(client):
     ).json()
     assert retake_exam["is_retake"] is True
     retake = client.post(
-        "/api/native/sessions/2/retake-failed",
+        "/api/v1/sessions/2/retake-failed",
         json={"threshold": 90, "exam_id": retake_exam["id"]},
     ).json()
     assert retake["copies"] >= 1
@@ -203,29 +204,29 @@ def test_app_settings_and_retake(client):
 
 
 def test_manual_copy_review(client):
-    client.post("/api/native/demo")
-    detail = client.get("/api/native/sessions/2").json()
+    client.post("/api/v1/demo")
+    detail = client.get("/api/v1/sessions/2").json()
     copy_id = detail["copies"][0]["id"]
-    review = client.get(f"/api/native/sessions/2/copies/{copy_id}").json()
+    review = client.get(f"/api/v1/sessions/2/copies/{copy_id}").json()
     assert review["questions"]
     answers = {
         str(question["number"]): list(question.get("correct") or [])
         for question in review["questions"]
     }
     response = client.post(
-        f"/api/native/sessions/2/copies/{copy_id}/answers", json={"answers": answers}
+        f"/api/v1/sessions/2/copies/{copy_id}/answers", json={"answers": answers}
     )
     assert response.status_code == 200
-    updated = client.get(f"/api/native/sessions/2/copies/{copy_id}").json()
+    updated = client.get(f"/api/v1/sessions/2/copies/{copy_id}").json()
     assert updated["copy"]["manual"] is True
 
 
 def test_export_endpoints(client):
-    client.post("/api/native/demo")
+    client.post("/api/v1/demo")
     for path, suffix in (
-        ("/api/native/export/questions.csv", ".csv"),
-        ("/api/native/export/students.csv", ".csv"),
-        ("/api/native/sessions/2/results.csv", ".csv"),
+        ("/api/v1/export/questions.csv", ".csv"),
+        ("/api/v1/export/students.csv", ".csv"),
+        ("/api/v1/sessions/2/results.csv", ".csv"),
     ):
         response = client.get(path)
         assert response.status_code == 200, path
@@ -234,7 +235,7 @@ def test_export_endpoints(client):
 
 def test_question_preview_and_image(client):
     preview = client.post(
-        "/api/native/preview/question",
+        "/api/v1/preview/question",
         json={"text": "Ile to $2+2$?", "answers": ["3", "4"]},
     )
     assert preview.status_code == 200
@@ -249,7 +250,7 @@ def test_question_preview_and_image(client):
     buffer = io.BytesIO()
     Image.new("RGB", (20, 10), "red").save(buffer, "PNG")
     preview_with_image = client.post(
-        "/api/native/preview/question",
+        "/api/v1/preview/question",
         json={
             "text": "Pytanie z obrazem",
             "answers": ["A", "B"],
@@ -260,18 +261,18 @@ def test_question_preview_and_image(client):
     assert preview_with_image.content.startswith(b"\x89PNG")
 
     created = client.post(
-        "/api/native/questions",
+        "/api/v1/questions",
         json={"text": "Pytanie z obrazem", "answers": [
             {"text": "A", "is_correct": True}, {"text": "B", "is_correct": False},
         ]},
     ).json()
     uploaded = client.post(
-        f"/api/native/questions/{created['id']}/image",
+        f"/api/v1/questions/{created['id']}/image",
         files={"file": ("image.png", buffer.getvalue(), "image/png")},
     )
     assert uploaded.status_code == 200
     assert uploaded.json()["image_path"].startswith("questions/")
-    image = client.get(f"/api/native/questions/{created['id']}/image")
+    image = client.get(f"/api/v1/questions/{created['id']}/image")
     assert image.status_code == 200
     assert image.content.startswith(b"\x89PNG")
 
@@ -285,7 +286,7 @@ def test_exam_pdf_embeds_question_image(client):
     from PIL import Image
 
     created = client.post(
-        "/api/native/questions",
+        "/api/v1/questions",
         json={
             "text": "Pytanie z czerwonym zdjęciem",
             "answers": [
@@ -297,17 +298,17 @@ def test_exam_pdf_embeds_question_image(client):
     buffer = io.BytesIO()
     Image.new("RGB", (240, 80), (220, 20, 20)).save(buffer, "PNG")
     upload = client.post(
-        f"/api/native/questions/{created['id']}/image",
+        f"/api/v1/questions/{created['id']}/image",
         files={"file": ("red.png", buffer.getvalue(), "image/png")},
     )
     assert upload.status_code == 200
 
     exam = client.post(
-        "/api/native/exams",
+        "/api/v1/exams",
         json={"title": "Test ze zdjęciem", "question_ids": [created["id"]]},
     ).json()
     session = client.post(
-        "/api/native/sessions",
+        "/api/v1/sessions",
         json={
             "exam_id": exam["id"],
             "name": "Zdjęcie",
@@ -315,7 +316,7 @@ def test_exam_pdf_embeds_question_image(client):
             "anonymous_count": 1,
         },
     ).json()
-    built = client.post(f"/api/native/sessions/{session['id']}/build").json()
+    built = client.post(f"/api/v1/sessions/{session['id']}/build").json()
     assert built["ok"] is True
 
     document = pdfium.PdfDocument(built["pdf"])
@@ -332,7 +333,7 @@ def test_exam_pdf_embeds_question_image(client):
 def test_template_preview_uses_current_layout(client):
     layout = default_layout().model_dump()
     preview = client.post(
-        "/api/native/templates/preview",
+        "/api/v1/templates/preview",
         json={"layout": layout, "target": "test"},
     )
     assert preview.status_code == 200
@@ -340,7 +341,7 @@ def test_template_preview_uses_current_layout(client):
     assert preview.content.startswith(b"\x89PNG")
 
     answer = client.post(
-        "/api/native/templates/preview",
+        "/api/v1/templates/preview",
         json={"layout": layout, "target": "answer"},
     )
     assert answer.status_code == 200
@@ -354,7 +355,7 @@ def test_import_and_export(client):
         "Q1,Importowane,single,test,tag,2,3,,A,B,,,,,A\n"
     )
     report = client.post(
-        "/api/native/questions/import",
+        "/api/v1/questions/import",
         files={"file": ("pytania.csv", questions, "text/csv")},
     ).json()
     assert report["created"] == 1
@@ -362,13 +363,13 @@ def test_import_and_export(client):
 
     students = "external_id,first_name,last_name,email,group\nS1,Jan,Kowalski,,Rok 2 / B\n"
     report = client.post(
-        "/api/native/students/import",
+        "/api/v1/students/import",
         files={"file": ("uczniowie.csv", students, "text/csv")},
     ).json()
     assert report["created"] == 1
 
-    client.post("/api/native/questions/open-export")
-    client.post("/api/native/students/open-export")
-    client.post("/api/native/backup")
-    client.post("/api/native/open-data")
+    client.post("/api/v1/questions/open-export")
+    client.post("/api/v1/students/open-export")
+    client.post("/api/v1/backup")
+    client.post("/api/v1/open-data")
     assert len(client.opened) == 4

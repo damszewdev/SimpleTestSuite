@@ -1,9 +1,9 @@
 # Review, manual correction and retakes
 
 Status: implemented. Review and manual answers live in
-`src/simpletestsuite/services/review.py` and
-`src/simpletestsuite/web/routes/sessions.py`; retakes in
-`src/simpletestsuite/services/retake.py`. The behaviour below matches the code.
+`src/simpletestsuite/core/services/review.py` and
+`src/simpletestsuite/apps/web/routes/sessions.py`; retakes in
+`src/simpletestsuite/core/services/retake.py`. The behaviour below matches the code.
 
 ## Why traceability matters
 

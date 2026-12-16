@@ -61,9 +61,9 @@ mkdir -p \
 	"$APPDIR/usr/share/applications" \
 	"$APPDIR/usr/share/icons/hicolor/256x256/apps"
 cp -a "$APP/." "$APPDIR/usr/lib/simpletestsuite/"
-cp "$ROOT/desktop/assets/icon.png" "$APPDIR/SimpleTestSuite.png"
-cp "$ROOT/desktop/assets/icon.png" "$APPDIR/.DirIcon"
-cp "$ROOT/desktop/assets/icon.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/SimpleTestSuite.png"
+cp "$ROOT/assets/icon.png" "$APPDIR/SimpleTestSuite.png"
+cp "$ROOT/assets/icon.png" "$APPDIR/.DirIcon"
+cp "$ROOT/assets/icon.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/SimpleTestSuite.png"
 
 cat > "$APPDIR/SimpleTestSuite.desktop" <<'DESKTOP'
 [Desktop Entry]

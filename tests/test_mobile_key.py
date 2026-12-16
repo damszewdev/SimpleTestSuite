@@ -7,8 +7,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from simpletestsuite.config import Settings
-from simpletestsuite.web.app import create_app
+from simpletestsuite.core.config import Settings
+from simpletestsuite.apps.web.app import create_app
 
 
 @pytest.fixture()

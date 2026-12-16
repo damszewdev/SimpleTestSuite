@@ -8,9 +8,9 @@ from datetime import date
 import pytest
 from sqlalchemy import func, select
 
-from simpletestsuite.db import Database
-from simpletestsuite.models import Answer, Copy, Exam, ExamQuestion, Question, Session, Student
-from simpletestsuite.seed import create_demo
+from simpletestsuite.core.db import Database
+from simpletestsuite.core.models import Answer, Copy, Exam, ExamQuestion, Question, Session, Student
+from simpletestsuite.core.seed import create_demo
 
 
 @pytest.fixture()

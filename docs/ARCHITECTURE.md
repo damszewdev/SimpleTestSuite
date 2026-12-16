@@ -12,18 +12,22 @@ and grades scanned answer sheets with optical mark recognition (OMR).
   desktop and Android OAuth clients in one Google Cloud project
 - Rendering: the `typst` Python wheel compiles in-process
 - UI: FastAPI + Jinja + a small vanilla-JS layer, bound to loopback
-- Desktop UI: native NSH TSX screens on GPUI over the local JSON API
+- API: canonical JSON API at `/api/v1`; `/api/health` is kept for launchers
+- Desktop UI: native Qt/PySide6 widgets (`sts-qt`), in-process backend over loopback
+- Experimental: Kirigami/QML read-first port in `apps/kirigami`
 
 ## Runtime topology
 
 ```text
-Browser (localhost:8766)      NSH GPUI desktop (native)
+Browser (localhost:8766)      Qt/PySide6 desktop (`sts-qt`)
         |                              |
         +--------------+---------------+
                        v
-FastAPI app (web/app.py)
+FastAPI app (api/app.py + apps/web/app.py)
         |
-        +--> services/          business logic
+        +--> API /api/v1 (api/routes/*)  <-- browser, scripts, desktop
+        |
+        +--> services/          business logic (core/services)
         |       |
         |       +--> SQLAlchemy 2 --> SQLite
         |       +--> typst wheel  --> PDF
@@ -39,55 +43,42 @@ FastAPI app (web/app.py)
 No queue, container, remote service or authentication. The server binds to
 `127.0.0.1` by default. The Android app is offline: the desktop exports a JSON
 key (`/sessions/{id}/mobile-key.json`), the phone imports it and runs OMR,
-grading and CSV export on device. No photo ever leaves the phone. Anonymous
-answer sheets use printed index/group digit grids; the desktop reader and the
-Android key both carry that geometry.
+grading and CSV export on device. No photo ever leaves the phone.
 
 ## Repository layout
 
 ```text
 src/simpletestsuite/
-  config.py          Settings, paths, env overrides
-  db.py              engine, session factory, SQLite PRAGMAs
-  models.py          domain schema
-  seed.py            deterministic demo data
-  cli.py             headless sts entry point (no GUI imports)
-  backend.py         in-process backend + loopback HTTP client for desktop apps
-  services/
-    questions.py     question CRUD + validation
-    students.py      roster CRUD, hierarchical group paths
-    imports.py       CSV import/export + ImportReport
-    exams.py         exam CRUD, ordered questions
-    sessions.py      copies, build, grade
-    scans.py         attach OMR pages to copies, save warped images
-    review.py        latest scan, manual answer parsing, audited re-grade
-    retake.py        duplicate a session with fresh codes/seeds
-    omr.py           marker/QR/bubble reader
-    grading.py       pure grading + Result update
-    templates.py     template CRUD + built-in seeding
-    backup.py        SQLite backup/restore
-  typst/
-    layout.py        Pydantic layout + answer-sheet geometry
-    render.py        copy specs, Typst source, PDF, PNG preview
-  qt/                native PySide6 desktop (sts-qt)
-  kirigami/          experimental QML/Kirigami prototype
-  web/
-    app.py           application factory
-    deps.py          DB session dependency
-    templating.py    Jinja setup + flash redirect
-    routes/          dashboard, questions, students, templates, exams,
-                     sessions, settings, api
-    templates/       Jinja pages
-    static/          app.css, app.js
-  builtin_templates/default.json
-tests/               pytest suite
-android/             standalone Compose + CameraX + OpenCV scanner
-desktop/            NSH TSX native screens (GPUI + backend)
-packaging/backend/  PyInstaller entry point for the bundled backend
-packaging/android/  Android SDK container build script
-scripts/             NSH AppImage/Android build, smoke and verification
-docs/                architecture, template format, OMR, review, AppImage, roadmap
+  core/
+    config.py, db.py, models.py, app_settings.py, seed.py, errors.py
+    services/          question/student/exam/session/OMR/review/retake/sync
+    typst/             layout.py, render.py
+  api/
+    app.py             create_api_app()
+    deps.py            DB session dependency
+    routes/            system, questions, students, exams, sessions,
+                       templates, sync (prefix /api/v1)
+    serializers.py     shared JSON serializers
+  apps/
+    web/               Jinja templates, static, HTML routes, create_app()
+    qt/                PySide6 desktop (`sts-qt`)
+    kirigami/          experimental QML/Kirigami port
+  backend.py           in-process backend + loopback HTTP client
+  cli.py               headless `sts` entry point
+  builtin_templates/*.json
+tests/                 pytest suite
+android/               standalone Compose + CameraX + OpenCV scanner
+packaging/backend/     PyInstaller entry point for the bundled backend
+packaging/qt/          PyInstaller entry point for Qt
+packaging/kirigami/    PyInstaller entry point for Kirigami
+packaging/android/     Android SDK container build
+scripts/               AppImage/Android build, smoke and verification
+docs/                  architecture, template format, OMR, review, roadmap
 ```
+
+`sts` (headless CLI) imports only `core`. `sts-qt` imports `apps.qt` and the
+shared `backend.py`. `sts serve` imports `apps.web` (which composes the API with
+server-rendered pages) and needs the `[server]` extra.
 
 ## Domain model
 
@@ -275,7 +266,7 @@ foreign keys, WAL (except in-memory) and `synchronous=NORMAL`.
   still validated and its geometry still computed, but the override controls the
   pages.
 - Android has no manual correction UI yet; a wrong read is fixed by rescanning or editing the CSV.
-- Android keeps Gradle: NSH standalone has no live camera preview, and CameraX/OpenCV already provide the scanner.
+- Android keeps Gradle because CameraX/OpenCV already provide the live preview and on-device scanner.
 - No Windows/macOS packaging; CI currently builds only the Android APK.
 
 See `docs/TEMPLATE_FORMAT.md`, `docs/OMR.md`, `docs/REVIEW.md` and

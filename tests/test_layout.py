@@ -1,4 +1,4 @@
-"""Tests for simpletestsuite.typst.layout: model validation and sheet geometry."""
+"""Tests for simpletestsuite.core.typst.layout: model validation and sheet geometry."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from simpletestsuite.typst.layout import (
+from simpletestsuite.core.typst.layout import (
     AnswerSheetBlock,
     Layout,
     LayoutError,
@@ -22,7 +22,7 @@ from simpletestsuite.typst.layout import (
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_JSON = ROOT / "src/simpletestsuite/builtin_templates/default.json"
-LAYOUT_PY = ROOT / "src/simpletestsuite/typst/layout.py"
+LAYOUT_PY = ROOT / "src/simpletestsuite/core/typst/layout.py"
 
 # Captured at import: the last test asserts nothing in this file rewrote the source.
 LAYOUT_PY_SHA256 = hashlib.sha256(LAYOUT_PY.read_bytes()).hexdigest()

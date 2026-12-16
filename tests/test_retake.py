@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from simpletestsuite.models import Session
-from simpletestsuite.seed import create_demo
-from simpletestsuite.services.exams import create_exam
-from simpletestsuite.services.questions import create_question
-from simpletestsuite.services.retake import duplicate_session
-from simpletestsuite.services.sessions import create_session, get_session
+from simpletestsuite.core.models import Session
+from simpletestsuite.core.seed import create_demo
+from simpletestsuite.core.services.exams import create_exam
+from simpletestsuite.core.services.questions import create_question
+from simpletestsuite.core.services.retake import duplicate_session
+from simpletestsuite.core.services.sessions import create_session, get_session
 
 
 def answers(*correct):

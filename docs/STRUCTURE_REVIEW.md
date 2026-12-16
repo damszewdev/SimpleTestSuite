@@ -4,7 +4,25 @@ Stan: 0.9.0 alpha, grudzień 2026. Dokument opisuje obecny stan, granice
 odpowiedzialności, wykonane rozdzielenie CLI/frontendów oraz rekomendację
 docelowego frontendu.
 
-## 1. Co jest teraz w repozytorium
+## 0. Stan po wdrożeniu
+
+Refaktor z tego dokumentu został wykonany:
+
+- kod podzielono na `core/`, `api/` i `apps/{web,qt,kirigami}`,
+- kanoniczne API to `/api/v1`; `/api/health` zostało dla launcherów,
+- `routes/` w API podzielono domenowo, a serializatory są w
+  `api/serializers.py`,
+- `native.py` i stare `/api` zostały usunięte,
+- NSH, GPUI Kit i ich skrypty/buildy wycofano z głównej gałęzi,
+- CLI nie zawiera `qt`; jest osobny entry point `sts-qt`,
+- zależności podzielono na bazę, `[server]`, `[qt]`, `[dev]`,
+- Android i eksperymentalne Kirigami pozostały.
+
+Nadal otwarte: Alembic, opcjonalny moduł demo poza rdzeniem, stopniowe
+przepisanie formularzy web na `/api/v1` oraz test zgodności kontraktu Android
+z geometrią.
+
+## 1. Co było w repozytorium przed refaktorem
 
 ```text
 src/simpletestsuite/

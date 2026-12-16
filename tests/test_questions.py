@@ -2,8 +2,8 @@
 
 import pytest
 
-from simpletestsuite.db import Database
-from simpletestsuite.services.questions import (
+from simpletestsuite.core.db import Database
+from simpletestsuite.core.services.questions import (
     create_question,
     delete_question,
     get_question,

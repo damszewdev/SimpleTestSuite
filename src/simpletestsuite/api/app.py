@@ -1,0 +1,38 @@
+"""FastAPI application factory for the canonical JSON API."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+
+from .. import __version__
+from ..core.config import Settings, get_settings
+from ..core.db import Database, open_database
+from ..core.services.templates import ensure_builtin_templates
+from .routes import exams, questions, sessions, students, sync, system, templates
+
+
+def create_api_app(
+    settings: Settings | None = None,
+    database: Database | None = None,
+    *,
+    seed_builtin_templates: bool = True,
+) -> FastAPI:
+    settings = settings or get_settings()
+    settings.ensure_dirs()
+    db = database or open_database(settings.db_path, create=True)
+
+    app = FastAPI(
+        title="SimpleTestSuite",
+        version=__version__,
+        docs_url="/api/docs",
+        redoc_url=None,
+    )
+    app.state.settings = settings
+    app.state.db = db
+    for module in (system, questions, students, exams, sessions, templates, sync):
+        app.include_router(module.router)
+
+    if seed_builtin_templates:
+        with db.session() as session:
+            ensure_builtin_templates(session)
+    return app

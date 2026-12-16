@@ -1,11 +1,11 @@
-"""Tests for simpletestsuite.services.grading."""
+"""Tests for simpletestsuite.core.services.grading."""
 
 from __future__ import annotations
 
 import json
 
-from simpletestsuite.models import Copy, Result
-from simpletestsuite.services.grading import (
+from simpletestsuite.core.models import Copy, Result
+from simpletestsuite.core.services.grading import (
     GradeReport,
     QuestionGrade,
     apply_grade,

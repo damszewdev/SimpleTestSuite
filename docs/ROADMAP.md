@@ -26,14 +26,14 @@ incomplete, `[planned]` not written yet.
 | Polish web UI | `[done]` | all templates, flash messages, demo content |
 | Android scanner | `[done]` | standalone CameraX/OpenCV app, key export, CSV |
 | Migrations | `[partial]` | idempotent column additions in `db.py`; no Alembic yet |
-| CI and release packaging | `[partial]` | Android GitHub Actions; NSH AppImage built locally |
+| CI and release packaging | `[partial]` | Android GitHub Actions; Qt/Kirigami AppImages built locally |
 | Manual mark correction + scan review | `[done]` | `/sessions/{id}/copies/{id}`, audit, tests |
 | Group variants + separate cards | `[done]` | `test_group_workflow.py`, question-cards PDF |
 | Hierarchical groups | `[done]` | group paths, prefix filters, `test_exam_builder_changes.py` |
 | Anonymous index/group bubbles | `[done]` | digit grids, OMR reading, student matching, `test_anonymous_sheet.py` |
 | Template library | `[done]` | seven built-in JSON layouts |
 | Dark mode | `[done]` | web toggle + Android switch |
-| NSH desktop shell | `[done]` | `desktop/`, PyInstaller backend, NSH AppImage |
+| Qt desktop frontend | `[done]` | `apps/qt/`, shared in-process backend, Qt AppImage |
 | Retake session | `[done]` | `services/retake.py`, `/sessions/{id}/duplicate` |
 
 ## M1. Trust the scan

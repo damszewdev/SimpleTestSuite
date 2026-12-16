@@ -8,9 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from simpletestsuite.config import Settings
-from simpletestsuite.models import Scan
-from simpletestsuite.web.app import create_app
+from simpletestsuite.core.config import Settings
+from simpletestsuite.core.models import Scan
+from simpletestsuite.apps.web.app import create_app
 
 
 @pytest.fixture()
@@ -25,7 +25,7 @@ def client(tmp_path):
 
 def _capture(monkeypatch, module: str):
     opened: list[Path] = []
-    monkeypatch.setattr(f"simpletestsuite.web.routes.{module}.open_path", opened.append)
+    monkeypatch.setattr(f"simpletestsuite.apps.web.routes.{module}.open_path", opened.append)
     return opened
 
 

@@ -1,9 +1,9 @@
-.PHONY: install install-qt dev test run demo build appimage appimage-test qt-appimage gpui-kit-appimage backend android-apk clean
+.PHONY: install install-qt dev test run demo build qt-appimage kirigami-appimage kirigami-run backend android-apk clean
 
 install:
 	python3 -m venv .venv
 	.venv/bin/pip install --upgrade pip
-	.venv/bin/pip install -e ".[dev]"
+	.venv/bin/pip install -e ".[dev,server]"
 
 install-qt:
 	.venv/bin/pip install -e ".[dev,qt]"
@@ -23,21 +23,18 @@ build:
 backend:
 	./scripts/build-backend.sh
 
-appimage:
-	./scripts/build-nsh-appimage.sh
-
-appimage-test:
-	./scripts/smoke-test-nsh-appimage.sh dist-nsh/SimpleTestSuite-$$(uname -m).AppImage
-
 qt-appimage:
 	./scripts/build-qt-appimage.sh
 
-gpui-kit-appimage:
-	./scripts/build-gpui-kit-appimage.sh
+kirigami-appimage:
+	./scripts/build-kirigami-appimage.sh
+
+kirigami-run:
+	./scripts/run-kirigami.sh
 
 android-apk:
 	./scripts/build-android-apk.sh
 
 clean:
-	rm -rf build dist dist-nsh dist-qt dist-gpui-kit AppDir .pytest_cache src/*.egg-info desktop/.nsh desktop/target
+	rm -rf build dist dist-nsh dist-qt dist-gpui-kit dist-kirigami AppDir .pytest_cache src/*.egg-info
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +

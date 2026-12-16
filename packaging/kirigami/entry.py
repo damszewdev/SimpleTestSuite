@@ -1,3 +1,3 @@
-from simpletestsuite.kirigami.app import main
+from simpletestsuite.apps.kirigami.app import main
 
 raise SystemExit(main())

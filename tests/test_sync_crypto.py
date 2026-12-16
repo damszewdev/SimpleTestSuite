@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from simpletestsuite.services.sync_crypto import (
+from simpletestsuite.core.services.sync_crypto import (
     SyncCryptoError,
     create_vault,
     decrypt,

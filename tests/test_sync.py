@@ -5,10 +5,10 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from simpletestsuite.config import Settings
-from simpletestsuite.services import sync as sync_service
-from simpletestsuite.services.sync_crypto import seal_json, vault_key
-from simpletestsuite.web.app import create_app
+from simpletestsuite.core.config import Settings
+from simpletestsuite.core.services import sync as sync_service
+from simpletestsuite.core.services.sync_crypto import seal_json, vault_key
+from simpletestsuite.apps.web.app import create_app
 
 
 class FakeDrive:
@@ -47,9 +47,9 @@ def client(tmp_path, monkeypatch):
 
 
 def _built_session(client) -> tuple[int, dict]:
-    client.post("/api/native/demo")
+    client.post("/api/v1/demo")
     response = client.post(
-        "/api/native/sessions",
+        "/api/v1/sessions",
         json={
             "exam_id": 1,
             "name": "Synchronizacja",
@@ -59,7 +59,7 @@ def _built_session(client) -> tuple[int, dict]:
         },
     )
     session_id = response.json()["id"]
-    client.post(f"/api/native/sessions/{session_id}/build")
+    client.post(f"/api/v1/sessions/{session_id}/build")
     key = client.get(f"/sessions/{session_id}/mobile-key.json").json()
     return session_id, key
 
@@ -68,7 +68,7 @@ def _run(client, fake: FakeDrive, monkeypatch, passphrase="hasło sync"):
     monkeypatch.setattr(sync_service, "access_token", lambda settings: "token")
     monkeypatch.setattr(sync_service, "DriveClient", lambda access: fake)
     return client.post(
-        "/api/native/sync/run", json={"passphrase": passphrase}
+        "/api/v1/sync/run", json={"passphrase": passphrase}
     )
 
 
@@ -109,7 +109,7 @@ def test_sync_uploads_encrypted_keys_and_merges_results(client, monkeypatch):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["results_imported"] == 1
-    detail = client.get(f"/api/native/sessions/{session_id}").json()
+    detail = client.get(f"/api/v1/sessions/{session_id}").json()
     scanned = next(item for item in detail["copies"] if item["code"] == copy["code"])
     assert scanned["status"] == "graded"
     assert scanned["score"] == scanned["max_score"]
@@ -148,7 +148,7 @@ def test_sync_skips_manual_results(client, monkeypatch):
     # A teacher's manual correction must survive the next sync.
     db = client.app.state.db.session()
     try:
-        from simpletestsuite.models import Copy
+        from simpletestsuite.core.models import Copy
 
         row = db.query(Copy).filter(Copy.code == copy["code"]).one()
         assert row.result is not None

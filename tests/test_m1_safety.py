@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from simpletestsuite.seed import create_demo
-from simpletestsuite.services.omr import PageRead
-from simpletestsuite.services.retake import duplicate_session
-from simpletestsuite.services.review import save_manual_answers
-from simpletestsuite.services.scans import scan_document
-from simpletestsuite.services.sessions import (
+from simpletestsuite.core.seed import create_demo
+from simpletestsuite.core.services.omr import PageRead
+from simpletestsuite.core.services.retake import duplicate_session
+from simpletestsuite.core.services.review import save_manual_answers
+from simpletestsuite.core.services.scans import scan_document
+from simpletestsuite.core.services.sessions import (
     get_session,
     grade_session,
     render_session,
@@ -76,7 +76,7 @@ def test_rescan_does_not_erase_manual_result(db, monkeypatch):
         ]
 
     monkeypatch.setattr(
-        "simpletestsuite.services.scans.read_document", fake_read_document
+        "simpletestsuite.core.services.scans.read_document", fake_read_document
     )
     outcomes = scan_document(session, demo["session_id"], "/tmp/scan.png", "scan.png")
     assert outcomes[0]["status"] == "manual"

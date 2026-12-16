@@ -4,7 +4,7 @@ from importlib import resources
 
 
 def test_kirigami_qml_assets_are_packaged():
-    base = resources.files("simpletestsuite.kirigami").joinpath("qml")
+    base = resources.files("simpletestsuite.apps.kirigami").joinpath("qml")
     for name in (
         "Main.qml",
         "DashboardPage.qml",

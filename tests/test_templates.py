@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from simpletestsuite.models import Template
-from simpletestsuite.services.templates import (
+from simpletestsuite.core.models import Template
+from simpletestsuite.core.services.templates import (
     ensure_builtin_templates,
     get_template_by_name,
 )
-from simpletestsuite.typst.layout import PageBreakBlock, default_layout
+from simpletestsuite.core.typst.layout import PageBreakBlock, default_layout
 
 
 def test_builtin_templates_upgrade_old_layouts(db_session):

@@ -24,7 +24,7 @@ if [ ! -x "$VENV/bin/pyinstaller" ]; then
     echo "Tworzę venv buildowy (Python 3.15 + systemowe PySide6)..."
     rm -rf "$VENV"
     /usr/bin/python3 -m venv --system-site-packages "$VENV"
-    "$VENV/bin/pip" install -q pyinstaller -e "$ROOT" requests
+    "$VENV/bin/pip" install -q pyinstaller -e "$ROOT[server]" requests
 fi
 
 echo "Building the Kirigami app with PyInstaller..."
@@ -54,9 +54,9 @@ mkdir -p \
     "$APPDIR/usr/share/applications" \
     "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 cp -a "$APP/." "$APPDIR/usr/lib/simpletestsuite/"
-cp "$ROOT/desktop/assets/icon.png" "$APPDIR/SimpleTestSuite-Kirigami.png"
-cp "$ROOT/desktop/assets/icon.png" "$APPDIR/.DirIcon"
-cp "$ROOT/desktop/assets/icon.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/SimpleTestSuite-Kirigami.png"
+cp "$ROOT/assets/icon.png" "$APPDIR/SimpleTestSuite-Kirigami.png"
+cp "$ROOT/assets/icon.png" "$APPDIR/.DirIcon"
+cp "$ROOT/assets/icon.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/SimpleTestSuite-Kirigami.png"
 
 cat > "$APPDIR/SimpleTestSuite-Kirigami.desktop" <<'DESKTOP'
 [Desktop Entry]

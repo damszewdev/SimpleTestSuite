@@ -13,8 +13,8 @@ from typing import Any
 
 import requests
 
-from .config import Settings, get_settings
-from .web.app import create_app
+from .core.config import Settings, get_settings
+from .apps.web.app import create_app
 
 
 class BackendError(RuntimeError):
@@ -180,19 +180,19 @@ class Api:
 
     # Convenience wrappers used by more than one page.
     def bootstrap(self) -> dict:
-        return self.get("/api/native/bootstrap")
+        return self.get("/api/v1/bootstrap")
 
     def questions(self) -> list[dict]:
-        return self.get("/api/native/questions")["questions"]
+        return self.get("/api/v1/questions")["questions"]
 
     def students(self) -> list[dict]:
-        return self.get("/api/native/students")["students"]
+        return self.get("/api/v1/students")["students"]
 
     def exams(self) -> list[dict]:
-        return self.get("/api/native/exams")["exams"]
+        return self.get("/api/v1/exams")["exams"]
 
     def sessions(self) -> list[dict]:
-        return self.get("/api/native/sessions")["sessions"]
+        return self.get("/api/v1/sessions")["sessions"]
 
     def templates(self) -> list[dict]:
-        return self.get("/api/native/templates")["templates"]
+        return self.get("/api/v1/templates")["templates"]

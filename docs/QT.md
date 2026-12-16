@@ -1,8 +1,8 @@
 # Qt/PySide6 AppImage
 
-This is the second desktop frontend. It uses native Qt widgets (PySide6), not a
+This is the main desktop frontend. It uses native Qt widgets (PySide6), not a
 WebView, and runs the existing Python backend in-process on a random loopback
-port. The NSH/GPUI AppImage remains available separately.
+port.
 
 ## What the image contains
 
@@ -45,8 +45,7 @@ sts-qt --data-dir /tmp/sts-data
 ```
 
 The application uses the same data directory as the other desktop builds
-(`$STS_DATA_DIR` or `~/.local/share/simpletestsuite`), so the Qt and NSH
-frontends can open the same local database. `STS_DATA_DIR` is honored.
+(`$STS_DATA_DIR` or `~/.local/share/simpletestsuite`), so all frontends can open the same local database. `STS_DATA_DIR` is honored.
 `APPIMAGE_EXTRACT_AND_RUN=1` works without FUSE.
 
 ## Smoke test

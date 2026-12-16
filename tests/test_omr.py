@@ -5,9 +5,9 @@ import numpy as np
 import pypdfium2 as pdfium
 import segno
 
-from simpletestsuite.services.omr import SEGMENT_DIGITS, read_page
-from simpletestsuite.typst.layout import AnswerSheetBlock, answer_sheet_geometry, default_layout
-from simpletestsuite.typst.render import render_layout_preview
+from simpletestsuite.core.services.omr import SEGMENT_DIGITS, read_page
+from simpletestsuite.core.typst.layout import AnswerSheetBlock, answer_sheet_geometry, default_layout
+from simpletestsuite.core.typst.render import render_layout_preview
 
 PX_PER_MM = 8.0
 

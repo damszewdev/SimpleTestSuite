@@ -9,13 +9,13 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__
-from .config import Settings, get_settings
-from . import app_settings
-from .db import open_database
-from .services.backup import backup_database, restore_database
-from .services.scans import scan_document
-from .services.sessions import render_session
-from .services.templates import ensure_builtin_templates
+from .core.config import Settings, get_settings
+from .core import app_settings
+from .core.db import open_database
+from .core.services.backup import backup_database, restore_database
+from .core.services.scans import scan_document
+from .core.services.sessions import render_session
+from .core.services.templates import ensure_builtin_templates
 
 
 def _settings(args) -> Settings:
@@ -45,7 +45,7 @@ def cmd_init(args) -> int:
 def cmd_serve(args) -> int:
     import uvicorn
 
-    from .web.app import create_app
+    from .apps.web.app import create_app
 
     settings = _settings(args)
     if args.host:
@@ -62,7 +62,7 @@ def cmd_serve(args) -> int:
 
 
 def cmd_demo(args) -> int:
-    from .seed import create_demo
+    from .core.seed import create_demo
 
     settings = _settings(args)
     db = _database(settings)

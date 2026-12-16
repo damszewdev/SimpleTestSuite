@@ -9,9 +9,9 @@ import cv2
 import pytest
 from fastapi.testclient import TestClient
 
-from simpletestsuite.config import Settings
-from simpletestsuite.services.omr import read_page, render_pdf_pages
-from simpletestsuite.web.app import create_app
+from simpletestsuite.core.config import Settings
+from simpletestsuite.core.services.omr import read_page, render_pdf_pages
+from simpletestsuite.apps.web.app import create_app
 
 
 @pytest.fixture()

@@ -10,10 +10,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from simpletestsuite.config import Settings
-from simpletestsuite.models import Copy, Scan, Student, Template
-from simpletestsuite.services.omr import read_page, render_pdf_pages
-from simpletestsuite.web.app import create_app
+from simpletestsuite.core.config import Settings
+from simpletestsuite.core.models import Copy, Scan, Student, Template
+from simpletestsuite.core.services.omr import read_page, render_pdf_pages
+from simpletestsuite.apps.web.app import create_app
 
 
 @pytest.fixture()

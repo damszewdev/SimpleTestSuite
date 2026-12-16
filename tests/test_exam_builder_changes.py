@@ -8,9 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from simpletestsuite.config import Settings
-from simpletestsuite.models import Copy, Question, Student
-from simpletestsuite.web.app import create_app
+from simpletestsuite.core.config import Settings
+from simpletestsuite.core.models import Copy, Question, Student
+from simpletestsuite.apps.web.app import create_app
 
 
 @pytest.fixture()

@@ -56,7 +56,7 @@ If PySide6 6.11 is installed in a non-standard prefix, set
 - `SettingsPage.qml`: instructor and pass threshold, saved through the native
   settings endpoint.
 
-The bridge is `src/simpletestsuite/kirigami/bridge.py`: a QObject exposing
+The bridge is `src/simpletestsuite/apps/kirigami/bridge.py`: a QObject exposing
 `QVariantList`/`QVariantMap` properties to QML. It uses only the Python standard
 library for HTTP, so the QML process does not import FastAPI, SQLAlchemy or the
 rest of the backend.

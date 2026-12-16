@@ -4,22 +4,22 @@ from datetime import date
 
 import pytest
 
-from simpletestsuite.models import Answer, Copy, Exam, ExamQuestion, Question, Session, Student
-from simpletestsuite.typst.layout import (
+from simpletestsuite.core.models import Answer, Copy, Exam, ExamQuestion, Question, Session, Student
+from simpletestsuite.core.typst.layout import (
     AnswerSheetBlock,
     FooterBlock,
     PageBreakBlock,
     default_layout,
     parse_layout,
 )
-from simpletestsuite.typst.render import (
+from simpletestsuite.core.typst.render import (
     RenderError,
     _short_group,
     render_exam,
     render_layout_preview,
     render_preview_png,
 )
-from simpletestsuite.services.templates import BUILTIN_DIR, BUILTIN_PACKAGE
+from simpletestsuite.core.services.templates import BUILTIN_DIR, BUILTIN_PACKAGE
 
 
 def _make_exam(session, count: int = 3):

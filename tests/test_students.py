@@ -2,8 +2,8 @@
 
 import pytest
 
-from simpletestsuite.db import Database
-from simpletestsuite.services.students import (
+from simpletestsuite.core.db import Database
+from simpletestsuite.core.services.students import (
     create_student,
     delete_student,
     get_student,
