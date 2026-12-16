@@ -49,12 +49,14 @@ Supabase Auth + RLS.
    - Qt: **Ustawienia → Supabase (chmura, opcjonalnie)**,
    - API: `PUT /api/v1/supabase/config`, `POST /api/v1/supabase/login`,
      `POST /api/v1/supabase/test`.
-6. **Synchronizuj** — jedyny przycisk ręcznej synchronizacji. Przy pierwszym
-   użyciu tworzy sejf z solą i hasłem szyfrowania, pakuje bazę i wysyła
-   zaszyfrowany zrzut albo pobiera najnowszy zrzut (weryfikuje SHA-256,
-   odszyfrowuje i zastępuje lokalną bazę, wcześniej zapisując kopię
-   bezpieczeństwa). Zaznacz „Zapamiętaj hasło”, aby kolejne synchronizacje nie
-   pytały o nie ponownie.
+6. **Synchronizuj** — jedyny przycisk ręcznej synchronizacji. Tryb domyślny
+   „Automatycznie (bezpiecznie)” wybiera kierunek na podstawie zmian; można
+   też wybrać **Wymuś: wyślij lokalną bazę do chmury** albo **Wymuś: pobierz
+   bazę z chmury (nadpisze lokalną)**. Przy pierwszym użyciu tworzy sejf z solą
+   i hasłem szyfrowania, pakuje bazę i wysyła zaszyfrowany zrzut albo pobiera
+   najnowszy zrzut (weryfikuje SHA-256, odszyfrowuje i zastępuje lokalną bazę,
+   wcześniej zapisując kopię bezpieczeństwa). Zaznacz „Zapamiętaj hasło”, aby
+   kolejne synchronizacje nie pytały o nie ponownie.
 7. **Automatyczna synchronizacja** (domyślnie włączona) działa w procesie
    lokalnego backendu **na zdarzeniach, bez timera**:
    - start aplikacji — próba pobrania/wysłania po uruchomieniu,
@@ -67,10 +69,10 @@ Supabase Auth + RLS.
    Logika jest bezpieczna:
    - lokalna baza zmieniona, chmura nie — automatycznie wysyła kopię,
    - chmura zmieniona, lokalnie bez zmian — automatycznie pobiera kopię,
-   - zmiany po obu stronach — nic nie nadpisuje i zapisuje konflikt w statusie;
-   - pierwsze uruchomienie na pustej lokalnej bazie z istniejącą kopią w chmurze
-     automatycznie ją pobiera; pierwszy sync dwóch niepustych baz bez historii
-     jest traktowany jako konflikt.
+   - zmiany po obu stronach — wygrywa nowsza wersja na podstawie czasu zmiany
+     pliku SQLite i `updated_at` snapshotu w chmurze; przy pobieraniu lokalna
+     baza jest zawsze kopiowana do `.before-restore`,
+   - pusta lokalna baza z istniejącą kopią w chmurze zawsze pobiera chmurę.
    Automatyczna synchronizacja wymaga zapamiętanego hasła szyfrowania.
 
 ## Co jest synchronizowane
@@ -94,7 +96,7 @@ Lokalny plik `supabase-state.json` przechowuje osobno:
 - `last_download_at` — czas ostatniego udanego pobrania,
 - `last_auto_sync_at` / `last_auto_result` — wynik automatycznego przebiegu,
 - `passphrase_saved`, `auto_sync`, `sync_user_id`,
-- `last_remote_sha` / `last_local_fingerprint` — wykrywanie zmian i konfliktów,
+- `last_remote_sha` / `last_local_fingerprint` — wykrywanie zmian po obu stronach,
 - `device_id` i `last_error`.
 
 Znacznik jest aktualizowany tylko po udanej operacji; błąd sieci nie gubi

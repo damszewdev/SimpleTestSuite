@@ -124,20 +124,38 @@ async def auto_config(request: Request):
 
 
 @router.post("/supabase/sync")
-async def sync_now(request: Request):
+async def sync_now(request: Request, db: Session = Depends(get_db)):
     try:
         payload = await request.json() if await request.body() else {}
     except ValueError:
         payload = {}
+    mode = str(payload.get("mode", "auto") or "auto").strip().lower()
+    passphrase = str(payload.get("passphrase", ""))
+    remember = bool(payload.get("remember", False))
+    settings = request.app.state.settings
+    if mode not in {"auto", "push", "pull"}:
+        return _fail("tryb synchronizacji musi być auto, push albo pull")
     try:
+        if mode == "push":
+            result = push_supabase_snapshot(
+                settings, passphrase, remember=remember
+            )
+            return {"ok": True, "action": "pushed", **result}
+        if mode == "pull":
+            db.close()
+            result = pull_supabase_snapshot(
+                settings, passphrase, request.app.state.db, remember=remember
+            )
+            return {"ok": True, "action": "pulled", **result}
+        db.close()
         return auto_sync_once(
-            request.app.state.settings,
+            settings,
             request.app.state.db,
             force=True,
-            passphrase=str(payload.get("passphrase", "")),
-            remember=bool(payload.get("remember", False)),
+            passphrase=passphrase,
+            remember=remember,
         )
-    except SupabaseError as exc:
+    except (SupabaseError, SupabaseHttpError) as exc:
         return _fail(str(exc))
 
 

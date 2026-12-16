@@ -22,6 +22,8 @@ from ....core.services.supabase import (
     forget_supabase_passphrase,
     login_supabase,
     logout_supabase,
+    pull_supabase_snapshot,
+    push_supabase_snapshot,
     save_config,
     supabase_status,
     test_supabase_connection,
@@ -199,28 +201,42 @@ async def supabase_auto(request: Request):
 @router.post("/supabase/sync")
 async def supabase_sync(request: Request):
     form = await request.form()
+    mode = str(form.get("mode", "auto") or "auto").strip().lower()
+    if mode not in {"auto", "push", "pull"}:
+        return flash_redirect("/settings", "Niepoprawny kierunek synchronizacji.", "bad")
+    settings = request.app.state.settings
+    passphrase = str(form.get("passphrase", ""))
+    remember = form.get("remember") == "on"
     try:
-        result = auto_sync_once(
-            request.app.state.settings,
-            request.app.state.db,
-            force=True,
-            passphrase=str(form.get("passphrase", "")),
-            remember=form.get("remember") == "on",
-        )
+        if mode == "push":
+            result = push_supabase_snapshot(settings, passphrase, remember=remember)
+            action = "pushed"
+            message = "Wymuszono wysłanie lokalnej bazy do Supabase."
+        elif mode == "pull":
+            result = pull_supabase_snapshot(
+                settings, passphrase, request.app.state.db, remember=remember
+            )
+            action = "pulled"
+            message = "Wymuszono pobranie bazy z Supabase (lokalna kopia bezpieczeństwa zachowana)."
+        else:
+            result = auto_sync_once(
+                settings,
+                request.app.state.db,
+                force=True,
+                passphrase=passphrase,
+                remember=remember,
+            )
+            action = result.get("action")
+            message = result.get("message") or ""
     except SupabaseError as exc:
         return flash_redirect("/settings", f"Nie udało się zsynchronizować: {exc}", "bad")
-    action = result.get("action")
-    messages = {
-        "pushed": "Zsynchronizowano: wysłano lokalne zmiany.",
-        "pulled": "Zsynchronizowano: pobrano zmiany z chmury.",
-        "conflict": result.get("message") or "Konflikt synchronizacji.",
-        "noop": result.get("message") or "Baza jest aktualna.",
-    }
-    return flash_redirect(
-        "/settings",
-        messages.get(action, result.get("message") or "Synchronizacja zakończona."),
-        "bad" if action in {"conflict", "error"} else "ok",
-    )
+    if action == "pushed":
+        message = message or "Zsynchronizowano: wysłano lokalne zmiany."
+    elif action == "pulled":
+        message = message or "Zsynchronizowano: pobrano zmiany z chmury."
+    elif action == "noop":
+        message = message or "Baza jest aktualna."
+    return flash_redirect("/settings", message or "Synchronizacja zakończona.", "ok")
 
 
 @router.post("/supabase/passphrase/forget")

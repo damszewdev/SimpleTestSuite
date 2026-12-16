@@ -321,6 +321,18 @@ def test_supabase_api_web_and_status(tmp_path, fake_supabase):
         synced = client.post("/api/v1/supabase/sync")
         assert synced.status_code == 200
         assert synced.json()["action"] in {"noop", "pushed", "pulled"}
+        forced_push = client.post(
+            "/api/v1/supabase/sync",
+            json={"mode": "push", "passphrase": "hasło chmury"},
+        )
+        assert forced_push.status_code == 200
+        assert forced_push.json()["action"] == "pushed"
+        forced_pull = client.post(
+            "/api/v1/supabase/sync",
+            json={"mode": "pull", "passphrase": "hasło chmury"},
+        )
+        assert forced_pull.status_code == 200
+        assert forced_pull.json()["action"] == "pulled"
 
         page = client.get("/settings")
         assert page.status_code == 200
@@ -329,6 +341,8 @@ def test_supabase_api_web_and_status(tmp_path, fake_supabase):
             "Zapisz konfigurację",
             "Zaloguj",
             "Synchronizuj",
+            "Wymuś: wyślij lokalną bazę do chmury",
+            "Wymuś: pobierz bazę z chmury",
             "Automatyczna synchronizacja po zmianach",
             "Zapomnij hasło",
             "Test połączenia",
@@ -407,7 +421,7 @@ def test_supabase_users_are_isolated_and_api_pull_restores(tmp_path, fake_supaba
         assert client.get("/api/v1/supabase/status").json()["connected"] is True
         response = client.post(
             "/settings/supabase/sync",
-            data={"passphrase": "hasło A", "remember": "on"},
+            data={"mode": "push", "passphrase": "hasło A", "remember": "on"},
             follow_redirects=False,
         )
         assert response.status_code == 303
@@ -511,7 +525,7 @@ def test_supabase_auto_sync_pushes_pulls_and_reports_conflicts(tmp_path, fake_su
     with db_a.session() as session:
         assert len(list(session.scalars(select(Question)))) == 3
 
-    # Conflicting changes on both sides are not overwritten.
+    # Changes on both sides: the newer snapshot wins (remote timestamp newer).
     with db_a.session() as session:
         question = Question(text="Czwarte pytanie", points=1.0)
         question.answers = [
@@ -524,13 +538,41 @@ def test_supabase_auto_sync_pushes_pulls_and_reports_conflicts(tmp_path, fake_su
         session.add(Student(first_name="Nowy", last_name="Uczeń", external_id="NEW-1"))
         session.commit()
     assert auto_sync_once(settings_a, db_a, force=False)["action"] == "pushed"
-    conflict = auto_sync_once(settings_b, db_b, force=False)
-    assert conflict["action"] == "conflict"
-    assert "Konflikt" in conflict["message"]
+    fake_supabase["tables"]["sts_snapshots"][USER_ID]["updated_at"] = (
+        "2999-01-01T00:00:00+00:00"
+    )
+    resolved = auto_sync_once(settings_b, db_b, force=False)
+    assert resolved["action"] == "pulled"
+    assert resolved["conflict_resolved"] == "remote_newer"
+    assert Path(resolved["safety_backup"]).is_file()
     with db_b.session() as session:
-        assert len(list(session.scalars(select(Question)))) == 3
-        assert session.scalar(select(Student).where(Student.external_id == "NEW-1")) is not None
-    assert "Konflikt" in (supabase_status(settings_b)["last_error"] or "")
+        assert len(list(session.scalars(select(Question)))) == 4
+        assert session.scalar(select(Student).where(Student.external_id == "NEW-1")) is None
+
+    # Local newer timestamp wins the other way and pushes the local snapshot.
+    with db_b.session() as session:
+        session.add(Student(first_name="Lokalny", last_name="Nowszy", external_id="NEW-2"))
+        session.commit()
+    with db_a.session() as session:
+        question = Question(text="Piąte pytanie", points=1.0)
+        question.answers = [
+            Answer(text="A", is_correct=True, position=0),
+            Answer(text="B", is_correct=False, position=1),
+        ]
+        session.add(question)
+        session.commit()
+    assert auto_sync_once(settings_a, db_a, force=False)["action"] == "pushed"
+    fake_supabase["tables"]["sts_snapshots"][USER_ID]["updated_at"] = (
+        "2000-01-01T00:00:00+00:00"
+    )
+    resolved_local = auto_sync_once(settings_b, db_b, force=False)
+    assert resolved_local["action"] == "pushed"
+    assert resolved_local["conflict_resolved"] == "local_newer"
+    assert fake_supabase["tables"]["sts_snapshots"][USER_ID]["sha256"] == resolved_local["sha256"]
+    with db_b.session() as session:
+        assert len(list(session.scalars(select(Question)))) == 4
+        assert session.scalar(select(Student).where(Student.external_id == "NEW-2")) is not None
+
     # Disabled auto-sync is skipped by the background loop path.
     configure_auto_sync(settings_b, enabled=False)
     assert auto_sync_once(settings_b, db_b, force=False)["reason"] == "disabled"

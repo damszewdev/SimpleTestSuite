@@ -693,6 +693,30 @@ def _local_has_data(database) -> bool:
     return False
 
 
+def _local_updated_at(settings: Settings) -> datetime:
+    latest = 0.0
+    for path in (settings.db_path, Path(str(settings.db_path) + "-wal")):
+        try:
+            latest = max(latest, path.stat().st_mtime)
+        except OSError:
+            continue
+    if latest <= 0:
+        return datetime.fromtimestamp(0, tz=timezone.utc)
+    return datetime.fromtimestamp(latest, tz=timezone.utc)
+
+
+def _parse_remote_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
 def push_supabase_snapshot(
     settings: Settings,
     passphrase: str = "",
@@ -933,8 +957,10 @@ def auto_sync_once(
                 or last_local
                 or last_remote
             )
+            local_has_data = _local_has_data(database)
+            conflict_resolution = None
             if remote is None:
-                if not _local_has_data(database):
+                if not local_has_data:
                     message = "Brak danych do wysłania."
                     state = load_state(settings)
                     state["last_auto_sync_at"] = _now_iso()
@@ -945,10 +971,18 @@ def auto_sync_once(
                     return {"skipped": True, "action": "noop", "message": message}
                 action = "push"
             elif not has_history:
-                if not _local_has_data(database):
+                if not local_has_data:
                     action = "pull"
                 else:
-                    action = "conflict"
+                    # Both sides have data but no common history: keep the newer one.
+                    remote_updated = _parse_remote_timestamp(remote.get("updated_at"))
+                    local_updated = _local_updated_at(settings)
+                    if remote_updated is not None and remote_updated > local_updated:
+                        action = "pull"
+                        conflict_resolution = "remote_newer"
+                    else:
+                        action = "push"
+                        conflict_resolution = "local_newer"
             else:
                 local_changed = local_fp != last_local
                 remote_changed = remote_sha != last_remote
@@ -957,7 +991,18 @@ def auto_sync_once(
                 elif remote_changed and not local_changed:
                     action = "pull"
                 elif local_changed and remote_changed:
-                    action = "conflict"
+                    if not local_has_data:
+                        action = "pull"
+                        conflict_resolution = "empty_local"
+                    else:
+                        remote_updated = _parse_remote_timestamp(remote.get("updated_at"))
+                        local_updated = _local_updated_at(settings)
+                        if remote_updated is not None and remote_updated > local_updated:
+                            action = "pull"
+                            conflict_resolution = "remote_newer"
+                        else:
+                            action = "push"
+                            conflict_resolution = "local_newer"
                 else:
                     action = "noop"
             now = _now_iso()
@@ -965,29 +1010,34 @@ def auto_sync_once(
                 result = push_supabase_snapshot(settings, phrase)
                 state = load_state(settings)
                 state["last_auto_sync_at"] = now
-                state["last_auto_result"] = "Wysłano kopię do Supabase."
+                if conflict_resolution:
+                    state["last_auto_result"] = (
+                        "Wykryto rozbieżność — zachowano nowszą wersję lokalną i wysłano ją do chmury."
+                    )
+                else:
+                    state["last_auto_result"] = "Wysłano kopię do Supabase."
                 state["last_error"] = None
                 save_state(settings, state)
-                return {"skipped": False, "action": "pushed", **result}
+                response = {"skipped": False, "action": "pushed", **result}
+                if conflict_resolution:
+                    response["conflict_resolved"] = conflict_resolution
+                return response
             if action == "pull":
                 result = pull_supabase_snapshot(settings, phrase, database)
                 state = load_state(settings)
                 state["last_auto_sync_at"] = now
-                state["last_auto_result"] = "Pobrano kopię z Supabase."
+                if conflict_resolution:
+                    state["last_auto_result"] = (
+                        "Wykryto rozbieżność — pobrano nowszą wersję z chmury (lokalna kopia bezpieczeństwa zachowana)."
+                    )
+                else:
+                    state["last_auto_result"] = "Pobrano kopię z Supabase."
                 state["last_error"] = None
                 save_state(settings, state)
-                return {"skipped": False, "action": "pulled", **result}
-            if action == "conflict":
-                message = (
-                    "Konflikt automatycznej synchronizacji: lokalna baza i chmura "
-                    "zmieniły się od ostatniego syncu. Użyj ręcznie Wyślij kopię / Pobierz kopię."
-                )
-                state = load_state(settings)
-                state["last_auto_sync_at"] = now
-                state["last_auto_result"] = message
-                state["last_error"] = message
-                save_state(settings, state)
-                return {"skipped": True, "action": "conflict", "message": message}
+                response = {"skipped": False, "action": "pulled", **result}
+                if conflict_resolution:
+                    response["conflict_resolved"] = conflict_resolution
+                return response
             state = load_state(settings)
             state["last_auto_sync_at"] = now
             state["last_auto_result"] = "Brak zmian."

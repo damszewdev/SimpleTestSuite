@@ -70,10 +70,20 @@
       <button class="btn" type="submit">Zaloguj</button>
     </form>
   </div>
-  <form method="post" action="/settings/supabase/sync" class="form">
-    <div class="field">
-      <label for="supabase_sync_pass">Hasło szyfrowania kopii (opcjonalne, jeśli zapamiętane)</label>
-      <input id="supabase_sync_pass" name="passphrase" type="password" placeholder="{{ 'Zostaw puste — użyję zapamiętanego hasła' if supabase.passphrase_saved else 'Wpisz hasło szyfrowania' }}">
+  <form method="post" action="/settings/supabase/sync" class="form" data-confirm="Wymusić synchronizację w wybranym kierunku?">
+    <div class="grid two">
+      <div class="field">
+        <label for="supabase_sync_mode">Tryb</label>
+        <select id="supabase_sync_mode" name="mode">
+          <option value="auto">Automatycznie (bezpiecznie)</option>
+          <option value="push">Wymuś: wyślij lokalną bazę do chmury</option>
+          <option value="pull">Wymuś: pobierz bazę z chmury (nadpisze lokalną)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="supabase_sync_pass">Hasło szyfrowania kopii (opcjonalne, jeśli zapamiętane)</label>
+        <input id="supabase_sync_pass" name="passphrase" type="password" placeholder="{{ 'Zostaw puste — użyję zapamiętanego hasła' if supabase.passphrase_saved else 'Wpisz hasło szyfrowania' }}">
+      </div>
     </div>
     <label class="check"><input type="checkbox" name="remember" checked> Zapamiętaj hasło na tym komputerze (systemowy sejf / plik 0600)</label>
     <button class="btn primary" type="submit">Synchronizuj</button>

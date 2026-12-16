@@ -1197,6 +1197,10 @@ class SettingsPage(Page):
             "Automatyczna synchronizacja po zmianach danych i przy wyjściu"
         )
         self.supabase_auto.setChecked(True)
+        self.supabase_mode = QComboBox()
+        self.supabase_mode.addItem("Automatycznie (bezpiecznie)", "auto")
+        self.supabase_mode.addItem("Wymuś: wyślij lokalną bazę do chmury", "push")
+        self.supabase_mode.addItem("Wymuś: pobierz bazę z chmury (nadpisze lokalną)", "pull")
         self._supabase_passphrase_saved = False
         for label, widget in (
             ("URL projektu", self.supabase_url),
@@ -1208,6 +1212,8 @@ class SettingsPage(Page):
             cloud.body.addWidget(QLabel(label))
             cloud.body.addWidget(widget)
         cloud.body.addWidget(self.supabase_remember)
+        cloud.body.addWidget(QLabel("Tryb synchronizacji"))
+        cloud.body.addWidget(self.supabase_mode)
         cloud.body.addWidget(self.supabase_auto)
         cloud_buttons = FlowLayout(spacing=6)
         sync_supabase = QPushButton("Synchronizuj")
@@ -1407,7 +1413,15 @@ class SettingsPage(Page):
         if not passphrase and not self._supabase_passphrase_saved:
             error(self, "Podaj hasło szyfrowania kopii.")
             return
+        mode = str(self.supabase_mode.currentData() or "auto")
+        if mode == "pull" and QMessageBox.question(
+            self,
+            "Wymusić pobranie z chmury?",
+            "Lokalna baza zostanie zastąpiona kopią z Supabase (kopia bezpieczeństwa zostanie zachowana).",
+        ) != QMessageBox.StandardButton.Yes:
+            return
         payload = {
+            "mode": mode,
             "passphrase": passphrase,
             "remember": self.supabase_remember.isChecked(),
         }
