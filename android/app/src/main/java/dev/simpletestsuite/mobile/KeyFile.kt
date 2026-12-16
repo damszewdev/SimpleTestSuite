@@ -44,6 +44,21 @@ data class KeyStudent(
     val group: String
 )
 
+data class GradeBand(
+    val minPercent: Double,
+    val maxPercent: Double,
+    val grade: String
+)
+
+fun defaultGradeScale(): List<GradeBand> = listOf(
+    GradeBand(0.0, 50.0, "2"),
+    GradeBand(50.0, 60.0, "3"),
+    GradeBand(60.0, 70.0, "3.5"),
+    GradeBand(70.0, 80.0, "4"),
+    GradeBand(80.0, 90.0, "4.5"),
+    GradeBand(90.0, 100.0, "5")
+)
+
 data class QuestionKey(
     val number: Int,
     val points: Double,
@@ -70,12 +85,28 @@ data class MobileKey(
     val negativePoints: Double,
     val geometry: SheetGeometry,
     val copies: List<CopyKey>,
-    val students: List<KeyStudent> = emptyList()
+    val students: List<KeyStudent> = emptyList(),
+    val passThreshold: Double = 50.0,
+    val gradeScale: List<GradeBand> = defaultGradeScale()
 ) {
     fun copy(code: String): CopyKey? = copies.firstOrNull { it.code == code }
 
     val maxScore: Double
         get() = copies.maxOfOrNull { it.maxScore } ?: 0.0
+
+    fun isPassed(percent: Double): Boolean = percent >= passThreshold
+
+    fun gradeFor(percent: Double): String {
+        val bands = gradeScale.ifEmpty { defaultGradeScale() }
+        for ((index, band) in bands.withIndex()) {
+            if ((percent >= band.minPercent && percent < band.maxPercent) ||
+                (index == bands.lastIndex && percent >= band.minPercent)
+            ) {
+                return band.grade
+            }
+        }
+        return ""
+    }
 }
 
 /** Parser for the JSON exported by the desktop app ("Klucz do telefonu"). */
@@ -139,8 +170,28 @@ object KeyParser {
             negativePoints = exam.optDouble("negative_points", 0.0),
             geometry = geometry,
             copies = copies,
-            students = students
+            students = students,
+            passThreshold = exam.optDouble("pass_threshold", 50.0).let {
+                if (it.isFinite()) it.coerceIn(0.0, 100.0) else 50.0
+            },
+            gradeScale = parseGradeScale(exam.optJSONArray("grade_scale"))
         )
+    }
+
+    private fun parseGradeScale(json: JSONArray?): List<GradeBand> {
+        if (json == null) return defaultGradeScale()
+        val bands = buildList {
+            for (index in 0 until json.length()) {
+                val item = json.optJSONObject(index) ?: continue
+                val grade = text(item, "grade")
+                if (grade.isEmpty()) continue
+                val minimum = item.optDouble("min", Double.NaN)
+                val maximum = item.optDouble("max", Double.NaN)
+                if (!minimum.isFinite() || !maximum.isFinite()) continue
+                add(GradeBand(minimum, maximum, grade))
+            }
+        }
+        return bands.ifEmpty { defaultGradeScale() }
     }
 
     private fun fallbackId(session: JSONObject): String {

@@ -9,6 +9,8 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from .. import app_settings
+from ..app_settings import AppSettings
 from ..models import Session as ExamSession
 from .sessions import session_geometry
 from .students import list_students
@@ -30,8 +32,17 @@ def mobile_key_payload(
     db: Session,
     exam_session: ExamSession,
     builds_dir: Path | None = None,
+    *,
+    preferences: AppSettings | None = None,
 ) -> dict:
     """Build the key payload; raises ``ValueError`` when no copy has a key."""
+
+    if preferences is None:
+        preferences = (
+            app_settings.load(Path(builds_dir).parent)
+            if builds_dir is not None
+            else AppSettings()
+        )
 
     _layout, geometry = session_geometry(exam_session)
     # The printed PDF may use a template that has changed since the build.
@@ -86,6 +97,8 @@ def mobile_key_payload(
             "negative_points": (
                 exam_session.exam.negative_points if exam_session.exam else 0.0
             ),
+            "pass_threshold": preferences.pass_threshold,
+            "grade_scale": preferences.grade_scale,
         },
         "session": {
             "id": exam_session.id,

@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from .. import app_settings
 from ..models import Session as ExamSession
 from .google_drive import DriveClient, DriveError, access_token
 from .grading import apply_grade
@@ -146,9 +147,15 @@ def run_sync(db: Session, settings, passphrase: str) -> dict:
         "errors": [],
     }
 
+    preferences = app_settings.load(settings.data_dir)
     for exam_session in list_sessions(db):
         try:
-            payload = mobile_key_payload(db, exam_session, settings.builds_dir)
+            payload = mobile_key_payload(
+                db,
+                exam_session,
+                settings.builds_dir,
+                preferences=preferences,
+            )
         except ValueError:
             continue
         key_id = session_key_id(exam_session)

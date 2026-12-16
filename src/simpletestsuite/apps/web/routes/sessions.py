@@ -281,7 +281,10 @@ def session_mobile_key(
         return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
     try:
         payload = mobile_key_payload(
-            db, exam_session, request.app.state.settings.builds_dir
+            db,
+            exam_session,
+            request.app.state.settings.builds_dir,
+            preferences=app_settings.load(request.app.state.settings.data_dir),
         )
     except ValueError:
         return flash_redirect(

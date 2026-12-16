@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -37,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,11 +52,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.google.android.gms.auth.api.identity.Identity
+import dev.simpletestsuite.mobile.ui.theme.FailRed
+import dev.simpletestsuite.mobile.ui.theme.PassGreen
 import dev.simpletestsuite.mobile.ui.theme.SimpleTestSuiteTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -122,6 +130,7 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
     var pendingOverwrite by remember { mutableStateOf<ScanResult?>(null) }
     var pendingDelete by remember { mutableStateOf<MobileKey?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var resultPopup by remember { mutableStateOf<Pair<ScanResult, Boolean>?>(null) }
     var syncAuthorize by remember {
         mutableStateOf<((String?, String?) -> Unit)?>(null)
     }
@@ -192,6 +201,7 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
         results = resultStoreFor(key).upsert(result)
         refreshKeys()
         screen = Screen.Result(result, replaced)
+        resultPopup = result to replaced
     }
 
     fun processPhoto(file: File) {
@@ -318,7 +328,14 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
 
     val title = when (val current = screen) {
         is Screen.Home -> "Klucze testów"
-        is Screen.Scanner -> activeKey?.sessionName ?: "Skanuj arkusz"
+        is Screen.Scanner -> activeKey?.let { key ->
+            val exam = key.examTitle.ifBlank { key.sessionName }
+            if (key.sessionName.isNotBlank() && key.sessionName != exam) {
+                "$exam · ${key.sessionName}"
+            } else {
+                exam
+            }
+        } ?: "Skanuj arkusz"
         is Screen.Result -> "Wynik skanu"
         is Screen.Results -> "Wyniki"
         is Screen.Detail -> "Szczegóły"
@@ -433,6 +450,22 @@ fun ScannerRoot(darkMode: Boolean, onToggleTheme: () -> Unit) {
                         }
                     },
                     onBack = { screen = Screen.Home }
+                )
+            }
+            resultPopup?.let { (result, replaced) ->
+                ScanResultPopup(
+                    result = result,
+                    key = activeKey,
+                    replaced = replaced,
+                    onDismiss = { resultPopup = null },
+                    onNext = {
+                        resultPopup = null
+                        screen = Screen.Scanner
+                    },
+                    onResults = {
+                        resultPopup = null
+                        screen = Screen.Results
+                    }
                 )
             }
         }
@@ -551,7 +584,7 @@ private fun SyncScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    "Szyfrowana synchronizacja",
+                    "Logowanie Google i szyfrowana synchronizacja",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -601,7 +634,7 @@ private fun SyncScreen(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (busy) "Pracuję…" else "Synchronizuj z Google Drive")
+                    Text(if (busy) "Pracuję…" else "Zaloguj / synchronizuj z Google Drive")
                 }
                 if (busy) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -765,6 +798,100 @@ private fun HomeScreen(
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun ScanResultPopup(
+    result: ScanResult,
+    key: MobileKey?,
+    replaced: Boolean,
+    onDismiss: () -> Unit,
+    onNext: () -> Unit,
+    onResults: () -> Unit
+) {
+    val passed = key?.isPassed(result.percent) ?: (result.percent >= 50.0)
+    val grade = key?.gradeFor(result.percent).orEmpty().ifBlank { "—" }
+    val accent = if (passed) PassGreen else FailRed
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            shape = RoundedCornerShape(26.dp),
+            tonalElevation = 10.dp,
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    if (replaced) "Wynik nadpisany" else "Wynik skanu",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    result.student.ifBlank { "Arkusz ${result.code}" },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    "Kod: ${result.code}" +
+                        if (result.group.isNotBlank()) " · ${result.group}" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    "OCENA",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    grade,
+                    fontSize = 72.sp,
+                    lineHeight = 76.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent
+                )
+                Text(
+                    "${formatScore(result.score)} / ${formatScore(result.maxScore)} pkt",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    "${formatScore(result.percent)}%",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accent
+                )
+                Surface(
+                    color = accent,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (passed) "ZDANE" else "NIEZDANE",
+                        color = Color.White,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
+                    Text("Skanuj następny arkusz")
+                }
+                OutlinedButton(onClick = onResults, modifier = Modifier.fillMaxWidth()) {
+                    Text("Wyniki")
+                }
+                TextButton(onClick = onDismiss) { Text("Zamknij") }
+            }
+        }
     }
 }
 

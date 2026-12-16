@@ -19,9 +19,17 @@ file or fetched through encrypted Google Drive sync.
 
 ## Features
 
-- **Key library**: the home screen lists every imported key with its session,
-  date, group and scan progress; each key has its own **Skanuj** and **Wyniki**
-  actions and its own results file. Keys can be replaced or deleted independently.
+- **Key library / wybór sprawdzianu**: the home screen lists every imported key
+  with its session, date, group and scan progress; each key has its own
+  **Skanuj** and **Wyniki** actions and its own results file. Keys can be
+  replaced or deleted independently — the test selected for scanning is shown in
+  the scanner title bar.
+- **Login**: Google OAuth / Google Sign-In is used on the **Synchronizacja**
+  screen to access the private Drive `appDataFolder`; local scanning works
+  without logging in.
+- **Wynik po skanie**: a large result dialog shows the grade from the desktop
+  key's grade scale, `punkty / maks. punktów`, percentage and a green **ZDANE**
+  or red **NIEZDANE** badge according to the configured pass threshold.
 - CameraX preview with a sheet frame, torch, front/back camera and tap-to-focus.
 - Gallery fallback when camera permission is denied.
 - On-device OMR: ArUco marker detection, perspective warp, QR decoding, Otsu
