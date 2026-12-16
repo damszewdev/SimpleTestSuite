@@ -1,4 +1,4 @@
-.PHONY: install install-qt dev test run demo build qt-appimage kirigami-appimage kirigami-run backend android-apk clean
+.PHONY: install install-qt dev test lint e2e run demo build qt-appimage kirigami-appimage kirigami-run backend android-apk clean
 
 install:
 	python3 -m venv .venv
@@ -10,6 +10,12 @@ install-qt:
 
 test:
 	PYTHONPATH=src .venv/bin/python -m pytest -q
+
+lint:
+	.venv/bin/ruff check src tests --select F,E9
+
+e2e:
+	PYTHONPATH=src .venv/bin/python -m pytest -q tests/test_e2e_workflow.py
 
 run:
 	PYTHONPATH=src .venv/bin/python -m simpletestsuite serve --open

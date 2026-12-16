@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import date
 
 import pypdfium2 as pdfium
-import pytest
 
-from simpletestsuite.core.models import Answer, Exam, ExamQuestion, Question, Session, Student
+from simpletestsuite.core.models import Answer, Exam, ExamQuestion, Question, Student
 from simpletestsuite.core.services.sessions import create_session, get_session, render_session
-from simpletestsuite.core.typst.layout import default_layout
 
 
 def _exam(session):

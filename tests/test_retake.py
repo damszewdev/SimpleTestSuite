@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from simpletestsuite.core.models import Session
 from simpletestsuite.core.seed import create_demo
 from simpletestsuite.core.services.exams import create_exam
 from simpletestsuite.core.services.questions import create_question

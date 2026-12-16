@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import json
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from simpletestsuite.core.config import Settings
-from simpletestsuite.core.models import Copy, Question, Student
+from simpletestsuite.core.models import Copy, Question
 from simpletestsuite.apps.web.app import create_app
 
 

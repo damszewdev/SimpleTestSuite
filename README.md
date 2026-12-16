@@ -249,6 +249,13 @@ geometry, Typst rendering, synthetic OMR (including a perspective warp), grading
 scan review/manual correction, retakes, the web workflow, and SQLite
 backup/restore.
 
+`make e2e` runs the end-to-end workflow from roster and question creation
+(math, symbols, images) through exam/session build, filled scans with different
+scores, retake exams and anonymous answer sheets. GitHub Actions
+(`.github/workflows/ci.yml`) runs lint, the full pytest matrix, this workflow
+test with uploaded PDF/PNG/CSV artifacts, and builds the wheel, sdist and
+standalone backend for releases.
+
 Layout:
 
 ```text
