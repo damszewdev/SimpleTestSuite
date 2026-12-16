@@ -17,6 +17,9 @@ from ....core.services.backup import backup_database, restore_database
 from ....core.services.open import open_path
 from ....core.services.supabase import (
     SupabaseError,
+    auto_sync_once,
+    configure_auto_sync,
+    forget_supabase_passphrase,
     login_supabase,
     logout_supabase,
     pull_supabase_snapshot,
@@ -178,7 +181,9 @@ async def supabase_push(request: Request):
     form = await request.form()
     try:
         result = push_supabase_snapshot(
-            request.app.state.settings, str(form.get("passphrase", ""))
+            request.app.state.settings,
+            str(form.get("passphrase", "")),
+            remember=form.get("remember") == "on",
         )
     except SupabaseError as exc:
         return flash_redirect("/settings", f"Nie udało się wysłać kopii: {exc}", "bad")
@@ -197,6 +202,7 @@ async def supabase_pull(request: Request, db: Session = Depends(get_db)):
             request.app.state.settings,
             str(form.get("passphrase", "")),
             request.app.state.db,
+            remember=form.get("remember") == "on",
         )
     except SupabaseError as exc:
         return flash_redirect("/settings", f"Nie udało się pobrać kopii: {exc}", "bad")
@@ -204,3 +210,43 @@ async def supabase_pull(request: Request, db: Session = Depends(get_db)):
         "/settings",
         f"Kopia z Supabase wczytana ({result['size_bytes']} B). Poprzednia baza: {result['safety_backup']}",
     )
+
+
+@router.post("/supabase/auto")
+async def supabase_auto(request: Request):
+    form = await request.form()
+    try:
+        configure_auto_sync(
+            request.app.state.settings,
+            enabled=form.get("enabled") == "on",
+            interval_seconds=int(form.get("interval_seconds", 60) or 60),
+        )
+    except (SupabaseError, ValueError) as exc:
+        return flash_redirect("/settings", f"Nie udało się zapisać automatu: {exc}", "bad")
+    return flash_redirect("/settings", "Ustawienia automatycznej synchronizacji zapisane.")
+
+
+@router.post("/supabase/sync")
+def supabase_sync(request: Request):
+    try:
+        result = auto_sync_once(request.app.state.settings, request.app.state.db, force=True)
+    except SupabaseError as exc:
+        return flash_redirect("/settings", f"Nie udało się zsynchronizować: {exc}", "bad")
+    action = result.get("action")
+    messages = {
+        "pushed": "Wysłano zmianę do Supabase.",
+        "pulled": "Pobrano zmianę z Supabase.",
+        "conflict": result.get("message") or "Konflikt synchronizacji.",
+        "noop": result.get("message") or "Brak zmian.",
+    }
+    return flash_redirect(
+        "/settings",
+        messages.get(action, result.get("message") or "Synchronizacja zakończona."),
+        "bad" if action in {"conflict", "error"} else "ok",
+    )
+
+
+@router.post("/supabase/passphrase/forget")
+def supabase_forget_passphrase(request: Request):
+    forget_supabase_passphrase(request.app.state.settings)
+    return flash_redirect("/settings", "Zapamiętane hasło szyfrowania usunięte.")

@@ -8,6 +8,9 @@ from sqlalchemy.orm import Session
 from ...core.services.supabase import (
     SupabaseError,
     SupabaseHttpError,
+    auto_sync_once,
+    configure_auto_sync,
+    forget_supabase_passphrase,
     login_supabase,
     logout_supabase,
     pull_supabase_snapshot,
@@ -73,7 +76,9 @@ async def push(request: Request):
     payload = await request.json()
     try:
         return push_supabase_snapshot(
-            request.app.state.settings, str(payload.get("passphrase", ""))
+            request.app.state.settings,
+            str(payload.get("passphrase", "")),
+            remember=bool(payload.get("remember", False)),
         )
     except SupabaseError as exc:
         return _fail(str(exc))
@@ -88,6 +93,37 @@ async def pull(request: Request, db: Session = Depends(get_db)):
             request.app.state.settings,
             str(payload.get("passphrase", "")),
             request.app.state.db,
+            remember=bool(payload.get("remember", False)),
         )
     except (SupabaseError, SupabaseHttpError) as exc:
         return _fail(str(exc))
+
+
+@router.put("/supabase/auto")
+async def auto_config(request: Request):
+    payload = await request.json()
+    try:
+        return configure_auto_sync(
+            request.app.state.settings,
+            enabled=payload.get("enabled") if "enabled" in payload else None,
+            interval_seconds=(
+                payload.get("interval_seconds")
+                if "interval_seconds" in payload
+                else None
+            ),
+        )
+    except SupabaseError as exc:
+        return _fail(str(exc))
+
+
+@router.post("/supabase/sync")
+def sync_now(request: Request):
+    try:
+        return auto_sync_once(request.app.state.settings, request.app.state.db, force=True)
+    except SupabaseError as exc:
+        return _fail(str(exc))
+
+
+@router.delete("/supabase/passphrase")
+def forget_passphrase(request: Request):
+    return forget_supabase_passphrase(request.app.state.settings)

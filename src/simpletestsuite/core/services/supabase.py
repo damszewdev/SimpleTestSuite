@@ -13,7 +13,10 @@ import hashlib
 import io
 import json
 import os
+import shutil
+import subprocess
 import tempfile
+import threading
 import time
 import zipfile
 import urllib.error
@@ -24,7 +27,10 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from sqlalchemy import func, select
+
 from ..config import Settings
+from ..models import Exam, Question, Session as ExamSession, Student
 from .backup import backup_database, restore_database
 from .sync_crypto import (
     SyncCryptoError,
@@ -37,9 +43,30 @@ from .sync_crypto import (
 CONFIG_FILE = "supabase.json"
 SESSION_FILE = "supabase-session.json"
 STATE_FILE = "supabase-state.json"
+SECRETS_FILE = "supabase-secrets.json"
 META_TABLE = "sts_sync_meta"
 SNAPSHOT_TABLE = "sts_snapshots"
+KEYRING_SERVICE = "simpletestsuite-supabase"
+KEYRING_LABEL = "SimpleTestSuite Supabase passphrase"
 DEFAULT_TIMEOUT = 30
+DEFAULT_AUTO_INTERVAL = 60
+MIN_AUTO_INTERVAL = 15
+MAX_AUTO_INTERVAL = 86400
+
+_SYNC_LOCK = threading.RLock()
+
+_STATE_DEFAULTS: dict[str, Any] = {
+    "last_upload_at": None,
+    "last_download_at": None,
+    "last_error": None,
+    "passphrase_saved": False,
+    "auto_sync": True,
+    "auto_interval_seconds": DEFAULT_AUTO_INTERVAL,
+    "last_auto_sync_at": None,
+    "last_auto_result": None,
+    "last_remote_sha": None,
+    "last_local_fingerprint": None,
+}
 
 
 class SupabaseError(RuntimeError):
@@ -118,9 +145,19 @@ def save_config(settings: Settings, url: str, anon_key: str) -> dict:
     _write_private_json(_path(settings, CONFIG_FILE), config)
     if previous.get("url") and previous.get("url") != normalized:
         clear_session(settings)
+        _forget_passphrase_storage(settings)
         state = load_state(settings)
-        state["last_upload_at"] = None
-        state["last_download_at"] = None
+        for field in (
+            "last_upload_at",
+            "last_download_at",
+            "last_auto_sync_at",
+            "last_auto_result",
+            "last_remote_sha",
+            "last_local_fingerprint",
+        ):
+            state[field] = None
+        state["last_error"] = None
+        state["passphrase_saved"] = False
         save_state(settings, state)
     return config
 
@@ -142,11 +179,17 @@ def clear_session(settings: Settings) -> None:
 
 def load_state(settings: Settings) -> dict:
     data = _read_json(_path(settings, STATE_FILE))
+    changed = not data.get("device_id")
     if not data.get("device_id"):
         data["device_id"] = str(uuid4())
-        data.setdefault("last_upload_at", None)
-        data.setdefault("last_download_at", None)
-        data.setdefault("last_error", None)
+    for key, value in _STATE_DEFAULTS.items():
+        if key not in data:
+            data[key] = value
+            changed = True
+    if not isinstance(data.get("auto_interval_seconds"), int):
+        data["auto_interval_seconds"] = DEFAULT_AUTO_INTERVAL
+        changed = True
+    if changed:
         save_state(settings, data)
     return data
 
@@ -169,7 +212,159 @@ def supabase_status(settings: Settings) -> dict:
         "last_download_at": state.get("last_download_at"),
         "device_id": state.get("device_id"),
         "last_error": state.get("last_error"),
+        "passphrase_saved": bool(state.get("passphrase_saved")),
+        "auto_sync": bool(state.get("auto_sync", True)),
+        "auto_interval_seconds": int(
+            state.get("auto_interval_seconds") or DEFAULT_AUTO_INTERVAL
+        ),
+        "last_auto_sync_at": state.get("last_auto_sync_at"),
+        "last_auto_result": state.get("last_auto_result"),
     }
+
+
+# --- remembered encryption passphrase --------------------------------------
+
+
+def _keyring_account(settings: Settings) -> str:
+    raw = str(Path(settings.data_dir).resolve()).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:24]
+
+
+def _secret_tool() -> str | None:
+    if os.environ.get("STS_SUPABASE_KEYRING", "1") == "0":
+        return None
+    tool = shutil.which("secret-tool")
+    if not tool or not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return None
+    return tool
+
+
+def _keyring_store(settings: Settings, passphrase: str) -> bool:
+    tool = _secret_tool()
+    if not tool:
+        return False
+    try:
+        result = subprocess.run(
+            [
+                tool,
+                "store",
+                "--label",
+                KEYRING_LABEL,
+                "service",
+                KEYRING_SERVICE,
+                "account",
+                _keyring_account(settings),
+            ],
+            input=passphrase,
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
+def _keyring_lookup(settings: Settings) -> str | None:
+    tool = _secret_tool()
+    if not tool:
+        return None
+    try:
+        result = subprocess.run(
+            [
+                tool,
+                "lookup",
+                "service",
+                KEYRING_SERVICE,
+                "account",
+                _keyring_account(settings),
+            ],
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode == 0 and result.stdout:
+        return result.stdout
+    return None
+
+
+def _keyring_clear(settings: Settings) -> None:
+    tool = _secret_tool()
+    if not tool:
+        return
+    try:
+        subprocess.run(
+            [
+                tool,
+                "clear",
+                "service",
+                KEYRING_SERVICE,
+                "account",
+                _keyring_account(settings),
+            ],
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def remember_supabase_passphrase(settings: Settings, passphrase: str) -> str:
+    if not passphrase:
+        raise SupabaseError("Hasło szyfrowania kopii jest puste.")
+    backend = "keyring" if _keyring_store(settings, passphrase) else "file"
+    secrets_path = _path(settings, SECRETS_FILE)
+    if backend == "keyring":
+        secrets_path.unlink(missing_ok=True)
+    else:
+        _write_private_json(secrets_path, {"passphrase": passphrase})
+    state = load_state(settings)
+    state["passphrase_saved"] = True
+    save_state(settings, state)
+    return backend
+
+
+def load_remembered_passphrase(settings: Settings) -> str | None:
+    data = _read_json(_path(settings, SECRETS_FILE))
+    phrase = data.get("passphrase")
+    if isinstance(phrase, str) and phrase:
+        return phrase
+    value = _keyring_lookup(settings)
+    if value:
+        return value
+    return None
+
+
+def _forget_passphrase_storage(settings: Settings) -> None:
+    _keyring_clear(settings)
+    _path(settings, SECRETS_FILE).unlink(missing_ok=True)
+
+
+def forget_supabase_passphrase(settings: Settings) -> dict:
+    _forget_passphrase_storage(settings)
+    state = load_state(settings)
+    state["passphrase_saved"] = False
+    save_state(settings, state)
+    return supabase_status(settings)
+
+
+def _resolve_passphrase(
+    settings: Settings, passphrase: str | None, *, remember: bool
+) -> str:
+    phrase = str(passphrase or "")
+    if phrase:
+        if remember:
+            remember_supabase_passphrase(settings, phrase)
+        return phrase
+    remembered = load_remembered_passphrase(settings)
+    if remembered:
+        return remembered
+    raise SupabaseError(
+        "Podaj hasło szyfrowania kopii w chmurze albo zapamiętaj je przy pierwszym syncu."
+    )
 
 
 # --- HTTP client ------------------------------------------------------------
@@ -372,6 +567,20 @@ def login_supabase(settings: Settings, email: str, password: str) -> dict:
 
 def logout_supabase(settings: Settings) -> dict:
     clear_session(settings)
+    _forget_passphrase_storage(settings)
+    state = load_state(settings)
+    for field in (
+        "last_upload_at",
+        "last_download_at",
+        "last_auto_sync_at",
+        "last_auto_result",
+        "last_remote_sha",
+        "last_local_fingerprint",
+    ):
+        state[field] = None
+    state["last_error"] = None
+    state["passphrase_saved"] = False
+    save_state(settings, state)
     return supabase_status(settings)
 
 
@@ -434,156 +643,383 @@ def _record_error(settings: Settings, message: str) -> None:
     save_state(settings, state)
 
 
-def push_supabase_snapshot(settings: Settings, passphrase: str) -> dict:
-    if not passphrase:
-        raise SupabaseError("Podaj hasło szyfrowania kopii w chmurze.")
-    client = SupabaseClient(settings)
-    try:
-        user = client.current_user()
-        user_id = str(user.get("id") or "")
-        if not user_id:
-            raise SupabaseError("Nie udało się ustalić użytkownika Supabase.")
-        key = _cloud_vault(client, user_id, passphrase, create=True)
-        state = load_state(settings)
-        with tempfile.TemporaryDirectory(prefix="sts-supabase-") as raw_dir:
-            temp_dir = Path(raw_dir)
-            snapshot_path = temp_dir / "snapshot.sqlite3"
-            backup_database(settings.db_path, snapshot_path)
-            archive_path = temp_dir / "snapshot.zip"
-            with zipfile.ZipFile(
-                archive_path, "w", compression=zipfile.ZIP_DEFLATED
-            ) as archive:
-                archive.write(snapshot_path, "database.sqlite3")
-                question_dir = settings.uploads_dir / "questions"
-                if question_dir.is_dir():
-                    for path in sorted(question_dir.rglob("*")):
-                        if path.is_file():
-                            relative = path.relative_to(question_dir).as_posix()
-                            archive.write(path, f"uploads/questions/{relative}")
-            raw = archive_path.read_bytes()
-        digest = hashlib.sha256(raw).hexdigest()
-        envelope = encrypt(key, raw)
-        now = _now_iso()
-        client.upsert_row(
-            SNAPSHOT_TABLE,
-            {
-                "user_id": user_id,
-                "device_id": state["device_id"],
-                "envelope": envelope,
-                "sha256": digest,
-                "size_bytes": len(raw),
-                "updated_at": now,
-            },
-            "user_id",
-        )
-        state["last_upload_at"] = now
-        state["last_error"] = None
-        save_state(settings, state)
-    except SupabaseError as exc:
-        _record_error(settings, str(exc))
-        raise
-    except Exception as exc:  # noqa: BLE001 - stored for the status panel
-        _record_error(settings, str(exc))
-        raise SupabaseError(f"Nie udało się wysłać kopii: {exc}") from exc
+def configure_auto_sync(
+    settings: Settings,
+    *,
+    enabled: bool | None = None,
+    interval_seconds: int | None = None,
+) -> dict:
+    state = load_state(settings)
+    if enabled is not None:
+        state["auto_sync"] = bool(enabled)
+    if interval_seconds is not None:
+        try:
+            interval = int(interval_seconds)
+        except (TypeError, ValueError) as exc:
+            raise SupabaseError("interwał automatycznej synchronizacji musi być liczbą") from exc
+        if interval < MIN_AUTO_INTERVAL or interval > MAX_AUTO_INTERVAL:
+            raise SupabaseError(
+                f"interwał musi mieścić się w zakresie {MIN_AUTO_INTERVAL}–{MAX_AUTO_INTERVAL} s"
+            )
+        state["auto_interval_seconds"] = interval
+    save_state(settings, state)
+    return supabase_status(settings)
+
+
+def _local_fingerprint(settings: Settings) -> str:
+    digest = hashlib.sha256()
+    for path in (settings.db_path, Path(str(settings.db_path) + "-wal")):
+        try:
+            stat = path.stat()
+            digest.update(f"{path.name}:{stat.st_size}:{stat.st_mtime_ns};".encode())
+        except OSError:
+            digest.update(f"{path.name}:missing;".encode())
+    question_dir = settings.uploads_dir / "questions"
+    if question_dir.is_dir():
+        for path in sorted(question_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            try:
+                stat = path.stat()
+                relative = path.relative_to(question_dir).as_posix()
+                digest.update(f"{relative}:{stat.st_size}:{stat.st_mtime_ns};".encode())
+            except OSError:
+                continue
+    return digest.hexdigest()
+
+
+def _local_has_data(database) -> bool:
+    with database.session() as session:
+        for model in (Question, Student, Exam, ExamSession):
+            if (session.scalar(select(func.count()).select_from(model)) or 0) > 0:
+                return True
+    return False
+
+
+def push_supabase_snapshot(
+    settings: Settings,
+    passphrase: str = "",
+    *,
+    remember: bool = False,
+) -> dict:
+    with _SYNC_LOCK:
+        phrase = _resolve_passphrase(settings, passphrase, remember=remember)
+        client = SupabaseClient(settings)
+        try:
+            user = client.current_user()
+            user_id = str(user.get("id") or "")
+            if not user_id:
+                raise SupabaseError("Nie udało się ustalić użytkownika Supabase.")
+            key = _cloud_vault(client, user_id, phrase, create=True)
+            state = load_state(settings)
+            with tempfile.TemporaryDirectory(prefix="sts-supabase-") as raw_dir:
+                temp_dir = Path(raw_dir)
+                snapshot_path = temp_dir / "snapshot.sqlite3"
+                backup_database(settings.db_path, snapshot_path)
+                archive_path = temp_dir / "snapshot.zip"
+                with zipfile.ZipFile(
+                    archive_path, "w", compression=zipfile.ZIP_DEFLATED
+                ) as archive:
+                    archive.write(snapshot_path, "database.sqlite3")
+                    question_dir = settings.uploads_dir / "questions"
+                    if question_dir.is_dir():
+                        for path in sorted(question_dir.rglob("*")):
+                            if path.is_file():
+                                relative = path.relative_to(question_dir).as_posix()
+                                archive.write(path, f"uploads/questions/{relative}")
+                raw = archive_path.read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            local_fingerprint = _local_fingerprint(settings)
+            envelope = encrypt(key, raw)
+            now = _now_iso()
+            client.upsert_row(
+                SNAPSHOT_TABLE,
+                {
+                    "user_id": user_id,
+                    "device_id": state["device_id"],
+                    "envelope": envelope,
+                    "sha256": digest,
+                    "size_bytes": len(raw),
+                    "updated_at": now,
+                },
+                "user_id",
+            )
+            state["last_upload_at"] = now
+            state["last_error"] = None
+            state["last_remote_sha"] = digest
+            state["last_local_fingerprint"] = local_fingerprint
+            save_state(settings, state)
+        except SupabaseError as exc:
+            _record_error(settings, str(exc))
+            raise
+        except Exception as exc:  # noqa: BLE001 - stored for the status panel
+            _record_error(settings, str(exc))
+            raise SupabaseError(f"Nie udało się wysłać kopii: {exc}") from exc
     return {
         "ok": True,
         "uploaded_bytes": len(raw),
         "sha256": digest,
         "last_upload_at": now,
+        "passphrase_saved": bool(state.get("passphrase_saved")),
         "email": user.get("email"),
     }
 
 
-def pull_supabase_snapshot(settings: Settings, passphrase: str, database) -> dict:
-    if not passphrase:
-        raise SupabaseError("Podaj hasło szyfrowania kopii w chmurze.")
-    client = SupabaseClient(settings)
-    try:
-        user = client.current_user()
-        user_id = str(user.get("id") or "")
-        if not user_id:
-            raise SupabaseError("Nie udało się ustalić użytkownika Supabase.")
-        key = _cloud_vault(client, user_id, passphrase, create=False)
-        rows = client.select_rows(
-            SNAPSHOT_TABLE,
-            {"select": "*", "user_id": f"eq.{user_id}", "limit": "1"},
-        )
-        if not rows:
-            raise SupabaseError(
-                "Brak kopii w chmurze — najpierw wyślij kopię z urządzenia."
+def pull_supabase_snapshot(
+    settings: Settings,
+    passphrase: str = "",
+    database=None,
+    *,
+    remember: bool = False,
+) -> dict:
+    if database is None:
+        raise SupabaseError("Brak dostępu do lokalnej bazy danych.")
+    with _SYNC_LOCK:
+        phrase = _resolve_passphrase(settings, passphrase, remember=remember)
+        client = SupabaseClient(settings)
+        try:
+            user = client.current_user()
+            user_id = str(user.get("id") or "")
+            if not user_id:
+                raise SupabaseError("Nie udało się ustalić użytkownika Supabase.")
+            key = _cloud_vault(client, user_id, phrase, create=False)
+            rows = client.select_rows(
+                SNAPSHOT_TABLE,
+                {"select": "*", "user_id": f"eq.{user_id}", "limit": "1"},
             )
-        row = rows[0]
-        try:
-            raw = decrypt(key, row.get("envelope"))
-        except SyncCryptoError as exc:
-            raise SupabaseError(str(exc)) from exc
-        expected = str(row.get("sha256") or "")
-        actual = hashlib.sha256(raw).hexdigest()
-        if expected and actual != expected:
-            raise SupabaseError("Kopia w chmurze jest uszkodzona (niezgodny SHA-256).")
-        destination = settings.uploads_dir / f"supabase-restore-{uuid4().hex}.sqlite3"
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        question_dir = settings.uploads_dir / "questions"
-        restored_images = 0
-        try:
-            if zipfile.is_zipfile(io.BytesIO(raw)):
-                with tempfile.TemporaryDirectory(prefix="sts-supabase-") as raw_dir:
-                    archive_path = Path(raw_dir) / "snapshot.zip"
-                    archive_path.write_bytes(raw)
-                    with zipfile.ZipFile(archive_path) as archive:
-                        database_name = next(
-                            (
-                                name
-                                for name in archive.namelist()
-                                if name == "database.sqlite3"
-                            ),
-                            None,
-                        )
-                        if database_name is None:
-                            raise SupabaseError(
-                                "Kopia w chmurze nie zawiera pliku database.sqlite3."
+            if not rows:
+                raise SupabaseError(
+                    "Brak kopii w chmurze — najpierw wyślij kopię z urządzenia."
+                )
+            row = rows[0]
+            try:
+                raw = decrypt(key, row.get("envelope"))
+            except SyncCryptoError as exc:
+                raise SupabaseError(str(exc)) from exc
+            expected = str(row.get("sha256") or "")
+            actual = hashlib.sha256(raw).hexdigest()
+            if expected and actual != expected:
+                raise SupabaseError("Kopia w chmurze jest uszkodzona (niezgodny SHA-256).")
+            destination = settings.uploads_dir / f"supabase-restore-{uuid4().hex}.sqlite3"
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            question_dir = settings.uploads_dir / "questions"
+            restored_images = 0
+            try:
+                if zipfile.is_zipfile(io.BytesIO(raw)):
+                    with tempfile.TemporaryDirectory(prefix="sts-supabase-") as raw_dir:
+                        archive_path = Path(raw_dir) / "snapshot.zip"
+                        archive_path.write_bytes(raw)
+                        with zipfile.ZipFile(archive_path) as archive:
+                            database_name = next(
+                                (
+                                    name
+                                    for name in archive.namelist()
+                                    if name == "database.sqlite3"
+                                ),
+                                None,
                             )
-                        destination.write_bytes(archive.read(database_name))
-                        question_dir.mkdir(parents=True, exist_ok=True)
-                        for member in archive.infolist():
-                            prefix = "uploads/questions/"
-                            if member.is_dir() or not member.filename.startswith(prefix):
-                                continue
-                            relative = Path(member.filename.removeprefix(prefix))
-                            if relative.is_absolute() or ".." in relative.parts:
-                                continue
-                            target = question_dir / relative
-                            target.parent.mkdir(parents=True, exist_ok=True)
-                            target.write_bytes(archive.read(member))
-                            restored_images += 1
-            else:
-                # Backwards compatibility with raw SQLite snapshot envelopes.
-                destination.write_bytes(raw)
-            safety = restore_database(database, destination)
-        except SupabaseError:
+                            if database_name is None:
+                                raise SupabaseError(
+                                    "Kopia w chmurze nie zawiera pliku database.sqlite3."
+                                )
+                            destination.write_bytes(archive.read(database_name))
+                            question_dir.mkdir(parents=True, exist_ok=True)
+                            for member in archive.infolist():
+                                prefix = "uploads/questions/"
+                                if member.is_dir() or not member.filename.startswith(prefix):
+                                    continue
+                                relative = Path(member.filename.removeprefix(prefix))
+                                if relative.is_absolute() or ".." in relative.parts:
+                                    continue
+                                target = question_dir / relative
+                                target.parent.mkdir(parents=True, exist_ok=True)
+                                target.write_bytes(archive.read(member))
+                                restored_images += 1
+                else:
+                    # Backwards compatibility with raw SQLite snapshot envelopes.
+                    destination.write_bytes(raw)
+                safety = restore_database(database, destination)
+            except SupabaseError:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                raise SupabaseError(f"Nie udało się wczytać kopii z chmury: {exc}") from exc
+            finally:
+                destination.unlink(missing_ok=True)
+            now = _now_iso()
+            state = load_state(settings)
+            state["last_download_at"] = now
+            state["last_error"] = None
+            state["last_remote_sha"] = actual
+            state["last_local_fingerprint"] = _local_fingerprint(settings)
+            save_state(settings, state)
+        except SupabaseError as exc:
+            _record_error(settings, str(exc))
             raise
         except Exception as exc:  # noqa: BLE001
-            raise SupabaseError(f"Nie udało się wczytać kopii z chmury: {exc}") from exc
-        finally:
-            destination.unlink(missing_ok=True)
-        now = _now_iso()
-        state = load_state(settings)
-        state["last_download_at"] = now
-        state["last_error"] = None
-        save_state(settings, state)
-    except SupabaseError as exc:
-        _record_error(settings, str(exc))
-        raise
-    except Exception as exc:  # noqa: BLE001
-        _record_error(settings, str(exc))
-        raise SupabaseError(f"Nie udało się pobrać kopii: {exc}") from exc
+            _record_error(settings, str(exc))
+            raise SupabaseError(f"Nie udało się pobrać kopii: {exc}") from exc
     return {
         "ok": True,
         "restored": True,
         "size_bytes": len(raw),
         "sha256": actual,
         "last_download_at": now,
+        "passphrase_saved": bool(state.get("passphrase_saved")),
         "safety_backup": str(safety),
         "question_images": restored_images,
         "email": user.get("email"),
     }
+
+
+def auto_sync_once(settings: Settings, database, *, force: bool = False) -> dict:
+    """Conflict-safe background sync: push local changes or pull remote ones.
+
+    If both sides changed since the last successful sync, nothing is overwritten;
+    the conflict is reported and the user chooses manually.
+    """
+
+    with _SYNC_LOCK:
+        state = load_state(settings)
+        if not load_config(settings) or not load_session(settings):
+            return {"skipped": True, "action": "skipped", "reason": "not_connected"}
+        if not force and not state.get("auto_sync", True):
+            return {"skipped": True, "action": "skipped", "reason": "disabled"}
+        phrase = load_remembered_passphrase(settings)
+        if not phrase:
+            message = "Brak zapamiętanego hasła szyfrowania kopii."
+            state = load_state(settings)
+            state["last_auto_sync_at"] = _now_iso()
+            state["last_auto_result"] = message
+            state["last_error"] = message
+            save_state(settings, state)
+            return {
+                "skipped": True,
+                "action": "skipped",
+                "reason": "no_passphrase",
+                "message": message,
+            }
+        try:
+            client = SupabaseClient(settings)
+            user = client.current_user()
+            user_id = str(user.get("id") or "")
+            if not user_id:
+                raise SupabaseError("Nie udało się ustalić użytkownika Supabase.")
+            rows = client.select_rows(
+                SNAPSHOT_TABLE,
+                {
+                    "select": "device_id,sha256,updated_at,size_bytes",
+                    "user_id": f"eq.{user_id}",
+                    "limit": "1",
+                },
+            )
+            remote = rows[0] if rows else None
+            remote_sha = str(remote.get("sha256") or "") if remote else ""
+            remote_sha = remote_sha or None
+            local_fp = _local_fingerprint(settings)
+            last_local = state.get("last_local_fingerprint")
+            last_remote = state.get("last_remote_sha")
+            has_history = bool(
+                state.get("last_upload_at")
+                or state.get("last_download_at")
+                or last_local
+                or last_remote
+            )
+            if remote is None:
+                if not _local_has_data(database):
+                    message = "Brak danych do wysłania."
+                    state = load_state(settings)
+                    state["last_auto_sync_at"] = _now_iso()
+                    state["last_auto_result"] = message
+                    state["last_error"] = None
+                    state["last_local_fingerprint"] = local_fp
+                    save_state(settings, state)
+                    return {"skipped": True, "action": "noop", "message": message}
+                action = "push"
+            elif not has_history:
+                if not _local_has_data(database):
+                    action = "pull"
+                else:
+                    action = "conflict"
+            else:
+                local_changed = local_fp != last_local
+                remote_changed = remote_sha != last_remote
+                if local_changed and not remote_changed:
+                    action = "push"
+                elif remote_changed and not local_changed:
+                    action = "pull"
+                elif local_changed and remote_changed:
+                    action = "conflict"
+                else:
+                    action = "noop"
+            now = _now_iso()
+            if action == "push":
+                result = push_supabase_snapshot(settings, phrase)
+                state = load_state(settings)
+                state["last_auto_sync_at"] = now
+                state["last_auto_result"] = "Wysłano kopię do Supabase."
+                state["last_error"] = None
+                save_state(settings, state)
+                return {"skipped": False, "action": "pushed", **result}
+            if action == "pull":
+                result = pull_supabase_snapshot(settings, phrase, database)
+                state = load_state(settings)
+                state["last_auto_sync_at"] = now
+                state["last_auto_result"] = "Pobrano kopię z Supabase."
+                state["last_error"] = None
+                save_state(settings, state)
+                return {"skipped": False, "action": "pulled", **result}
+            if action == "conflict":
+                message = (
+                    "Konflikt automatycznej synchronizacji: lokalna baza i chmura "
+                    "zmieniły się od ostatniego syncu. Użyj ręcznie Wyślij kopię / Pobierz kopię."
+                )
+                state = load_state(settings)
+                state["last_auto_sync_at"] = now
+                state["last_auto_result"] = message
+                state["last_error"] = message
+                save_state(settings, state)
+                return {"skipped": True, "action": "conflict", "message": message}
+            state = load_state(settings)
+            state["last_auto_sync_at"] = now
+            state["last_auto_result"] = "Brak zmian."
+            state["last_error"] = None
+            state["last_local_fingerprint"] = local_fp
+            save_state(settings, state)
+            return {"skipped": True, "action": "noop", "message": "Brak zmian."}
+        except SupabaseError as exc:
+            state = load_state(settings)
+            state["last_auto_sync_at"] = _now_iso()
+            state["last_auto_result"] = str(exc)
+            state["last_error"] = str(exc)
+            save_state(settings, state)
+            raise
+
+
+def auto_sync_loop(settings: Settings, database, stop_event: threading.Event) -> None:
+    """Daemon loop used by the server lifespan; waits before each attempt."""
+
+    first = True
+    while not stop_event.is_set():
+        state = load_state(settings)
+        interval = int(state.get("auto_interval_seconds") or DEFAULT_AUTO_INTERVAL)
+        interval = max(MIN_AUTO_INTERVAL, min(MAX_AUTO_INTERVAL, interval))
+        delay = min(5, interval) if first else interval
+        first = False
+        if stop_event.wait(delay):
+            break
+        try:
+            state = load_state(settings)
+            if not state.get("auto_sync", True):
+                continue
+            auto_sync_once(settings, database, force=False)
+        except SupabaseError:
+            continue
+        except Exception as exc:  # noqa: BLE001 - never kill the daemon thread
+            try:
+                state = load_state(settings)
+                state["last_auto_sync_at"] = _now_iso()
+                state["last_auto_result"] = str(exc)
+                state["last_error"] = str(exc)
+                save_state(settings, state)
+            except Exception:
+                pass

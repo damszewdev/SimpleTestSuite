@@ -19,8 +19,11 @@ chmurą jest testowe i włączane tylko wtedy, gdy użytkownik je skonfiguruje.
   Chmura widzi tylko zaszyfrowaną kopertę, rozmiar, SHA-256 i identyfikator
   urządzenia.
 - **Pliki lokalne:** konfiguracja, sesja i znaczniki synchronizacji leżą w
-  katalogu danych z uprawnieniami `0600`. Hasło Supabase nie jest zapisywane;
-  hasło szyfrowania kopii jest używane tylko w pamięci operacji.
+  katalogu danych z uprawnieniami `0600`. Hasło Supabase nie jest zapisywane.
+  Hasło szyfrowania kopii można zapamiętać: aplikacja używa systemowego sejfu
+  (`secret-tool` / Secret Service, np. KWallet), a gdy go nie ma — pliku
+  `supabase-secrets.json` z uprawnieniami `0600`. Wylogowanie i zmiana URL
+  projektu usuwają zapamiętane hasło.
 - **HTTPS:** adres inny niż HTTPS jest odrzucany (HTTP dopuszczono wyłącznie
   dla `localhost`/`127.0.0.1` w testach).
 
@@ -47,9 +50,25 @@ Supabase Auth + RLS.
    - API: `PUT /api/v1/supabase/config`, `POST /api/v1/supabase/login`,
      `POST /api/v1/supabase/test`.
 6. **Wyślij kopię** tworzy (przy pierwszym użyciu) sejf z solą i hasłem
-   szyfrowania, pakuje bazę i wysyła zaszyfrowany zrzut.
+   szyfrowania, pakuje bazę i wysyła zaszyfrowany zrzut. Zaznacz „Zapamiętaj
+   hasło”, aby kolejne synchronizacje nie pytały o nie ponownie.
 7. **Pobierz kopię** pobiera najnowszy zrzut, weryfikuje SHA-256, odszyfrowuje
    i zastępuje lokalną bazę (wcześniej zapisując kopię bezpieczeństwa).
+8. **Automatyczna synchronizacja w tle** (domyślnie włączona, domyślnie co
+   60 s, konfigurowalny interwał 15–86400 s) działa w procesie lokalnego
+   backendu:
+   - jeśli lokalna baza zmieniła się, a chmura nie — automatycznie wysyła kopię,
+   - jeśli chmura zmieniła się, a lokalnie nic — automatycznie pobiera kopię,
+   - jeśli zmieniły się obie strony — nic nie nadpisuje i zapisuje konflikt
+     w statusie; wtedy trzeba ręcznie wybrać **Wyślij kopię** albo
+     **Pobierz kopię**,
+   - pierwsze uruchomienie na pustej lokalnej bazie z istniejącą kopią w chmurze
+     automatycznie ją pobiera; pierwszy sync dwóch niepustych baz bez historii
+     jest traktowany jako konflikt.
+   Automatyczna synchronizacja wymaga zapamiętanego hasła szyfrowania.
+9. **Synchronizuj teraz** uruchamia tę samą, bezpieczną logikę automatyczną
+   od razu (również przy wyłączonym automacie), a przyciski **Wyślij kopię** /
+   **Pobierz kopię** pozostają do ręcznego wymuszenia kierunku.
 
 ## Co jest synchronizowane
 
@@ -70,6 +89,9 @@ Lokalny plik `supabase-state.json` przechowuje osobno:
 
 - `last_upload_at` — czas ostatniej udanej wysyłki,
 - `last_download_at` — czas ostatniego udanego pobrania,
+- `last_auto_sync_at` / `last_auto_result` — wynik automatycznego przebiegu,
+- `passphrase_saved`, `auto_sync`, `auto_interval_seconds`,
+- `last_remote_sha` / `last_local_fingerprint` — wykrywanie zmian i konfliktów,
 - `device_id` i `last_error`.
 
 Znacznik jest aktualizowany tylko po udanej operacji; błąd sieci nie gubi

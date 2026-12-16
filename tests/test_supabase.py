@@ -17,12 +17,16 @@ from simpletestsuite.core.models import Answer, Question, Student
 from simpletestsuite.core.services.supabase import (
     SupabaseError,
     SupabaseHttpError,
+    auto_sync_once,
+    configure_auto_sync,
+    forget_supabase_passphrase,
     load_session,
     load_state,
     login_supabase,
     logout_supabase,
     pull_supabase_snapshot,
     push_supabase_snapshot,
+    remember_supabase_passphrase,
     save_config,
     supabase_status,
     test_supabase_connection as check_supabase_connection,
@@ -295,13 +299,28 @@ def test_supabase_api_web_and_status(tmp_path, fake_supabase):
         assert tested.status_code == 200
         assert tested.json()["table_ready"] is True
 
+        auto = client.put(
+            "/api/v1/supabase/auto",
+            json={"enabled": False, "interval_seconds": 30},
+        )
+        assert auto.status_code == 200
+        assert auto.json()["auto_sync"] is False
+        assert auto.json()["auto_interval_seconds"] == 30
+        client.put("/api/v1/supabase/auto", json={"enabled": True, "interval_seconds": 60})
+
         client.post("/api/v1/demo")
         pushed = client.post(
-            "/api/v1/supabase/push", json={"passphrase": "hasło chmury"}
+            "/api/v1/supabase/push",
+            json={"passphrase": "hasło chmury", "remember": True},
         )
         assert pushed.status_code == 200
         assert pushed.json()["ok"] is True
-        assert client.get("/api/v1/supabase/status").json()["last_upload_at"]
+        status = client.get("/api/v1/supabase/status").json()
+        assert status["last_upload_at"]
+        assert status["passphrase_saved"] is True
+        synced = client.post("/api/v1/supabase/sync")
+        assert synced.status_code == 200
+        assert synced.json()["action"] in {"noop", "pushed", "pulled"}
 
         page = client.get("/settings")
         assert page.status_code == 200
@@ -311,11 +330,17 @@ def test_supabase_api_web_and_status(tmp_path, fake_supabase):
             "Zaloguj",
             "Wyślij kopię do Supabase",
             "Pobierz kopię z Supabase",
+            "Synchronizuj teraz",
+            "Automatyczna synchronizacja w tle",
+            "Zapomnij hasło",
             "Test połączenia",
         ):
             assert label in page.text
         assert ANON_KEY not in page.text
 
+        forgot = client.delete("/api/v1/supabase/passphrase")
+        assert forgot.status_code == 200
+        assert forgot.json()["passphrase_saved"] is False
         logged_out = client.post("/api/v1/supabase/logout")
         assert logged_out.json()["connected"] is False
 
@@ -402,3 +427,110 @@ def test_supabase_migration_has_rls_and_no_service_role():
     assert "to authenticated" in sql
     assert "revoke all" in sql and "from anon" in sql
     assert "to service_role" not in sql
+
+
+def test_supabase_remembers_passphrase_securely(tmp_path, fake_supabase):
+    settings = Settings(data_dir=tmp_path)
+    database = _seed_db(settings)
+    save_config(settings, "https://demo.supabase.co", ANON_KEY)
+    login_supabase(settings, EMAIL, PASSWORD)
+
+    pushed = push_supabase_snapshot(settings, "hasło chmury", remember=True)
+    assert pushed["passphrase_saved"] is True
+    secrets_file = tmp_path / "supabase-secrets.json"
+    assert secrets_file.is_file()
+    assert secrets_file.stat().st_mode & 0o777 == 0o600
+    assert supabase_status(settings)["passphrase_saved"] is True
+
+    with database.session() as session:
+        session.delete(session.scalar(select(Question)))
+        session.commit()
+    pulled = pull_supabase_snapshot(settings, "", database)
+    assert pulled["restored"] is True
+    with database.session() as session:
+        assert session.scalar(select(Question)) is not None
+
+    forgot = forget_supabase_passphrase(settings)
+    assert forgot["passphrase_saved"] is False
+    assert not secrets_file.exists()
+    with pytest.raises(SupabaseError, match="hasło"):
+        push_supabase_snapshot(settings, "")
+
+
+def test_supabase_auto_sync_pushes_pulls_and_reports_conflicts(tmp_path, fake_supabase):
+    settings_a = Settings(data_dir=tmp_path / "device-a")
+    db_a = _seed_db(settings_a)
+    settings_b = Settings(data_dir=tmp_path / "device-b")
+    settings_b.ensure_dirs()
+    db_b = open_database(settings_b.db_path)
+
+    for settings in (settings_a, settings_b):
+        save_config(settings, "https://demo.supabase.co", ANON_KEY)
+        login_supabase(settings, EMAIL, PASSWORD)
+    remember_supabase_passphrase(settings_a, "hasło auto")
+    remember_supabase_passphrase(settings_b, "hasło auto")
+    configure_auto_sync(settings_a, enabled=True, interval_seconds=30)
+    configure_auto_sync(settings_b, enabled=True, interval_seconds=30)
+
+    initial = auto_sync_once(settings_a, db_a, force=True)
+    assert initial["action"] == "pushed"
+
+    # Device B is empty and has no sync history -> pulls automatically.
+    initial_b = auto_sync_once(settings_b, db_b, force=True)
+    assert initial_b["action"] == "pulled"
+    with db_b.session() as session:
+        assert len(list(session.scalars(select(Question)))) == 1
+
+    # Local change on A pushes automatically; unchanged B pulls it.
+    with db_a.session() as session:
+        question = Question(text="Drugie pytanie", points=1.0)
+        question.answers = [
+            Answer(text="A", is_correct=True, position=0),
+            Answer(text="B", is_correct=False, position=1),
+        ]
+        session.add(question)
+        session.commit()
+    pushed = auto_sync_once(settings_a, db_a, force=False)
+    assert pushed["action"] == "pushed"
+    pulled = auto_sync_once(settings_b, db_b, force=False)
+    assert pulled["action"] == "pulled"
+    with db_b.session() as session:
+        assert len(list(session.scalars(select(Question)))) == 2
+
+    # Remote change on B pulls onto A when A stayed unchanged.
+    with db_b.session() as session:
+        question = Question(text="Trzecie pytanie", points=1.0)
+        question.answers = [
+            Answer(text="A", is_correct=True, position=0),
+            Answer(text="B", is_correct=False, position=1),
+        ]
+        session.add(question)
+        session.commit()
+    assert auto_sync_once(settings_b, db_b, force=False)["action"] == "pushed"
+    assert auto_sync_once(settings_a, db_a, force=False)["action"] == "pulled"
+    with db_a.session() as session:
+        assert len(list(session.scalars(select(Question)))) == 3
+
+    # Conflicting changes on both sides are not overwritten.
+    with db_a.session() as session:
+        question = Question(text="Czwarte pytanie", points=1.0)
+        question.answers = [
+            Answer(text="A", is_correct=True, position=0),
+            Answer(text="B", is_correct=False, position=1),
+        ]
+        session.add(question)
+        session.commit()
+    with db_b.session() as session:
+        session.add(Student(first_name="Nowy", last_name="Uczeń", external_id="NEW-1"))
+        session.commit()
+    assert auto_sync_once(settings_a, db_a, force=False)["action"] == "pushed"
+    conflict = auto_sync_once(settings_b, db_b, force=False)
+    assert conflict["action"] == "conflict"
+    assert "Konflikt" in conflict["message"]
+    with db_b.session() as session:
+        assert len(list(session.scalars(select(Question)))) == 3
+        assert session.scalar(select(Student).where(Student.external_id == "NEW-1")) is not None
+    assert "Konflikt" in (supabase_status(settings_b)["last_error"] or "")
+    # Disabled auto-sync is skipped by the background loop path.
+    configure_auto_sync(settings_b, enabled=False)
+    assert auto_sync_once(settings_b, db_b, force=False)["reason"] == "disabled"
