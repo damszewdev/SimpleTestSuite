@@ -35,6 +35,10 @@ def backup_database(db_path: str | Path, destination: str | Path) -> Path:
     if not source.exists():
         raise BackupError(f"database not found: {source}")
     with sqlite3.connect(source) as src, sqlite3.connect(destination) as dst:
+        try:
+            src.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except sqlite3.DatabaseError:
+            pass
         src.backup(dst)
     return destination
 
@@ -68,6 +72,8 @@ def restore_database(database, source: str | Path) -> Path:
     if db_path.exists():
         backup_database(db_path, safety)
     database.engine.dispose()
+    for suffix in ("-wal", "-shm"):
+        Path(str(db_path) + suffix).unlink(missing_ok=True)
     with sqlite3.connect(source) as src, sqlite3.connect(db_path) as dst:
         src.backup(dst)
     database.engine.dispose()

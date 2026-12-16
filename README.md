@@ -50,6 +50,9 @@ the sheets it prints.
 - **Encrypted Google Drive sync** — answer keys travel to the Android scanner
   and scan results come back, encrypted with a passphrase before upload; see
   [`docs/SYNC.md`](docs/SYNC.md).
+- **Optional Supabase cloud** — one private encrypted snapshot per Supabase
+  user (Auth + RLS + client-side AES-256-GCM) for central backup while local
+  SQLite keeps working offline; see [`docs/SUPABASE.md`](docs/SUPABASE.md).
 - **Dark mode** — a persisted light/dark switch in the web UI and in the Android
   app.
 - **Native Qt desktop** — the primary desktop frontend, built with PySide6

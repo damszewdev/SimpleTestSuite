@@ -43,6 +43,48 @@
   </div>
 </div>
 
+<div class="card" id="supabase">
+  <div class="card-head"><h2>Supabase (chmura, opcjonalnie)</h2><span class="pill {{ 'ok' if supabase.connected else '' }}">{{ 'połączono' if supabase.connected else 'lokalnie' }}</span></div>
+  <p class="muted">Scentralizowana kopia bazy SQLite w Supabase. Lokalna baza działa offline; wysyłanie i pobieranie odbywa się ręcznie. Kopia jest szyfrowana hasłem (AES-256-GCM), a Supabase Auth + RLS izolują konta użytkowników. Nie używaj klucza service_role w aplikacji.</p>
+  {% if supabase.configured %}
+  <dl class="details">
+    <dt>Projekt</dt><dd><code>{{ supabase.url }}</code></dd>
+    <dt>Konto</dt><dd>{{ supabase.email or 'niezalogowano' }}</dd>
+    <dt>Ostatnie wysłanie</dt><dd>{{ supabase.last_upload_at or '—' }}</dd>
+    <dt>Ostatnie pobranie</dt><dd>{{ supabase.last_download_at or '—' }}</dd>
+    <dt>Urządzenie</dt><dd><code>{{ supabase.device_id }}</code></dd>
+    {% if supabase.last_error %}<dt>Ostatni błąd</dt><dd>{{ supabase.last_error }}</dd>{% endif %}
+  </dl>
+  {% endif %}
+  <div class="grid two">
+    <form method="post" action="/settings/supabase/config" class="form">
+      <div class="field"><label for="supabase_url">URL projektu</label><input id="supabase_url" name="url" placeholder="https://xxxx.supabase.co" value="{{ supabase.url or '' }}" required></div>
+      <div class="field"><label for="supabase_anon_key">Klucz publishable / anon</label><input id="supabase_anon_key" name="anon_key" type="password" placeholder="eyJ... (zapisz ponownie, aby zmienić)" required></div>
+      <button class="btn" type="submit">Zapisz konfigurację</button>
+    </form>
+    <form method="post" action="/settings/supabase/login" class="form">
+      <div class="field"><label for="supabase_email">E-mail konta Supabase</label><input id="supabase_email" name="email" type="email" value="{{ supabase.email or '' }}" required></div>
+      <div class="field"><label for="supabase_password">Hasło konta Supabase</label><input id="supabase_password" name="password" type="password" required></div>
+      <button class="btn" type="submit">Zaloguj</button>
+    </form>
+  </div>
+  <div class="grid two">
+    <form method="post" action="/settings/supabase/push" class="form">
+      <div class="field"><label for="supabase_push_pass">Hasło szyfrowania kopii</label><input id="supabase_push_pass" name="passphrase" type="password" required></div>
+      <button class="btn primary" type="submit">Wyślij kopię do Supabase</button>
+    </form>
+    <form method="post" action="/settings/supabase/pull" class="form" data-confirm="Zastąpić lokalną bazę kopią z Supabase?">
+      <div class="field"><label for="supabase_pull_pass">Hasło szyfrowania kopii</label><input id="supabase_pull_pass" name="passphrase" type="password" required></div>
+      <button class="btn" type="submit">Pobierz kopię z Supabase</button>
+    </form>
+  </div>
+  <div class="actions">
+    <form method="post" action="/settings/supabase/test"><button class="btn small" type="submit">Test połączenia</button></form>
+    <form method="post" action="/settings/supabase/logout"><button class="btn small" type="submit">Wyloguj</button></form>
+  </div>
+  <p class="hint">Migracja tabel i polityk RLS: <code>supabase/migrations/20261216000000_simpletestsuite.sql</code>. Szczegóły w <code>docs/SUPABASE.md</code>.</p>
+</div>
+
 <div class="card">
   <div class="card-head"><h2>Skaner Android</h2></div>
   <p class="muted">Aplikacja na telefon działa samodzielnie: wczytuje klucz testu, skanuje arkusze, wystawia oceny i eksportuje CSV. Nie łączy się z tym serwerem.</p>

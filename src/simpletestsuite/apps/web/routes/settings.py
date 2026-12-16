@@ -15,6 +15,16 @@ from ....core.models import Exam, Question, Session as ExamSession, Student
 from ....core.seed import create_demo
 from ....core.services.backup import backup_database, restore_database
 from ....core.services.open import open_path
+from ....core.services.supabase import (
+    SupabaseError,
+    login_supabase,
+    logout_supabase,
+    pull_supabase_snapshot,
+    push_supabase_snapshot,
+    save_config,
+    supabase_status,
+    test_supabase_connection,
+)
 from ....api.deps import get_db
 from ....core.errors import friendly_error
 from ..templating import flash_redirect, render
@@ -36,6 +46,7 @@ def settings_page(request: Request, db: Session = Depends(get_db)):
         "settings.html",
         settings=settings,
         counts=counts,
+        supabase=supabase_status(settings),
     )
 
 
@@ -113,4 +124,83 @@ async def demo(request: Request, db: Session = Depends(get_db)):
     return flash_redirect(
         "/settings",
         f"Przykład gotowy: pytania: {result['questions']}, uczniowie: {result['students']}, arkusze: {result['copies']}.",
+    )
+
+
+@router.post("/supabase/config")
+async def supabase_config(request: Request):
+    form = await request.form()
+    try:
+        save_config(
+            request.app.state.settings,
+            str(form.get("url", "")),
+            str(form.get("anon_key", "")),
+        )
+    except SupabaseError as exc:
+        return flash_redirect("/settings", str(exc), "bad")
+    return flash_redirect("/settings", "Konfiguracja Supabase zapisana.")
+
+
+@router.post("/supabase/login")
+async def supabase_login(request: Request):
+    form = await request.form()
+    try:
+        login_supabase(
+            request.app.state.settings,
+            str(form.get("email", "")),
+            str(form.get("password", "")),
+        )
+    except SupabaseError as exc:
+        return flash_redirect("/settings", str(exc), "bad")
+    return flash_redirect("/settings", "Zalogowano do Supabase.")
+
+
+@router.post("/supabase/logout")
+def supabase_logout(request: Request):
+    logout_supabase(request.app.state.settings)
+    return flash_redirect("/settings", "Wylogowano z Supabase.")
+
+
+@router.post("/supabase/test")
+def supabase_test(request: Request):
+    try:
+        result = test_supabase_connection(request.app.state.settings)
+    except SupabaseError as exc:
+        return flash_redirect("/settings", str(exc), "bad")
+    message = f"Połączono z Supabase jako {result.get('email') or '—'}."
+    if not result.get("table_ready"):
+        message += " " + str(result.get("warning") or "Brak tabel synchronizacji.")
+    return flash_redirect("/settings", message, "ok" if result.get("table_ready") else "bad")
+
+
+@router.post("/supabase/push")
+async def supabase_push(request: Request):
+    form = await request.form()
+    try:
+        result = push_supabase_snapshot(
+            request.app.state.settings, str(form.get("passphrase", ""))
+        )
+    except SupabaseError as exc:
+        return flash_redirect("/settings", f"Nie udało się wysłać kopii: {exc}", "bad")
+    return flash_redirect(
+        "/settings",
+        f"Kopia wysłana do Supabase ({result['uploaded_bytes']} B).",
+    )
+
+
+@router.post("/supabase/pull")
+async def supabase_pull(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    db.close()
+    try:
+        result = pull_supabase_snapshot(
+            request.app.state.settings,
+            str(form.get("passphrase", "")),
+            request.app.state.db,
+        )
+    except SupabaseError as exc:
+        return flash_redirect("/settings", f"Nie udało się pobrać kopii: {exc}", "bad")
+    return flash_redirect(
+        "/settings",
+        f"Kopia z Supabase wczytana ({result['size_bytes']} B). Poprzednia baza: {result['safety_backup']}",
     )

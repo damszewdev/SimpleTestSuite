@@ -9,7 +9,8 @@ and grades scanned answer sheets with optical mark recognition (OMR).
 - Platform: Linux desktop + a standalone Android CameraX/OpenCV scanner
 - Storage: one SQLite file under `STS_DATA_DIR`
 - Sync: encrypted files in the Google Drive `appDataFolder`, shared by the
-  desktop and Android OAuth clients in one Google Cloud project
+  desktop and Android OAuth clients in one Google Cloud project; optional
+  per-user encrypted Supabase snapshots (`docs/SUPABASE.md`)
 - Rendering: the `typst` Python wheel compiles in-process
 - UI: FastAPI + Jinja + a small vanilla-JS layer, bound to loopback
 - API: canonical JSON API at `/api/v1`; `/api/health` is kept for launchers
@@ -57,7 +58,7 @@ src/simpletestsuite/
     app.py             create_api_app()
     deps.py            DB session dependency
     routes/            system, questions, students, exams, sessions,
-                       templates, sync (prefix /api/v1)
+                       templates, sync, supabase (prefix /api/v1)
     serializers.py     shared JSON serializers
   apps/
     web/               Jinja templates, static, HTML routes, create_app()
@@ -241,6 +242,7 @@ records error rows for failed single pages, and matches codes to copies.
 | `/questions` | CRUD, search, CSV import/export |
 | `/students` | CRUD, search, CSV import/export |
 | `/templates` | list, create, import, export, duplicate, visual editor, live preview |
+| `/api/v1/supabase/*` | optional per-user encrypted cloud sync (Auth + RLS; snapshot push/pull) |
 | `/exams` | question picker, shuffle/variant settings |
 | `/sessions` | create, build PDF, scan upload, results, CSV, copy review, manual answers, retake |
 | `/settings` | paths, SQLite backup/restore, demo data, Android scanner info, dark mode |

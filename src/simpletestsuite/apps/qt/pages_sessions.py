@@ -1172,6 +1172,60 @@ class SettingsPage(Page):
         data.body.addLayout(buttons)
         self.body.addWidget(data)
 
+        cloud = Card()
+        cloud.body.addWidget(self._title("Supabase (chmura, opcjonalnie)"))
+        self.supabase_label = QLabel("Ładowanie…")
+        self.supabase_label.setObjectName("muted")
+        self.supabase_label.setWordWrap(True)
+        cloud.body.addWidget(self.supabase_label)
+        self.supabase_url = QLineEdit()
+        self.supabase_url.setPlaceholderText("https://xxxx.supabase.co")
+        self.supabase_anon = QLineEdit()
+        self.supabase_anon.setEchoMode(QLineEdit.EchoMode.Password)
+        self.supabase_anon.setPlaceholderText("Klucz publishable / anon (nie service_role)")
+        self.supabase_email = QLineEdit()
+        self.supabase_email.setPlaceholderText("E-mail konta Supabase")
+        self.supabase_password = QLineEdit()
+        self.supabase_password.setEchoMode(QLineEdit.EchoMode.Password)
+        self.supabase_password.setPlaceholderText("Hasło konta Supabase")
+        self.supabase_passphrase = QLineEdit()
+        self.supabase_passphrase.setEchoMode(QLineEdit.EchoMode.Password)
+        self.supabase_passphrase.setPlaceholderText("Hasło szyfrowania kopii w chmurze")
+        for label, widget in (
+            ("URL projektu", self.supabase_url),
+            ("Klucz publishable / anon", self.supabase_anon),
+            ("E-mail", self.supabase_email),
+            ("Hasło konta", self.supabase_password),
+            ("Hasło szyfrowania kopii", self.supabase_passphrase),
+        ):
+            cloud.body.addWidget(QLabel(label))
+            cloud.body.addWidget(widget)
+        cloud_buttons = FlowLayout(spacing=6)
+        save_supabase = QPushButton("Zapisz konfigurację")
+        save_supabase.clicked.connect(self.save_supabase)
+        login_supabase = QPushButton("Zaloguj")
+        login_supabase.clicked.connect(self.login_supabase)
+        test_supabase = QPushButton("Test połączenia")
+        test_supabase.clicked.connect(self.test_supabase)
+        push_supabase = QPushButton("Wyślij kopię")
+        push_supabase.setProperty("primary", True)
+        push_supabase.clicked.connect(self.push_supabase)
+        pull_supabase = QPushButton("Pobierz kopię")
+        pull_supabase.clicked.connect(self.pull_supabase)
+        logout_supabase = QPushButton("Wyloguj")
+        logout_supabase.clicked.connect(self.logout_supabase)
+        for button in (
+            save_supabase,
+            login_supabase,
+            test_supabase,
+            push_supabase,
+            pull_supabase,
+            logout_supabase,
+        ):
+            cloud_buttons.addWidget(button)
+        cloud.body.addLayout(cloud_buttons)
+        self.body.addWidget(cloud)
+
         appearance = Card()
         appearance.body.addWidget(self._title("Wygląd"))
         self.dark = QCheckBox("Ciemny motyw")
@@ -1258,6 +1312,97 @@ class SettingsPage(Page):
             self.scale.setItem(row, 1, QTableWidgetItem(str(band.get("max", ""))))
             self.scale.setItem(row, 2, QTableWidgetItem(str(band.get("grade", ""))))
         self.scale.resizeColumnsToContents()
+        self.main.run(
+            lambda: self.main.api.get("/api/v1/supabase/status"),
+            self._apply_supabase_status,
+            lambda _message: None,
+        )
+
+    def _apply_supabase_status(self, data: dict) -> None:
+        if not isinstance(data, dict):
+            return
+        if data.get("url"):
+            self.supabase_url.setText(data.get("url") or "")
+        if data.get("email"):
+            self.supabase_email.setText(data.get("email") or "")
+        parts = [
+            "połączono" if data.get("connected") else "lokalnie",
+            data.get("email") or "niezalogowano",
+            f"ostatnie wysłanie: {data.get('last_upload_at') or '—'}",
+            f"ostatnie pobranie: {data.get('last_download_at') or '—'}",
+        ]
+        if data.get("last_error"):
+            parts.append(f"błąd: {data['last_error']}")
+        self.supabase_label.setText(" · ".join(parts))
+
+    def save_supabase(self) -> None:
+        payload = {
+            "url": self.supabase_url.text().strip(),
+            "anon_key": self.supabase_anon.text().strip(),
+        }
+        self.main.run(
+            lambda: self.main.api.put("/api/v1/supabase/config", payload),
+            lambda data: (self._apply_supabase_status(data), self.supabase_anon.clear(), self.main.notify("Konfiguracja Supabase zapisana.")),
+            lambda message: error(self, message),
+        )
+
+    def login_supabase(self) -> None:
+        payload = {
+            "email": self.supabase_email.text().strip(),
+            "password": self.supabase_password.text(),
+        }
+        self.main.run(
+            lambda: self.main.api.post("/api/v1/supabase/login", payload),
+            lambda data: (self._apply_supabase_status(data), self.supabase_password.clear(), self.main.notify("Zalogowano do Supabase.")),
+            lambda message: error(self, message),
+        )
+
+    def test_supabase(self) -> None:
+        def done(result: dict) -> None:
+            message = f"Połączono z Supabase jako {result.get('email') or '—'}."
+            if not result.get("table_ready"):
+                message += " " + str(result.get("warning") or "Brak tabel synchronizacji.")
+            self.main.notify(message)
+        self.main.run(
+            lambda: self.main.api.post("/api/v1/supabase/test"),
+            done,
+            lambda message: error(self, message),
+        )
+
+    def logout_supabase(self) -> None:
+        self.main.run(
+            lambda: self.main.api.post("/api/v1/supabase/logout"),
+            lambda data: (self._apply_supabase_status(data), self.main.notify("Wylogowano z Supabase.")),
+            lambda message: error(self, message),
+        )
+
+    def push_supabase(self) -> None:
+        passphrase = self.supabase_passphrase.text()
+        if not passphrase:
+            error(self, "Podaj hasło szyfrowania kopii.")
+            return
+        self.main.run(
+            lambda: self.main.api.post("/api/v1/supabase/push", {"passphrase": passphrase}, timeout=600),
+            lambda result: (self.supabase_passphrase.clear(), self.main.notify(f"Kopia wysłana do Supabase ({result.get('uploaded_bytes', 0)} B)."), self.refresh()),
+            lambda message: error(self, message),
+            busy="Wysyłanie kopii do Supabase…",
+        )
+
+    def pull_supabase(self) -> None:
+        passphrase = self.supabase_passphrase.text()
+        if not passphrase:
+            error(self, "Podaj hasło szyfrowania kopii.")
+            return
+        if QMessageBox.question(
+            self, "Pobrać kopię z Supabase?", "Lokalna baza zostanie zastąpiona kopią z chmury."
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self.main.run(
+            lambda: self.main.api.post("/api/v1/supabase/pull", {"passphrase": passphrase}, timeout=600),
+            lambda result: (self.supabase_passphrase.clear(), self.main.notify(f"Kopia z Supabase wczytana ({result.get('size_bytes', 0)} B)."), self.main.reload_all()),
+            lambda message: error(self, message),
+            busy="Pobieranie kopii z Supabase…",
+        )
 
     def save_teaching(self) -> None:
         scale = []

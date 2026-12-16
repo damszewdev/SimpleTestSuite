@@ -8,7 +8,7 @@ from .. import __version__
 from ..core.config import Settings, get_settings
 from ..core.db import Database, open_database
 from ..core.services.templates import ensure_builtin_templates
-from .routes import exams, questions, sessions, students, sync, system, templates
+from .routes import exams, questions, sessions, students, supabase, sync, system, templates
 
 
 def create_api_app(
@@ -29,7 +29,7 @@ def create_api_app(
     )
     app.state.settings = settings
     app.state.db = db
-    for module in (system, questions, students, exams, sessions, templates, sync):
+    for module in (system, questions, students, exams, sessions, templates, sync, supabase):
         app.include_router(module.router)
 
     if seed_builtin_templates:
