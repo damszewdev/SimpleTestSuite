@@ -305,9 +305,11 @@ def test_full_workflow_from_roster_to_retake_and_anonymous(client, artifacts):
     assert len(detail["copies"]) == 3
     assert {copy["student_id"] for copy in detail["copies"]} == set(students)
     built = _json(client.post(f"/api/v1/sessions/{session_id}/build"))
-    pdf = Path(built["pdf"])
-    assert pdf.is_file()
-    _save_file(artifacts, "exam.pdf", pdf)
+    pdf = Path(built["questions_pdf"])
+    answers_pdf = Path(built["answers_pdf"])
+    assert pdf.is_file() and answers_pdf.is_file()
+    _save_file(artifacts, "exam-questions.pdf", pdf)
+    _save_file(artifacts, "exam-answers.pdf", answers_pdf)
 
     workdir = pdf.parent / f"session-{session_id}"
     spec = json.loads((workdir / "spec.json").read_text())
@@ -344,7 +346,7 @@ def test_full_workflow_from_roster_to_retake_and_anonymous(client, artifacts):
         code_by_student = {copy.student.external_id: copy.code for copy in copies}
 
     # 3. Print, fill and scan copies with full, half and cancelled answers.
-    answer_pages = _answer_pages(pdf, geometry)
+    answer_pages = _answer_pages(answers_pdf, geometry)
     assert set(answer_pages) == set(keys)
     plans = {
         "900001": ("all", 4.0),
@@ -414,13 +416,15 @@ def test_full_workflow_from_roster_to_retake_and_anonymous(client, artifacts):
     original_codes = set(keys)
     assert not original_codes & {copy["code"] for copy in retake_detail["copies"]}
     retake_built = _json(client.post(f"/api/v1/sessions/{retake_id}/build"))
-    retake_pdf = Path(retake_built["pdf"])
-    assert retake_pdf.is_file()
-    _save_file(artifacts, "retake.pdf", retake_pdf)
+    retake_pdf = Path(retake_built["questions_pdf"])
+    retake_answers = Path(retake_built["answers_pdf"])
+    assert retake_pdf.is_file() and retake_answers.is_file()
+    _save_file(artifacts, "retake-questions.pdf", retake_pdf)
+    _save_file(artifacts, "retake-answers.pdf", retake_answers)
     retake_spec = json.loads(
         (retake_pdf.parent / f"session-{retake_id}" / "spec.json").read_text()
     )
-    retake_pages = _answer_pages(retake_pdf, retake_spec["geometry"])
+    retake_pages = _answer_pages(retake_answers, retake_spec["geometry"])
     with client.database.session() as db:
         retake_copies = list(
             db.scalars(
@@ -477,15 +481,17 @@ def test_full_workflow_from_roster_to_retake_and_anonymous(client, artifacts):
     anonymous_id = anonymous_session["id"]
     assert anonymous_session["copies"] == 2
     anonymous_built = _json(client.post(f"/api/v1/sessions/{anonymous_id}/build"))
-    anonymous_pdf = Path(anonymous_built["pdf"])
-    _save_file(artifacts, "anonymous.pdf", anonymous_pdf)
+    anonymous_pdf = Path(anonymous_built["questions_pdf"])
+    anonymous_answers = Path(anonymous_built["answers_pdf"])
+    _save_file(artifacts, "anonymous-questions.pdf", anonymous_pdf)
+    _save_file(artifacts, "anonymous-answers.pdf", anonymous_answers)
     anonymous_spec = json.loads(
         (anonymous_pdf.parent / f"session-{anonymous_id}" / "spec.json").read_text()
     )
     anonymous_geometry = anonymous_spec["geometry"]
     assert anonymous_geometry["identity"]["student_id"]["digits"] == 6
     assert anonymous_geometry["identity"]["group"]["digits"] == 2
-    anonymous_pages = _answer_pages(anonymous_pdf, anonymous_geometry)
+    anonymous_pages = _answer_pages(anonymous_answers, anonymous_geometry)
     with client.database.session() as db:
         anonymous_copies = list(
             db.scalars(

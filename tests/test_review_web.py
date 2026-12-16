@@ -46,7 +46,7 @@ def test_copy_review_and_manual_correction(client):
     assert response.status_code == 303
 
     settings = client.settings
-    pdf = settings.builds_dir / f"session-{session_id}.pdf"
+    pdf = settings.builds_dir / f"session-{session_id}-answer-sheets.pdf"
     spec = json.loads((settings.builds_dir / f"session-{session_id}" / "spec.json").read_text())
     target = None
     copy_code = None

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
@@ -9,7 +11,9 @@ from sqlalchemy.orm import Session
 from ....core.services.templates import (
     create_template,
     delete_template,
+    export_template,
     get_template,
+    import_template,
     layout_for_template,
     list_templates,
     update_template,
@@ -196,6 +200,49 @@ def template_duplicate(template_id: int, db: Session = Depends(get_db)):
     )
     db.commit()
     return flash_redirect(f"/templates/{template.id}/editor", "Szablon skopiowany.")
+
+
+@router.get("/import")
+def template_import_form(request: Request):
+    return render(request, "templates/import.html", error=None)
+
+
+@router.post("/import")
+async def template_import(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    upload = form.get("file")
+    raw = str(form.get("json", "") or "")
+    if upload is not None and getattr(upload, "filename", ""):
+        raw = (await upload.read()).decode("utf-8-sig")
+    if not raw.strip():
+        return render(
+            request,
+            "templates/import.html",
+            error="Wybierz plik JSON albo wklej zawartość szablonu.",
+        )
+    try:
+        payload = json.loads(raw)
+        template = import_template(db, payload)
+        db.commit()
+    except (ValueError, TypeError, UnicodeDecodeError) as exc:
+        db.rollback()
+        return render(request, "templates/import.html", error=friendly_error(exc))
+    return flash_redirect("/templates", f"Zaimportowano szablon: {template.name}.")
+
+
+@router.get("/{template_id}/export")
+def template_export(template_id: int, db: Session = Depends(get_db)):
+    template = get_template(db, template_id)
+    if template is None:
+        return flash_redirect("/templates", "Nie znaleziono szablonu.", "bad")
+    body = json.dumps(export_template(template), ensure_ascii=False, indent=2)
+    return Response(
+        body,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="template-{template_id}.json"'
+        },
+    )
 
 
 @router.get("/{template_id}/editor")

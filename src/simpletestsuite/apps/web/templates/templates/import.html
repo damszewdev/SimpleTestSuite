@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Import szablonu · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Szablony</p>
+    <h1>Importuj szablon</h1>
+    <p class="lede">Wczytaj plik JSON wyeksportowany z SimpleTestSuite albo wklej jego zawartość.</p>
+  </div>
+  <a class="link" href="/templates">Wróć do szablonów</a>
+</section>
+
+{% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
+
+<form method="post" action="/templates/import" enctype="multipart/form-data" class="form card">
+  <div class="field">
+    <label for="file">Plik szablonu (JSON)</label>
+    <input id="file" type="file" name="file" accept=".json,application/json">
+  </div>
+  <div class="field">
+    <label for="json">Albo wklej JSON</label>
+    <textarea id="json" name="json" rows="12" spellcheck="false" placeholder='{"format": "simpletestsuite.template", ...}'></textarea>
+  </div>
+  <div class="form-actions">
+    <button class="btn primary" type="submit">Importuj szablon</button>
+    <a class="btn" href="/templates">Anuluj</a>
+  </div>
+</form>
+{% endblock %}

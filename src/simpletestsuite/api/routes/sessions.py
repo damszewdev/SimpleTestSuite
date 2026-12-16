@@ -26,6 +26,8 @@ from ...core.services.sessions import (
     grade_session,
     list_sessions,
     render_session,
+    session_answers_pdf as answers_pdf_path,
+    session_questions_pdf as questions_pdf_path,
 )
 from ..deps import get_db
 from ...core.errors import friendly_error
@@ -47,12 +49,20 @@ def session_detail(session_id: int, request: Request, db: Session = Depends(get_
     if item is None:
         return _fail("session not found", 404)
     preferences = app_settings.load(request.app.state.settings.data_dir)
-    pdf = item.copies[0].pdf_path if item.copies else None
+    builds_dir = request.app.state.settings.builds_dir
+    questions_pdf = questions_pdf_path(builds_dir, session_id)
+    answers_pdf = answers_pdf_path(builds_dir, session_id)
+    questions_exists = questions_pdf.exists()
+    answers_exists = answers_pdf.exists()
+    legacy_pdf = item.copies[0].pdf_path if item.copies else None
+    pdf = str(questions_pdf) if questions_exists else legacy_pdf
     return {
         **_session_summary(item),
         "instructor": preferences.instructor,
         "pdf": pdf,
-        "pdf_ready": bool(pdf and Path(pdf).exists()),
+        "pdf_ready": questions_exists and answers_exists,
+        "questions_pdf": str(questions_pdf) if questions_exists else None,
+        "answers_pdf": str(answers_pdf) if answers_exists else None,
         "copies": [
             {
                 "id": copy.id,
@@ -110,7 +120,14 @@ def session_build(session_id: int, request: Request, db: Session = Depends(get_d
     except (ValueError, RuntimeError) as exc:
         db.rollback()
         return _fail(friendly_error(exc))
-    return {"ok": True, "pdf": str(pdf)}
+    builds_dir = request.app.state.settings.builds_dir
+    answers_pdf = answers_pdf_path(builds_dir, session_id)
+    return {
+        "ok": True,
+        "pdf": str(pdf),
+        "questions_pdf": str(pdf),
+        "answers_pdf": str(answers_pdf),
+    }
 
 
 @router.post("/sessions/{session_id}/open-pdf")
@@ -261,6 +278,36 @@ def session_results_csv(session_id: int, db: Session = Depends(get_db)):
         "\ufeff" + export_results_csv(item),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="wyniki-sesji-{session_id}.csv"'},
+    )
+
+
+@router.get("/sessions/{session_id}/questions.pdf")
+def session_questions_pdf_route(session_id: int, request: Request, db: Session = Depends(get_db)):
+    item = get_session(db, session_id)
+    if item is None:
+        return _fail("session not found", 404)
+    path = questions_pdf_path(request.app.state.settings.builds_dir, session_id)
+    if not path.exists():
+        return _fail("session has no question PDF")
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=f"sprawdzian-{session_id}-pytania.pdf",
+    )
+
+
+@router.get("/sessions/{session_id}/answer-sheets.pdf")
+def session_answers_pdf_route(session_id: int, request: Request, db: Session = Depends(get_db)):
+    item = get_session(db, session_id)
+    if item is None:
+        return _fail("session not found", 404)
+    path = answers_pdf_path(request.app.state.settings.builds_dir, session_id)
+    if not path.exists():
+        return _fail("session has no answer-sheet PDF")
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=f"sprawdzian-{session_id}-karty-odpowiedzi.pdf",
     )
 
 

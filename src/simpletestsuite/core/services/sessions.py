@@ -19,7 +19,7 @@ from ..models import (
     Student,
     utcnow,
 )
-from ..typst.layout import answer_sheet_geometry
+from ..typst.layout import Layout, answer_sheet_geometry
 from ..typst.render import render_exam, render_question_cards
 from .exams import get_exam
 from .templates import layout_for_template
@@ -157,6 +157,105 @@ def create_session(
     return exam_session
 
 
+def session_questions_pdf(output_dir: str | Path, session_id: int) -> Path:
+    return Path(output_dir) / f"session-{session_id}-questions.pdf"
+
+
+def session_answers_pdf(output_dir: str | Path, session_id: int) -> Path:
+    return Path(output_dir) / f"session-{session_id}-answer-sheets.pdf"
+
+
+def _copy_page_counts(pdf_path: Path, codes: list[str]) -> list[int] | None:
+    import pypdfium2 as pdfium
+
+    document = pdfium.PdfDocument(str(pdf_path))
+    starts: dict[str, int] = {}
+    try:
+        for index in range(len(document)):
+            text = document[index].get_textpage().get_text_range()
+            for code in codes:
+                if code not in starts and f"STSCOPY{code}END" in text:
+                    starts[code] = index
+    finally:
+        document.close()
+    if len(starts) != len(codes):
+        return None
+    ordered = sorted(starts.items(), key=lambda item: item[1])
+    if [code for code, _index in ordered] != list(codes):
+        return None
+    document = pdfium.PdfDocument(str(pdf_path))
+    try:
+        total_pages = len(document)
+    finally:
+        document.close()
+    counts: list[int] = []
+    for index, (_code, start) in enumerate(ordered):
+        end = ordered[index + 1][1] if index + 1 < len(ordered) else total_pages
+        counts.append(end - start)
+    if any(count <= 0 for count in counts):
+        return None
+    return counts
+
+
+def _render_question_sheets(
+    exam,
+    session,
+    copies,
+    layout: Layout,
+    output_dir: Path,
+    *,
+    template_override: str | None,
+    instructor: str | None,
+    image_root: Path | None,
+) -> Path:
+    final_path = session_questions_pdf(output_dir, session.id)
+    common = dict(
+        layout=layout,
+        output_dir=output_dir,
+        typst_override=template_override,
+        include_answer_sheet=False,
+        instructor=instructor,
+        image_root=image_root,
+    )
+    if template_override:
+        render_exam(
+            exam,
+            session,
+            copies,
+            pdf_name=final_path.name,
+            **common,
+        )
+        return final_path
+    probe_path = output_dir / f"session-{session.id}-questions.probe.pdf"
+    render_exam(
+        exam,
+        session,
+        copies,
+        pdf_name=probe_path.name,
+        copy_markers=True,
+        **common,
+    )
+    codes = [copy.code for copy in copies]
+    try:
+        counts = _copy_page_counts(probe_path, codes)
+        blank_after = (
+            tuple(index for index, count in enumerate(counts) if count % 2 == 1)
+            if counts is not None
+            else ()
+        )
+        render_exam(
+            exam,
+            session,
+            copies,
+            pdf_name=final_path.name,
+            blank_after_copies=blank_after,
+            **common,
+        )
+    finally:
+        probe_path.unlink(missing_ok=True)
+    return final_path
+
+
 def render_session(
     session: Session,
     session_id: int,
@@ -172,36 +271,46 @@ def render_session(
         raise ValueError("session has no copies")
     template = exam_session.template or exam_session.exam.template
     layout = layout_for_template(template)
+    template_override = template.typst_override if template else None
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    copies = list(exam_session.copies)
+    answers_pdf = session_answers_pdf(output_dir, exam_session.id)
+    result = render_exam(
+        exam_session.exam,
+        exam_session,
+        copies,
+        layout,
+        output_dir,
+        typst_override=template_override,
+        instructor=instructor,
+        image_root=image_root,
+        pdf_name=answers_pdf.name,
+        answer_sheets_only=True,
+    )
     if exam_session.exam.separate_answer_sheet:
-        result = render_exam(
+        questions_pdf = render_question_cards(
             exam_session.exam,
             exam_session,
-            list(exam_session.copies),
             layout,
             output_dir,
-            typst_override=template.typst_override if template else None,
-            instructor=instructor,
             image_root=image_root,
-            pdf_name=f"session-{exam_session.id}-answer-sheets.pdf",
-            answer_sheets_only=True,
-        )
-        render_question_cards(
-            exam_session.exam, exam_session, layout, output_dir, image_root=image_root
+            pdf_name=session_questions_pdf(output_dir, exam_session.id).name,
         )
     else:
-        result = render_exam(
+        questions_pdf = _render_question_sheets(
             exam_session.exam,
             exam_session,
-            list(exam_session.copies),
+            copies,
             layout,
             output_dir,
-            typst_override=template.typst_override if template else None,
+            template_override=template_override,
             instructor=instructor,
             image_root=image_root,
         )
     for copy in exam_session.copies:
         copy.key_data = result.keys.get(copy.code, {})
-        copy.pdf_path = str(result.pdf_path)
+        copy.pdf_path = str(questions_pdf)
         if copy.status not in {"graded", "scanned"}:
             copy.status = "printed"
     if any(copy.status == "graded" for copy in exam_session.copies):
@@ -211,7 +320,7 @@ def render_session(
     else:
         exam_session.status = "printed"
     session.commit()
-    return result.pdf_path
+    return questions_pdf
 
 
 def session_geometry(exam_session: ExamSession) -> tuple[object, dict]:

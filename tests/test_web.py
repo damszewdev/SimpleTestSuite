@@ -77,9 +77,15 @@ def test_build_scan_and_results(client):
 
     response = client.post(f"/sessions/{session_id}/build", follow_redirects=False)
     assert response.status_code == 303
+    detail = client.get(f"/sessions/{session_id}")
+    assert detail.status_code == 200
+    assert f"/sessions/{session_id}/questions.pdf" in detail.text
+    assert f"/sessions/{session_id}/answer-sheets.pdf" in detail.text
+    assert client.get(f"/sessions/{session_id}/questions.pdf").status_code == 200
+    assert client.get(f"/sessions/{session_id}/answer-sheets.pdf").status_code == 200
 
     settings = client.settings
-    pdf = settings.builds_dir / f"session-{session_id}.pdf"
+    pdf = settings.builds_dir / f"session-{session_id}-answer-sheets.pdf"
     spec = json.loads((settings.builds_dir / f"session-{session_id}" / "spec.json").read_text())
     pages = render_pdf_pages(pdf, dpi=140)
     target = None

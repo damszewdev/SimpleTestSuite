@@ -8,10 +8,15 @@ coordinates that OMR will sample.
 Status: validation, rendering, geometry, database storage and the visual editor
 are implemented. Nine built-in layouts are seeded from
 `src/simpletestsuite/builtin_templates/` on `sts init` and when the web app
-starts: Domyślny, Anonimowy, Klasyczny, Nowoczesny, Kompakt, Egzaminacyjny and
-Kolorowy, Karta 7Segment and Karta Siatka. The editor is at `/templates/{id}/editor`; it edits the common knobs and
-saves a full layout document. There is no template import/export UI yet, but
-templates can be duplicated from the list page.
+starts: Domyślny, Anonimowy, Klasyczny, Nowoczesny, Kompakt, Egzaminacyjny,
+Kolorowy, Karta 7Segment and Karta Siatka. They are mostly monochrome and cover
+different question layouts: one or two columns, 8.5–11 pt fonts, several font
+families, tighter or looser spacing and line/box student headers. Only
+Kolorowy keeps a coloured accent. The editor is at `/templates/{id}/editor`;
+the list page has **Utwórz szablon**, **Importuj szablon** and per-template
+**Eksportuj**. Exported files use the JSON envelope
+`{"format": "simpletestsuite.template", "version": 1, "name", "description",
+"layout", "typst_override"}`; importing also accepts a raw layout object.
 
 ## Validation rules
 

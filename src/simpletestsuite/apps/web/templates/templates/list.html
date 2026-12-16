@@ -7,9 +7,12 @@
     <h1>Szablony</h1>
     <p class="lede">Szablon ustala wygląd strony, nagłówek, pytania i arkusz odpowiedzi.</p>
   </div>
-  <form method="post" action="/templates/new">
-    <button class="btn primary" type="submit">Nowy szablon</button>
-  </form>
+  <div class="actions">
+    <form method="post" action="/templates/new">
+      <button class="btn primary" type="submit">Utwórz szablon</button>
+    </form>
+    <a class="btn" href="/templates/import">Importuj szablon</a>
+  </div>
 </section>
 
 {% if templates %}
@@ -27,6 +30,7 @@
     </p>
     <div class="actions">
       <a class="btn primary" href="/templates/{{ template.id }}/editor">Edytuj wygląd</a>
+      <a class="btn small" href="/templates/{{ template.id }}/export">Eksportuj</a>
       <form method="post" action="/templates/{{ template.id }}/duplicate">
         <button class="btn small" type="submit">Duplikuj</button>
       </form>

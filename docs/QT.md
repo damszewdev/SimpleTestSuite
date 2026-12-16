@@ -86,17 +86,19 @@ it. It uses a temporary data directory.
   dla tematów, „Wybierz wszystkie”, losowanie i elastyczna kolumna treści.
   Osobny przycisk buduje **zbiór poprawkowy** z wybranego testu i procentu
   losowych pytań; taki zbiór jest wymagany przez poprawkę w sprawdzianach.
-- **Szablony**: podgląd testu i karty odpowiedzi w zakładkach, z zoomem i
-  odświeżaniem bieżącego (także niezapisanego) layoutu. Domyślne szablony są
-  czarno-białe, a zdjęcia można opcjonalnie konwertować do skali szarości.
-  Dostępne są też warianty **Karta 7Segment** i **Karta Siatka** z jedną stroną
-  odpowiedzi, kolumnami A–D i kodowaniem indeksu/grupy.
+- **Szablony**: tworzenie, import/eksport JSON, duplikowanie, podgląd testu i
+  karty odpowiedzi w zakładkach, z zoomem i odświeżaniem bieżącego (także
+  niezapisanego) layoutu. Domyślne szablony są w większości czarno-białe i mają
+  różne układy pytań (jedna/dwie kolumny, rozmiar czcionki, odstępy), a zdjęcia
+  można opcjonalnie konwertować do skali szarości. Dostępne są też warianty
+  **Karta 7Segment** i **Karta Siatka** z jedną stroną odpowiedzi, kolumnami
+  A–D i kodowaniem indeksu/grupy.
 - **Sprawdziany**: wybór testu i szablonu, uproszczony tryb arkuszy
   anonimowych, ręczna poprawa arkusza, poprawka dla uczniów poniżej progu.
   Nazwa domyślna to `Test poprawkowy - <oryginalny test>`, a poprawka korzysta
   z osobnego zbioru poprawkowego, nie z kopii oryginału.
-- **Eksport**: PDF i CSV są zapisywane przez systemowy dialog plików, a nie
-  tylko otwierane przez backend. „Otwórz PDF/CSV” otwiera wybrany plik w
-  aplikacji systemowej.
+- **Eksport**: dwa osobne pliki PDF (pytania i karty odpowiedzi) oraz CSV są
+  zapisywane przez systemowy dialog plików, a nie tylko otwierane przez backend.
+  „Otwórz pytania/odpowiedzi/CSV” otwiera wybrany plik w aplikacji systemowej.
 - **Ustawienia**: prowadzący (dodawany do nagłówka PDF i widoku sprawdzianu),
   próg zdawalności oraz edytowalna skala ocen procentowych.

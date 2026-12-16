@@ -1,13 +1,13 @@
 {
-  "version": 4,
+  "version": 5,
   "page": {
     "size": "a4",
     "orientation": "portrait",
-    "margin_mm": 15
+    "margin_mm": 14
   },
   "theme": {
     "font": "Liberation Sans",
-    "font_size_pt": 10,
+    "font_size_pt": 9.5,
     "accent": "#111111",
     "show_borders": true,
     "image_grayscale": true
@@ -38,7 +38,7 @@
     },
     {
       "type": "questions",
-      "columns": 1,
+      "columns": 2,
       "show_points": true,
       "show_option_letters": true,
       "spacing_mm": 3.5
@@ -53,7 +53,7 @@
       "marker_size_mm": 10,
       "show_name": true,
       "show_code": true,
-      "title": "Karta odpowiedzi",
+      "title": "Arkusz odpowiedzi",
       "style": "grid",
       "header_style": "boxes",
       "identity_style": "segments",
@@ -65,7 +65,7 @@
     },
     {
       "type": "footer",
-      "text": "{session_name} · {date} · strona {page}"
+      "text": "{exam_title} · strona {page}"
     }
   ]
 }

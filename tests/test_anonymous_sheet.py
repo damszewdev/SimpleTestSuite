@@ -97,7 +97,7 @@ def test_anonymous_sheet_reads_index_and_group(client):
     assert geometry["identity"]["student_id"]["digits"] == 6
     assert geometry["identity"]["group"]["digits"] == 2
 
-    pages = render_pdf_pages(client.settings.builds_dir / f"session-{session_id}.pdf", dpi=140)
+    pages = render_pdf_pages(client.settings.builds_dir / f"session-{session_id}-answer-sheets.pdf", dpi=140)
     target = None
     for page in pages:
         if read_page(page, geometry).copy_code:

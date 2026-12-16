@@ -54,11 +54,12 @@ def test_separate_question_cards_and_named_answer_sheets(db_session, tmp_path):
     exam = _exam(db_session)
     students = _students(db_session)
     exam_session = create_session(db_session, exam_id=exam.id, name="Grupy", student_ids=[s.id for s in students])
-    answer_pdf = render_session(db_session, exam_session.id, tmp_path)
-    cards = tmp_path / f"session-{exam_session.id}-question-cards.pdf"
-    assert answer_pdf.exists() and cards.exists()
-    assert len(pdfium.PdfDocument(str(answer_pdf))) == 4
-    assert len(pdfium.PdfDocument(str(cards))) == 2
+    questions_pdf = render_session(db_session, exam_session.id, tmp_path)
+    answers_pdf = tmp_path / f"session-{exam_session.id}-answer-sheets.pdf"
+    assert questions_pdf.exists() and answers_pdf.exists()
+    assert questions_pdf.name == f"session-{exam_session.id}-questions.pdf"
+    assert len(pdfium.PdfDocument(str(questions_pdf))) == 2
+    assert len(pdfium.PdfDocument(str(answers_pdf))) == 4
     with db_session:
         loaded = get_session(db_session, exam_session.id)
         assert all(copy.student.external_id for copy in loaded.copies)

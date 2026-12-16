@@ -209,3 +209,139 @@ def test_every_builtin_template_previews(name, tmp_path):
     layout = parse_layout(json.loads(source))
     pdf = render_layout_preview(layout, tmp_path)
     assert pdf.exists()
+
+
+def test_session_renders_separate_questions_and_answer_pdfs_with_duplex_padding(
+    db_session, tmp_path
+):
+    import pypdfium2 as pdfium
+    from simpletestsuite.core.services.sessions import (
+        render_session,
+        session_answers_pdf,
+        session_questions_pdf,
+    )
+
+    exam, exam_session, copies = _make_exam(db_session)
+    exam_session.copies = copies
+    exam_session.status = "ready"
+    db_session.flush()
+    db_session.commit()
+
+    questions_pdf = render_session(db_session, exam_session.id, tmp_path)
+    answers_pdf = session_answers_pdf(tmp_path, exam_session.id)
+    assert questions_pdf == session_questions_pdf(tmp_path, exam_session.id)
+    assert questions_pdf.is_file() and answers_pdf.is_file()
+    assert questions_pdf.name == f"session-{exam_session.id}-questions.pdf"
+    assert answers_pdf.name == f"session-{exam_session.id}-answer-sheets.pdf"
+
+    questions = pdfium.PdfDocument(str(questions_pdf))
+    answers = pdfium.PdfDocument(str(answers_pdf))
+    # Each copy has one question page (odd), so one duplex blank page is added
+    # after it before the next copy; answer cards are one page per copy.
+    assert len(questions) == 4
+    assert len(answers) == 2
+    question_texts = [
+        page.get_textpage().get_text_range() for page in questions
+    ]
+    assert question_texts[1].strip() == ""
+    assert question_texts[3].strip() == ""
+    for index in (0, 2):
+        text = question_texts[index]
+        assert "Render test" in text
+        assert f"strona {index + 1}" in text
+    for index, text in enumerate(
+        page.get_textpage().get_text_range() for page in answers
+    ):
+        assert "GRUPA:" in text
+        assert f"strona {index + 1}" in text
+
+
+def test_multipage_session_pagination_has_no_footer_only_pages(db_session, tmp_path):
+    import re
+
+    import pypdfium2 as pdfium
+    from simpletestsuite.core.models import Copy, Student
+    from simpletestsuite.core.services.sessions import (
+        render_session,
+        session_answers_pdf,
+        session_questions_pdf,
+    )
+
+    questions = []
+    for index in range(30):
+        question = Question(
+            text=f"Pytanie {index + 1}: "
+            + (
+                f"Bardzo długa treść z matematyką $x^2 + {index}$ i opisem, "
+                "który zajmuje kilka linii. "
+            )
+            * 4,
+            points=1.0,
+        )
+        for option in range(4):
+            question.answers.append(
+                Answer(
+                    text=f"Odpowiedź {option} do pytania {index + 1} " + "tekst " * 5,
+                    is_correct=option == 0,
+                    position=option,
+                )
+            )
+        db_session.add(question)
+        questions.append(question)
+    db_session.flush()
+    exam = Exam(title="Długi test", variants=1, shuffle_questions=False, shuffle_answers=False)
+    db_session.add(exam)
+    db_session.flush()
+    for position, question in enumerate(questions):
+        db_session.add(
+            ExamQuestion(exam_id=exam.id, question_id=question.id, position=position)
+        )
+    db_session.flush()
+    session = Session(exam_id=exam.id, name="Wielostronicowy", session_date=date(2026, 12, 16))
+    db_session.add(session)
+    db_session.flush()
+    for index in range(2):
+        student = Student(
+            first_name=f"Student{index}",
+            last_name="Długi",
+            external_id=f"DL-{index}",
+            group_name="1A",
+        )
+        db_session.add(student)
+        db_session.flush()
+        db_session.add(
+            Copy(
+                session_id=session.id,
+                student_id=student.id,
+                variant=0,
+                seed=index + 1,
+                code=f"DLUGI-{index + 1}",
+            )
+        )
+    db_session.flush()
+    db_session.commit()
+
+    questions_pdf = render_session(db_session, session.id, tmp_path)
+    answers_pdf = session_answers_pdf(tmp_path, session.id)
+    assert questions_pdf == session_questions_pdf(tmp_path, session.id)
+
+    for pdf_path, expect_blank in ((questions_pdf, True), (answers_pdf, False)):
+        document = pdfium.PdfDocument(str(pdf_path))
+        if expect_blank:
+            assert len(document) >= 4
+        else:
+            assert len(document) == 2
+        blank_pages = 0
+        for page_index, page in enumerate(document):
+            text = page.get_textpage().get_text_range()
+            if not text.strip():
+                assert expect_blank, f"unexpected blank page {page_index + 1}"
+                blank_pages += 1
+                continue
+            match = re.search(r"strona (\d+)", text)
+            assert match is not None, f"page {page_index + 1} has no page number"
+            assert int(match.group(1)) == page_index + 1
+            # A footer-only page would have almost no text besides the footer.
+            assert len(text.strip()) > 100
+        if expect_blank:
+            assert blank_pages >= 1

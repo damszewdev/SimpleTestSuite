@@ -23,14 +23,18 @@ the sheets it prints.
   explanations, CSV import/export.
 - **Student roster** — hierarchical groups (kierunek → year → lecture →
   exercise → practical), index numbers, CSV import/export.
-- **Typst templates** — nine built-in looks, a JSON layout model, and an editor
-  whose test and answer-sheet previews refresh automatically while you type.
+- **Typst templates** — nine monochrome-first built-in styles with different
+  question layouts (one/two columns, font sizes, fonts and spacing), create,
+  duplicate, JSON import/export, and an editor whose test and answer-sheet
+  previews refresh automatically while you type.
 - **Exams and sessions** — search/filter questions by category and topic, pick
   X random questions, shuffle questions/answers, print variants, create one copy
   per student, deterministic seeds. Optional “1 question = 1 point” override.
   Wrong answers deduct `negative_points`; the total is floored at zero.
-- **Printable PDFs** — per-copy QR code, four ArUco corner markers, absolute
-  millimetre bubble geometry.
+- **Printable PDFs** — two separate print files per session: question sheets
+  and answer cards, each with per-copy QR / ArUco markers and absolute
+  millimetre geometry. Question PDFs pad odd-page copies with a true blank page
+  (no footer) so duplex printing starts every copy on a fresh sheet.
 - **OMR** — reads PDFs or phone photos, corrects perspective with the ArUco
   markers, decodes the copy QR, samples the bubbles, and grades against the
   per-copy answer key.
@@ -97,8 +101,9 @@ The server binds to loopback by default. All state lives under
 4. **Sessions** → create a session for a group (subgroups are included); one copy
    per active student. Set “anonymous sheets” to print N sheets where students
    fill their index and group number.
-5. **Build PDF** → download `session-<id>.pdf` and print it. Separate question
-   cards are anonymous; answer sheets can be named or anonymous.
+5. **Build PDF** → download two files: `session-<id>-questions.pdf` and
+   `session-<id>-answer-sheets.pdf`, then print them (duplex-friendly question
+   pages are padded per copy). A session can also use anonymous question cards.
 6. **Scan** → upload a PDF or a photo of each answer sheet. OpenCV reads the QR,
    answers and, on anonymous sheets, the filled index/group digits.
 7. **Results** → review scores and per-question marks, open a copy to inspect the

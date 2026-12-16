@@ -1,9 +1,9 @@
 {
-  "version": 4,
+  "version": 5,
   "page": {
     "size": "a4",
     "orientation": "portrait",
-    "margin_mm": 15
+    "margin_mm": 14
   },
   "theme": {
     "font": "Liberation Sans",
@@ -30,7 +30,7 @@
       "columns": 1,
       "show_points": true,
       "show_option_letters": true,
-      "spacing_mm": 4
+      "spacing_mm": 4.0
     },
     {
       "type": "answer_sheet",

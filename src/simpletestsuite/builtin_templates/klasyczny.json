@@ -1,13 +1,13 @@
 {
-  "version": 4,
+  "version": 5,
   "page": {
     "size": "a4",
     "orientation": "portrait",
-    "margin_mm": 16
+    "margin_mm": 18
   },
   "theme": {
     "font": "Libertinus Serif",
-    "font_size_pt": 10.5,
+    "font_size_pt": 11,
     "accent": "#111111",
     "show_borders": true,
     "image_grayscale": true
@@ -41,7 +41,7 @@
       "columns": 1,
       "show_points": true,
       "show_option_letters": true,
-      "spacing_mm": 4.5
+      "spacing_mm": 6.0
     },
     {
       "type": "answer_sheet",

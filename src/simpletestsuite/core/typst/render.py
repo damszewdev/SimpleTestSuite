@@ -557,6 +557,8 @@ def _render_source(
     include_answer_sheet: bool = True,
     answer_sheets_only: bool = False,
     omit_student_block: bool = False,
+    copy_markers: bool = False,
+    blank_after_copies: tuple[int, ...] = (),
 ) -> str:
     width, height = layout.page.size_mm()
     accent = layout.theme.accent
@@ -576,6 +578,11 @@ def _render_source(
     ]
     if not include_answer_sheet and not answer_sheets_only:
         lines.append("#if i > 0 [#pagebreak(weak: true)]")
+    if copy_markers:
+        lines.append(
+            "#place(top + left)[#text(size: 0.1pt, fill: rgb(255, 255, 255))"
+            "[#(\"STSCOPY\" + c.code + \"END\")]]"
+        )
     sheet: AnswerSheetBlock | None = None
     after_sheet = False
     for block in layout.blocks:
@@ -606,6 +613,11 @@ def _render_source(
             # Weak breaks never produce an empty page with only a footer.
             lines.append("#pagebreak(weak: true)")
         lines.append(_answer_sheet_page(sheet, geometry, layout))
+    if blank_after_copies:
+        condition = " or ".join(
+            f"i == {index}" for index in sorted(set(blank_after_copies))
+        )
+        lines.append(f"#if {condition} [#page(footer: none)[ ]]")
     lines.append("]")
     return "\n".join(lines)
 
@@ -625,6 +637,8 @@ def render_exam(
     omit_student_block: bool = False,
     instructor: str | None = None,
     image_root: Path | None = None,
+    copy_markers: bool = False,
+    blank_after_copies: tuple[int, ...] = (),
 ) -> RenderResult:
     specs, question_count, max_options = build_copy_specs(exam, session, copies)
     geometry = answer_sheet_geometry(layout, question_count, max_options)
@@ -695,6 +709,8 @@ def render_exam(
             include_answer_sheet=include_answer_sheet,
             answer_sheets_only=answer_sheets_only,
             omit_student_block=omit_student_block,
+            copy_markers=copy_markers,
+            blank_after_copies=blank_after_copies,
         )
     )
     (workdir / "main.typ").write_text(source, "utf-8")
@@ -720,6 +736,7 @@ def render_question_cards(
     output_dir: str | Path,
     *,
     image_root: Path | None = None,
+    pdf_name: str | None = None,
 ) -> Path:
     """Render anonymous question cards, one per variant."""
 
@@ -748,7 +765,7 @@ def render_question_cards(
         layout,
         output_dir,
         title=f"{exam.title} — karty pytań",
-        pdf_name=f"session-{session.id}-question-cards.pdf",
+        pdf_name=pdf_name or f"session-{session.id}-questions.pdf",
         include_answer_sheet=False,
         omit_student_block=True,
         image_root=image_root,

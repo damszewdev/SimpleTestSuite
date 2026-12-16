@@ -35,6 +35,8 @@ from ....core.services.sessions import (
     grade_session,
     list_sessions,
     render_session,
+    session_answers_pdf as answers_pdf_path,
+    session_questions_pdf as questions_pdf_path,
 )
 from ....core.services.students import group_options, list_students
 from ....api.deps import get_db
@@ -99,14 +101,23 @@ def session_detail(session_id: int, request: Request, db: Session = Depends(get_
     session = get_session(db, session_id)
     if session is None:
         return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
+    builds_dir = request.app.state.settings.builds_dir
+    questions_path = questions_pdf_path(builds_dir, session_id)
+    answers_path = answers_pdf_path(builds_dir, session_id)
+    questions_ready = questions_path.exists()
+    answers_ready = answers_path.exists()
     pdf_path = session.copies[0].pdf_path if session.copies else None
-    pdf_ready = bool(pdf_path and Path(pdf_path).exists())
+    pdf_ready = questions_ready and answers_ready
     return render(
         request,
         "sessions/detail.html",
         session=session,
         pdf_ready=pdf_ready,
         pdf_path=pdf_path,
+        questions_ready=questions_ready,
+        answers_ready=answers_ready,
+        questions_pdf_path=questions_path if questions_ready else None,
+        answers_pdf_path=answers_path if answers_ready else None,
     )
 
 
@@ -141,7 +152,7 @@ def session_build(session_id: int, request: Request, db: Session = Depends(get_d
             open_path(pdf)
         except (OSError, RuntimeError):
             pass
-    return flash_redirect(f"/sessions/{session_id}", f"PDF zrobiony: {pdf.name}")
+    return flash_redirect(f"/sessions/{session_id}", f"PDF-y zrobione: {pdf.name} + karty odpowiedzi.")
 
 
 @router.get("/{session_id}/open-pdf")
@@ -160,7 +171,69 @@ def session_open_pdf(session_id: int, db: Session = Depends(get_db)):
 
 
 def _question_cards_path(request: Request, session_id: int) -> Path:
-    return request.app.state.settings.builds_dir / f"session-{session_id}-question-cards.pdf"
+    return request.app.state.settings.builds_dir / f"session-{session_id}-questions.pdf"
+
+
+@router.get("/{session_id}/questions.pdf")
+def session_questions_pdf(
+    session_id: int, request: Request, db: Session = Depends(get_db)
+):
+    exam_session = get_session(db, session_id)
+    if exam_session is None:
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
+    path = questions_pdf_path(request.app.state.settings.builds_dir, session_id)
+    if not path.exists():
+        return flash_redirect(f"/sessions/{session_id}", "Najpierw zrób PDF.", "bad")
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=f"sprawdzian-{session_id}-pytania.pdf",
+    )
+
+
+@router.get("/{session_id}/open-questions")
+def session_open_questions(
+    session_id: int, request: Request, db: Session = Depends(get_db)
+):
+    path = questions_pdf_path(request.app.state.settings.builds_dir, session_id)
+    if not path.exists():
+        return flash_redirect(f"/sessions/{session_id}", "Najpierw zrób PDF.", "bad")
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect(f"/sessions/{session_id}", f"Nie udało się otworzyć PDF: {exc}", "bad")
+    return flash_redirect(f"/sessions/{session_id}", "Pytania otwarte w systemowej przeglądarce.")
+
+
+@router.get("/{session_id}/answer-sheets.pdf")
+def session_answers_pdf(
+    session_id: int, request: Request, db: Session = Depends(get_db)
+):
+    exam_session = get_session(db, session_id)
+    if exam_session is None:
+        return flash_redirect("/sessions", "Nie znaleziono sprawdzianu.", "bad")
+    path = answers_pdf_path(request.app.state.settings.builds_dir, session_id)
+    if not path.exists():
+        return flash_redirect(f"/sessions/{session_id}", "Najpierw zrób PDF.", "bad")
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=f"sprawdzian-{session_id}-karty-odpowiedzi.pdf",
+    )
+
+
+@router.get("/{session_id}/open-answer-sheets")
+def session_open_answers(
+    session_id: int, request: Request, db: Session = Depends(get_db)
+):
+    path = answers_pdf_path(request.app.state.settings.builds_dir, session_id)
+    if not path.exists():
+        return flash_redirect(f"/sessions/{session_id}", "Najpierw zrób PDF.", "bad")
+    try:
+        open_path(path)
+    except (OSError, RuntimeError) as exc:
+        return flash_redirect(f"/sessions/{session_id}", f"Nie udało się otworzyć PDF: {exc}", "bad")
+    return flash_redirect(f"/sessions/{session_id}", "Karty odpowiedzi otwarte w systemowej przeglądarce.")
 
 
 @router.get("/{session_id}/question-cards.pdf")

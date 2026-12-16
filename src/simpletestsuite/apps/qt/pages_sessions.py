@@ -182,8 +182,10 @@ class SessionsPage(QWidget):
         detail_actions = FlowLayout(spacing=6)
         for label, callback, primary in (
             ("Zbuduj PDF", lambda: self.action("build"), True),
-            ("Zapisz PDF", self.save_pdf, False),
-            ("Otwórz PDF", self.open_pdf, False),
+            ("Pytania PDF", self.save_questions_pdf, False),
+            ("Karty odpowiedzi PDF", self.save_answers_pdf, False),
+            ("Otwórz pytania", self.open_questions_pdf, False),
+            ("Otwórz odpowiedzi", self.open_answers_pdf, False),
             ("Zapisz CSV", self.save_csv, False),
             ("Otwórz CSV", lambda: self.save_csv(open_after=True), False),
             ("Klucz telefonu", self.save_mobile_key, False),
@@ -356,23 +358,45 @@ class SessionsPage(QWidget):
             self.open_session(self.session_id)
             self.main.reload_all()
 
-    def save_pdf(self) -> None:
+    def save_questions_pdf(self) -> None:
+        self._save_session_pdf("questions.pdf", "Zapisz pytania PDF", "pytania")
+
+    def save_answers_pdf(self) -> None:
+        self._save_session_pdf(
+            "answer-sheets.pdf", "Zapisz karty odpowiedzi PDF", "karty-odpowiedzi"
+        )
+
+    def _save_session_pdf(self, endpoint: str, caption: str, suffix: str) -> None:
         if self.session_id is None:
             return
         try:
-            data = self.main.api.download(f"/api/v1/sessions/{self.session_id}/pdf")
+            data = self.main.api.download(
+                f"/api/v1/sessions/{self.session_id}/{endpoint}"
+            )
         except Exception as exc:  # noqa: BLE001
             error(self, str(exc))
             return
-        path = save_bytes(self, "Zapisz PDF", f"sprawdzian-{self.session_id}.pdf", "PDF (*.pdf)", data)
+        path = save_bytes(
+            self,
+            caption,
+            f"sprawdzian-{self.session_id}-{suffix}.pdf",
+            "PDF (*.pdf)",
+            data,
+        )
         if path:
             self.main.notify(f"Zapisano {path}.")
 
-    def open_pdf(self) -> None:
-        if self.detail and self.detail.get("pdf"):
-            open_local(self, self.detail["pdf"])
+    def open_questions_pdf(self) -> None:
+        if self.detail and self.detail.get("questions_pdf"):
+            open_local(self, self.detail["questions_pdf"])
         else:
-            error(self, "Najpierw zbuduj PDF.")
+            error(self, "Najpierw zbuduj PDF-y.")
+
+    def open_answers_pdf(self) -> None:
+        if self.detail and self.detail.get("answers_pdf"):
+            open_local(self, self.detail["answers_pdf"])
+        else:
+            error(self, "Najpierw zbuduj PDF-y.")
 
     def save_csv(self, open_after: bool = False) -> None:
         if self.session_id is None:
@@ -762,6 +786,13 @@ class TemplatesPage(Page):
         self.table_widget.cellDoubleClicked.connect(lambda *_: self.edit_template())
         self.body.addWidget(self.table_widget, 1)
         actions = QHBoxLayout()
+        create = QPushButton("Utwórz")
+        create.setProperty("primary", True)
+        create.clicked.connect(self.create_template)
+        import_button = QPushButton("Importuj")
+        import_button.clicked.connect(self.import_template)
+        export_button = QPushButton("Eksportuj")
+        export_button.clicked.connect(self.export_template)
         edit = QPushButton("Edytuj")
         edit.clicked.connect(self.edit_template)
         duplicate = QPushButton("Duplikuj")
@@ -769,6 +800,9 @@ class TemplatesPage(Page):
         remove = QPushButton("Usuń")
         remove.setProperty("danger", True)
         remove.clicked.connect(self.delete)
+        actions.addWidget(create)
+        actions.addWidget(import_button)
+        actions.addWidget(export_button)
         actions.addStretch(1)
         actions.addWidget(edit)
         actions.addWidget(duplicate)
@@ -798,6 +832,54 @@ class TemplatesPage(Page):
         source = self.selected()
         if source is not None:
             TemplateDialog(self, source).exec()
+
+    def create_template(self) -> None:
+        try:
+            created = self.main.api.post("/api/v1/templates", {})
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        self.main.reload_all()
+        self.main.notify("Szablon utworzony.")
+        TemplateDialog(self, created).exec()
+
+    def import_template(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Importuj szablon", "", "Szablony JSON (*.json)"
+        )
+        if not path:
+            return
+        try:
+            data = Path(path).read_bytes()
+            created = self.main.api.upload(
+                "/api/v1/templates/import",
+                Path(path).name,
+                data,
+                "application/json",
+            )
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        self.main.reload_all()
+        self.main.notify(f"Zaimportowano szablon: {created.get('name', '')}.")
+
+    def export_template(self) -> None:
+        source = self.selected()
+        if source is None:
+            error(self, "Wybierz szablon do eksportu.")
+            return
+        try:
+            data = self.main.api.download(f"/api/v1/templates/{source['id']}/export")
+        except Exception as exc:  # noqa: BLE001
+            error(self, str(exc))
+            return
+        filename = "".join(
+            character if character.isalnum() or character in {"-", "_", "."} else "_"
+            for character in f"{source.get('name') or 'szablon'}.json"
+        )
+        path = save_bytes(self, "Eksportuj szablon", filename, "JSON (*.json)", data)
+        if path:
+            self.main.notify(f"Zapisano {path}.")
 
     def duplicate(self) -> None:
         source = self.selected()

@@ -21,3 +21,16 @@ def test_qt_frontend_assets():
     text = (qt / "app.py").read_text()
     assert "QApplication" in text
     assert "WebEngine" not in text
+
+
+def test_template_page_has_create_import_export_controls():
+    text = (
+        ROOT
+        / "src"
+        / "simpletestsuite"
+        / "apps"
+        / "qt"
+        / "pages_sessions.py"
+    ).read_text()
+    for label in ("Utwórz", "Importuj", "Eksportuj"):
+        assert label in text

@@ -1,13 +1,13 @@
 {
-  "version": 4,
+  "version": 5,
   "page": {
     "size": "a4",
     "orientation": "portrait",
-    "margin_mm": 12
+    "margin_mm": 10
   },
   "theme": {
     "font": "DejaVu Sans",
-    "font_size_pt": 9,
+    "font_size_pt": 8.5,
     "accent": "#111111",
     "show_borders": true,
     "image_grayscale": true
@@ -34,14 +34,14 @@
     {
       "type": "instructions",
       "title": "Instrukcja",
-      "text": "Czytaj uważnie. Zamaluj wybrane odpowiedzi; przy wielokrotnym wyborze możesz zaznaczyć kilka. Aby anulować zaznaczenie, otocz zamalowane pole kółkiem."
+      "text": "Zamaluj właściwe pola. Przy wielokrotnym wyborze możesz zaznaczyć kilka. Kółko wokół zamalowanego pola anuluje odpowiedź."
     },
     {
       "type": "questions",
       "columns": 2,
-      "show_points": true,
+      "show_points": false,
       "show_option_letters": true,
-      "spacing_mm": 3
+      "spacing_mm": 2.0
     },
     {
       "type": "answer_sheet",

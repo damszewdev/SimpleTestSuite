@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "page": {
     "size": "a4",
     "orientation": "portrait",
@@ -7,7 +7,7 @@
   },
   "theme": {
     "font": "Noto Sans",
-    "font_size_pt": 10,
+    "font_size_pt": 10.5,
     "accent": "#7c3aed",
     "show_borders": true,
     "image_grayscale": true
@@ -41,7 +41,7 @@
       "columns": 1,
       "show_points": true,
       "show_option_letters": true,
-      "spacing_mm": 4
+      "spacing_mm": 4.5
     },
     {
       "type": "answer_sheet",

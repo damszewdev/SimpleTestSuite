@@ -164,11 +164,16 @@ Template (layout JSON) ----+          shuffle flags, variants)
 ```
 
 Group mode assigns one variant per student group (round-robin and stable),
-so a whole group has the same answer order.  `separate_answer_sheet` renders
-anonymous question cards for every variant plus named answer sheets for every
-student.  `render_session` persists the returned key into `Copy.key_data` and the PDF path
-into `Copy.pdf_path`. `scan_document` matches the QR code to a copy in the
-session, stores the warped page name in `Scan.image_path`, stores the reading in
+so a whole group has the same answer order. `render_session` always writes two
+print files: `session-<id>-questions.pdf` and
+`session-<id>-answer-sheets.pdf`. By default the question file contains each
+copy's question pages and inserts a footerless blank page after any copy with an
+odd number of question pages, so duplex printing starts every copy on a new
+sheet. `separate_answer_sheet` instead renders anonymous question cards for
+every variant plus named answer sheets for every student. `render_session`
+persists the keys into `Copy.key_data` and the question PDF path into
+`Copy.pdf_path`. `scan_document` matches the QR code to a copy in the session,
+stores the warped page name in `Scan.image_path`, stores the reading in
 `Result.answers`, and grades immediately when the copy already has a key.
 
 Grading: a correct set earns full points, a blank earns 0, a wrong set earns
@@ -194,8 +199,11 @@ fresh codes and seeds.
    generated from the layout; question text is evaluated with `eval(..., mode:
    "markup")`, so it is Typst markup. A non-empty `Template.typst_override`
    replaces the generated source; it receives the same `spec.json` and assets.
-5. `typst.compile` writes `session-<id>.pdf` and `render_preview_png` rasterises
-   pages for the editor.
+5. `typst.compile` writes the requested PDF; `render_preview_png` rasterises
+   pages for the editor. Sessions call `render_exam` twice (questions and answer
+   sheets); the question pass uses a two-pass probe with hidden copy markers to
+   detect odd page counts per copy and re-renders with explicit footerless blank
+   pages for duplex alignment.
 
 ### Invariants
 
@@ -232,7 +240,7 @@ records error rows for failed single pages, and matches codes to copies.
 | `/` | dashboard and recent sessions |
 | `/questions` | CRUD, search, CSV import/export |
 | `/students` | CRUD, search, CSV import/export |
-| `/templates` | list, duplicate, visual editor, live preview |
+| `/templates` | list, create, import, export, duplicate, visual editor, live preview |
 | `/exams` | question picker, shuffle/variant settings |
 | `/sessions` | create, build PDF, scan upload, results, CSV, copy review, manual answers, retake |
 | `/settings` | paths, SQLite backup/restore, demo data, Android scanner info, dark mode |
