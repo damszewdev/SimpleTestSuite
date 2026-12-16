@@ -2,7 +2,7 @@
 
 The generated document is data-driven: the layout JSON controls the flow, while
 the answer-sheet page uses absolute millimetre coordinates from
-:func:`simpletestsuite.typst.layout.answer_sheet_geometry`.  That is the same
+:func:`simpletestsuite.core.typst.layout.answer_sheet_geometry`.  That is the same
 geometry the OMR reader samples, so printing and scanning stay aligned.
 """
 
@@ -17,6 +17,7 @@ from typing import Any, Iterable
 import cv2
 import segno
 
+from ..images import resolve_image_path
 from .layout import (
     AnswerSheetBlock,
     FooterBlock,
@@ -445,10 +446,18 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
             f"stroke: 0.5pt + luma(165))]"
         )
     for label in geometry["labels"]:
-        parts.append(
-            f"#place(dx: {label['x_mm']:.3f}mm, dy: {label['y_mm']:.3f}mm)["
-            f"#text(size: 8pt, weight: \"bold\")[{label['text']}]]"
-        )
+        width = label.get("width_mm")
+        if width:
+            parts.append(
+                f"#place(dx: {label['x_mm']:.3f}mm, dy: {label['y_mm']:.3f}mm)["
+                f"#box(width: {width:.3f}mm)["
+                f"#align(center)[#text(size: 8pt, weight: \"bold\")[{label['text']}]]]]"
+            )
+        else:
+            parts.append(
+                f"#place(dx: {label['x_mm']:.3f}mm, dy: {label['y_mm']:.3f}mm)["
+                f"#text(size: 8pt, weight: \"bold\")[{label['text']}]]"
+            )
     for bubble in geometry["bubbles"]:
         x = bubble["x_mm"]
         y = bubble["y_mm"]
@@ -540,26 +549,37 @@ def build_copy_specs(exam, session, copies: Iterable) -> tuple[list[CopySpec], i
 
 
 def _write_image(source: Path, destination: Path, grayscale: bool) -> None:
-    data = source.read_bytes()
-    if grayscale:
-        try:
-            import io
+    """Copy a question image into the build, normalising it for Typst.
 
-            from PIL import Image
+    Grayscale conversion is the default for print; formats Typst cannot read
+    directly (or an unreadable source) are converted to PNG instead of being
+    copied with an unknown extension.
+    """
 
-            image = Image.open(io.BytesIO(data)).convert("L")
-            fmt = {
-                ".png": "PNG",
-                ".jpg": "JPEG",
-                ".jpeg": "JPEG",
-                ".webp": "WEBP",
-                ".gif": "GIF",
-            }.get(destination.suffix.lower(), "PNG")
-            image.save(destination, format=fmt)
+    try:
+        import io
+
+        from PIL import Image, ImageOps
+
+        image = Image.open(io.BytesIO(source.read_bytes()))
+        image = ImageOps.exif_transpose(image)
+        if grayscale:
+            if image.mode in {"RGBA", "LA"} or "transparency" in image.info:
+                rgba = image.convert("RGBA")
+                background = Image.new("RGBA", rgba.size, "white")
+                image = Image.alpha_composite(background, rgba)
+            image = image.convert("L")
+            image.save(destination, format="PNG")
             return
-        except Exception:  # noqa: BLE001 - fall back to the original bytes
-            pass
-    destination.write_bytes(data)
+        if source.suffix.lower() in {".png", ".jpg", ".jpeg"}:
+            destination.write_bytes(source.read_bytes())
+            return
+        image.save(destination, format="PNG")
+    except Exception:  # noqa: BLE001 - keep a usable copy when Pillow cannot decode
+        if destination.suffix.lower() in {".png", ".jpg", ".jpeg"}:
+            destination.write_bytes(source.read_bytes())
+        else:
+            raise RenderError(f"cannot embed question image: {source.name}")
 
 
 def _write_assets(workdir: Path, specs: list[CopySpec]) -> None:
@@ -660,23 +680,28 @@ def render_exam(
     output_dir = Path(output_dir)
     workdir = output_dir / f"session-{session.id}"
     workdir.mkdir(parents=True, exist_ok=True)
-    if image_root is not None:
-        for spec in specs:
-            for question in spec.questions:
-                raw = question.get("image")
-                if not raw:
-                    continue
-                source_image = Path(raw)
-                if not source_image.is_absolute():
-                    source_image = image_root / source_image
-                if source_image.is_file():
-                    target = workdir / "questions"
-                    target.mkdir(exist_ok=True)
-                    destination = target / source_image.name
-                    _write_image(source_image, destination, layout.theme.image_grayscale)
-                    question["image"] = f"questions/{destination.name}"
-                else:
-                    question["image"] = ""
+    for spec in specs:
+        for question in spec.questions:
+            raw = question.get("image")
+            if not raw:
+                continue
+            source_image = resolve_image_path(image_root, raw)
+            if source_image is not None:
+                target = workdir / "questions"
+                target.mkdir(exist_ok=True)
+                suffix = (
+                    ".png"
+                    if layout.theme.image_grayscale
+                    or source_image.suffix.lower() not in {".png", ".jpg", ".jpeg"}
+                    else source_image.suffix.lower()
+                )
+                question_id = question.get("question_id")
+                prefix = f"q{question_id}-" if question_id else ""
+                destination = target / f"{prefix}{source_image.stem}{suffix}"
+                _write_image(source_image, destination, layout.theme.image_grayscale)
+                question["image"] = f"questions/{destination.name}"
+            else:
+                question["image"] = ""
     _write_assets(workdir, specs)
 
     meta = {

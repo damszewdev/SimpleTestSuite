@@ -6,6 +6,7 @@ import json
 import tempfile
 from pathlib import Path
 
+from ..images import resolve_image_path
 from ..typst.render import RenderError
 
 
@@ -34,17 +35,20 @@ def render_question_preview(
         ]
         source: tuple[bytes, str] | None = None
         if image_bytes:
-            suffix = Path(image_path).suffix if image_path else ".png"
-            source = (image_bytes, suffix or ".png")
+            source = image_bytes
         elif image_path:
-            path = Path(image_path)
-            if not path.is_absolute() and image_root is not None:
-                path = image_root / path
-            if path.is_file():
-                source = (path.read_bytes(), path.suffix or ".png")
+            path = resolve_image_path(image_root, image_path)
+            source = path.read_bytes() if path is not None else None
         if source is not None:
-            target = workdir / f"image{source[1]}"
-            target.write_bytes(source[0])
+            import io
+
+            from PIL import Image
+
+            target = workdir / "image.png"
+            try:
+                Image.open(io.BytesIO(source)).save(target, format="PNG")
+            except Exception as exc:  # noqa: BLE001 - shown by the editor
+                raise RenderError(f"Nie można odczytać zdjęcia: {exc}") from exc
             lines.append(f"#image(\"{target.name}\", width: 110mm)")
             lines.append("#v(5pt)")
         for index, answer in enumerate(answers):

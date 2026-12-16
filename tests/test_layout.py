@@ -76,6 +76,18 @@ def test_default_layout_round_trips_through_model_dump():
     assert parsed.model_dump() == data
 
 
+def test_default_answer_sheet_uses_unified_visual_style():
+    sheet = default_layout().answer_sheet
+    assert sheet is not None
+    assert sheet.style == "grid"
+    assert sheet.header_style == "boxes"
+    assert sheet.identity_style == "segments"
+    assert sheet.group_letters is True
+    assert sheet.student_id_digits == 6
+    assert sheet.show_legend is True
+    assert sheet.cancel_circles is True
+
+
 # --- page sizes ------------------------------------------------------------
 
 
@@ -246,17 +258,21 @@ def test_grid_boxes_layout_splits_40_questions_into_two_tables():
 # --- geometry: overflow ----------------------------------------------------
 
 
-def test_too_many_rows_raises_layout_error():
-    # a4 portrait, 200 questions in 3 columns -> 67 rows of 12 mm = 804 mm
+def test_too_many_questions_raises_layout_error():
     layout = default_layout()
     assert layout.page.size == "a4" and layout.page.orientation == "portrait"
-    assert layout.answer_sheet.columns == 3
-    with pytest.raises(LayoutError, match="does not fit"):
+    assert layout.answer_sheet.style == "grid"
+    with pytest.raises(LayoutError, match="at most two question tables"):
         answer_sheet_geometry(layout, 200, 4)
+
+    # The legacy column layout still reports its own overflow.
+    legacy = _sheet_layout(style="columns", columns=3)
+    with pytest.raises(LayoutError, match="does not fit"):
+        answer_sheet_geometry(legacy, 200, 4)
 
 
 def test_too_many_options_raises_layout_error():
-    layout = _sheet_layout(bubble_gap_mm=15.0)  # widest allowed gap
+    layout = _sheet_layout(style="columns", bubble_gap_mm=15.0)  # widest allowed gap
     with pytest.raises(LayoutError, match="options do not fit"):
         answer_sheet_geometry(layout, 12, 12)
 
@@ -271,24 +287,19 @@ def test_missing_answer_sheet_raises_layout_error():
 # --- column distribution ---------------------------------------------------
 
 
-def test_column_distribution_10_questions_3_columns(geom):
-    # 10 questions / 3 columns -> 4 rows per column, last column holds 2
-    assert geom["grid"]["columns"] == 3
-    assert geom["grid"]["rows"] == 4
+def test_grid_distribution_10_questions(geom):
+    assert geom["grid"]["columns"] == 4
+    assert geom["grid"]["rows"] == 10
+    assert len(geom["grid"]["tables"]) == 1
+    assert [int(label["text"]) for label in geom["labels"]] == list(range(1, 11))
+    assert all(label["align"] == "center" for label in geom["labels"])
+    assert all(label["width_mm"] == geom["grid"]["number_width_mm"] for label in geom["labels"])
 
-    columns: dict[float, list[dict]] = {}
-    for label in sorted(geom["labels"], key=lambda l: int(l["text"])):
-        columns.setdefault(label["x_mm"], []).append(label)
-
-    assert len(columns) == 3
-    counts = [len(columns[x]) for x in sorted(columns)]
-    assert counts == [4, 4, 2]
-
-    # row order within a column follows the question number
-    first_x = min(columns)
-    assert [int(l["text"]) for l in columns[first_x]] == [1, 2, 3, 4]
-    last_x = max(columns)
-    assert [int(l["text"]) for l in columns[last_x]] == [9, 10]
+    by_option = {option: [] for option in range(4)}
+    for bubble in geom["bubbles"]:
+        by_option[int(bubble["option"])].append(bubble["x_mm"])
+    xs = [sorted(set(values))[0] for values in by_option.values()]
+    assert xs == sorted(xs) and len(set(xs)) == 4
 
 
 # --- guard -----------------------------------------------------------------

@@ -22,10 +22,15 @@ def test_builtin_templates_upgrade_old_layouts(db_session):
 
     template = get_template_by_name(db_session, "Domyślny")
     assert template is not None
-    assert template.layout["version"] == 3
+    assert template.layout["version"] == 4
     answer_sheet = next(
         block for block in template.layout["blocks"] if block["type"] == "answer_sheet"
     )
     assert answer_sheet["columns"] == 3
     assert answer_sheet["bubble_radius_mm"] == 3.0
+    assert answer_sheet["style"] == "grid"
+    assert answer_sheet["header_style"] == "boxes"
+    assert answer_sheet["identity_style"] == "segments"
+    assert answer_sheet["group_letters"] is True
+    assert answer_sheet["student_id_digits"] == 6
     assert all(block["type"] != "page_break" for block in template.layout["blocks"])

@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "page": {
     "size": "a4",
     "orientation": "portrait",
@@ -46,7 +46,7 @@
     {
       "type": "answer_sheet",
       "style": "grid",
-      "identity_style": "bubbles",
+      "identity_style": "segments",
       "cancel_circles": true,
       "columns": 4,
       "bubble_radius_mm": 3.0,
@@ -57,8 +57,11 @@
       "show_name": true,
       "show_code": true,
       "student_id_digits": 6,
-      "group_digits": 2,
-      "title": "Karta odpowiedzi (siatka)"
+      "group_digits": 0,
+      "title": "Karta odpowiedzi (siatka)",
+      "header_style": "boxes",
+      "group_letters": true,
+      "show_legend": true
     },
     {
       "type": "footer",

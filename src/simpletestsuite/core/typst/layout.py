@@ -116,21 +116,21 @@ class QuestionsBlock(_Model):
 
 class AnswerSheetBlock(_Model):
     type: Literal["answer_sheet"] = "answer_sheet"
-    style: Literal["columns", "grid"] = "columns"
-    header_style: Literal["standard", "boxes"] = "standard"
-    identity_style: Literal["bubbles", "segments"] = "bubbles"
-    group_letters: bool = False
+    style: Literal["columns", "grid"] = "grid"
+    header_style: Literal["standard", "boxes"] = "boxes"
+    identity_style: Literal["bubbles", "segments"] = "segments"
+    group_letters: bool = True
     show_legend: bool = True
     cancel_circles: bool = True
     columns: int = Field(default=3, ge=1, le=8)
     bubble_radius_mm: float = Field(default=3.0, ge=1.4, le=4.5)
     bubble_gap_mm: float = Field(default=10.8, ge=5.0, le=18.0)
-    row_gap_mm: float = Field(default=11.0, ge=5.0, le=22.0)
+    row_gap_mm: float = Field(default=12.0, ge=5.0, le=22.0)
     margin_mm: float = Field(default=12.0, ge=5.0, le=30.0)
     marker_size_mm: float = Field(default=10.0, ge=6.0, le=20.0)
     show_name: bool = True
     show_code: bool = True
-    student_id_digits: int = Field(default=0, ge=0, le=10)
+    student_id_digits: int = Field(default=6, ge=0, le=10)
     group_digits: int = Field(default=0, ge=0, le=4)
     title: str = "Arkusz odpowiedzi"
 
@@ -435,6 +435,8 @@ def _grid_answer_sheet(
                 {
                     "x_mm": _r(table_left),
                     "y_mm": _r(center_y - 2.2),
+                    "width_mm": _r(number_width),
+                    "align": "center",
                     "text": str(question + 1),
                     "kind": "question",
                 }
@@ -618,7 +620,11 @@ def answer_sheet_geometry(
                 _r(box_top + 37.0),
                 _r(box_top + 49.0),
             ],
-            "left_title": "1. NUMER INDEKSU (ZAMALUJ SEGMENTY)",
+            "left_title": (
+                "1. NUMER INDEKSU (ZAMALUJ SEGMENTY)"
+                if sheet.identity_style == "segments"
+                else "1. NUMER INDEKSU (ZAMALUJ POLA)"
+            ),
             "right_title": "2. GRUPA TESTU I DANE STUDENTA",
             "legend_title_y_mm": _r(box_top + 31.0),
         }

@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import base64
-from pathlib import Path
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -14,6 +12,7 @@ from ...core.services.imports import (
     export_questions_csv,
     import_questions_csv,
 )
+from ...core.images import resolve_image_path, store_question_image
 from ...core.services.open import open_path, write_generated
 from ...core.services.question_preview import render_question_preview
 from ...core.services.questions import (
@@ -153,16 +152,19 @@ async def question_image(question_id: int, request: Request, file: UploadFile = 
     if question is None:
         return _fail("question not found", 404)
     settings = request.app.state.settings
-    suffix = Path(file.filename or "image.png").suffix.lower() or ".png"
-    if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
-        return _fail("nieobsługiwany format obrazu")
-    directory = settings.uploads_dir / "questions"
-    directory.mkdir(parents=True, exist_ok=True)
-    name = f"{uuid4().hex}{suffix}"
-    (directory / name).write_bytes(await file.read())
-    question.image_path = f"questions/{name}"
+    try:
+        image_path = store_question_image(
+            db,
+            question,
+            settings.uploads_dir,
+            file.filename,
+            await file.read(),
+        )
+    except ValueError as exc:
+        db.rollback()
+        return _fail(str(exc))
     db.commit()
-    return {"ok": True, "image_path": question.image_path}
+    return {"ok": True, "image_path": image_path}
 
 
 @router.get("/questions/{question_id}/image")
@@ -170,8 +172,8 @@ def question_image_get(question_id: int, request: Request, db: Session = Depends
     question = get_question(db, question_id)
     if question is None or not question.image_path:
         return _fail("question has no image", 404)
-    path = request.app.state.settings.uploads_dir / question.image_path
-    if not path.is_file():
+    path = resolve_image_path(request.app.state.settings.uploads_dir, question.image_path)
+    if path is None:
         return _fail("question image not found", 404)
     return FileResponse(path)
 

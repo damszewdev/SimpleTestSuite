@@ -48,6 +48,7 @@ def layout_from_form(form) -> Layout:
         for name in ("name", "group", "student_id", "code", "date", "signature")
         if form.get(f"student_field_{name}") is not None
     ]
+    title_digits = form.get("student_id_digits")
     blocks = [
         HeaderBlock(
             title=str(form.get("header_title", "{exam_title}")),
@@ -71,9 +72,9 @@ def layout_from_form(form) -> Layout:
             spacing_mm=float(form.get("spacing_mm", 4) or 4),
         ),
         AnswerSheetBlock(
-            style=str(form.get("answer_style", "columns")),
-            header_style=str(form.get("header_style", "standard")),
-            identity_style=str(form.get("identity_style", "bubbles")),
+            style=str(form.get("answer_style", "grid")),
+            header_style=str(form.get("header_style", "boxes")),
+            identity_style=str(form.get("identity_style", "segments")),
             group_letters=_checked(form, "group_letters", False),
             show_legend=_checked(form, "show_legend", True),
             cancel_circles=_checked(form, "cancel_circles", True),
@@ -85,7 +86,7 @@ def layout_from_form(form) -> Layout:
             marker_size_mm=float(form.get("marker_size_mm", 10) or 10),
             show_name=_checked(form, "sheet_show_name", True),
             show_code=_checked(form, "sheet_show_code", True),
-            student_id_digits=int(form.get("student_id_digits", 0) or 0),
+            student_id_digits=int(6 if title_digits in (None, "") else title_digits),
             group_digits=int(form.get("group_digits", 0) or 0),
             title=str(form.get("answer_title", "Arkusz odpowiedzi")),
         ),
@@ -135,9 +136,9 @@ def _layout_values(layout: Layout) -> dict:
         "show_points": getattr(questions, "show_points", True),
         "show_option_letters": getattr(questions, "show_option_letters", True),
         "spacing_mm": getattr(questions, "spacing_mm", 4),
-        "answer_style": getattr(sheet, "style", "columns"),
-        "header_style": getattr(sheet, "header_style", "standard"),
-        "identity_style": getattr(sheet, "identity_style", "bubbles"),
+        "answer_style": getattr(sheet, "style", "grid"),
+        "header_style": getattr(sheet, "header_style", "boxes"),
+        "identity_style": getattr(sheet, "identity_style", "segments"),
         "group_letters": getattr(sheet, "group_letters", False),
         "show_legend": getattr(sheet, "show_legend", True),
         "cancel_circles": getattr(sheet, "cancel_circles", True),
@@ -149,7 +150,7 @@ def _layout_values(layout: Layout) -> dict:
         "marker_size_mm": getattr(sheet, "marker_size_mm", 10),
         "sheet_show_name": getattr(sheet, "show_name", True),
         "sheet_show_code": getattr(sheet, "show_code", True),
-        "student_id_digits": getattr(sheet, "student_id_digits", 0),
+        "student_id_digits": getattr(sheet, "student_id_digits", 6),
         "group_digits": getattr(sheet, "group_digits", 0),
         "answer_title": getattr(sheet, "title", "Arkusz odpowiedzi"),
         "footer_text": getattr(footer, "text", "{exam_title} · strona {page}"),

@@ -149,7 +149,14 @@ writes the same JSON; advanced users can edit it directly.
     { "type": "student_info", "fields": ["name", "group", "code"] },
     { "type": "instructions", "text": "Fill one bubble per question." },
     { "type": "questions", "columns": 1, "show_points": true },
-    { "type": "answer_sheet", "columns": 4, "bubble_radius_mm": 1.9 },
+    {
+      "type": "answer_sheet",
+      "style": "grid",
+      "header_style": "boxes",
+      "identity_style": "segments",
+      "group_letters": true,
+      "student_id_digits": 6
+    },
     { "type": "footer", "text": "{exam_title} · page {page}" }
   ]
 }

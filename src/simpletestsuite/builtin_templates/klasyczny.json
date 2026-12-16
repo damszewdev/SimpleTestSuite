@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "page": {
     "size": "a4",
     "orientation": "portrait",
@@ -53,7 +53,15 @@
       "marker_size_mm": 10,
       "show_name": true,
       "show_code": true,
-      "title": "Arkusz odpowiedzi"
+      "title": "Arkusz odpowiedzi",
+      "style": "grid",
+      "header_style": "boxes",
+      "identity_style": "segments",
+      "group_letters": true,
+      "group_digits": 0,
+      "student_id_digits": 6,
+      "show_legend": true,
+      "cancel_circles": true
     },
     {
       "type": "footer",

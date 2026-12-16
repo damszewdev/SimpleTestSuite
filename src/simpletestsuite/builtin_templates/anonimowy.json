@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "page": {
     "size": "a4",
     "orientation": "portrait",
@@ -44,7 +44,13 @@
       "show_code": true,
       "student_id_digits": 6,
       "group_digits": 2,
-      "title": "Anonimowa karta odpowiedzi"
+      "title": "Anonimowa karta odpowiedzi",
+      "style": "grid",
+      "header_style": "standard",
+      "identity_style": "bubbles",
+      "group_letters": false,
+      "show_legend": false,
+      "cancel_circles": true
     },
     {
       "type": "footer",

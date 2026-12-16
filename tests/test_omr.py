@@ -98,6 +98,7 @@ def test_grid_sheet_segment_identity_and_cancelled_answer(tmp_path):
     layout.blocks = [
         AnswerSheetBlock(
             style="grid",
+            header_style="standard",
             identity_style="segments",
             student_id_digits=3,
             group_digits=2,

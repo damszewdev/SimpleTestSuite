@@ -21,8 +21,9 @@ templates can be duplicated from the list page.
 - Block order is preserved for content blocks, but `answer_sheet` is always
   emitted as the final page, after an automatic page break. Its position in the
   `blocks` list only affects validation, not page order.
-- `version` is an integer and is currently informational; no migration logic
-  reads it.
+- `version` is an integer used for built-in template upgrades: existing
+  built-in rows are replaced when the packaged template has a higher version.
+  Custom templates keep their stored layout.
 
 Parsing entry points: `parse_layout(dict | str)` and `Layout.model_validate`.
 Validation failures raise Pydantic `ValidationError`; geometry failures raise
@@ -149,10 +150,10 @@ Allowed field names: `name`, `group`, `student_id`, `code`, `date`, `signature`.
 | Key | Type | Default | Allowed |
 | --- | --- | --- | --- |
 | `title` | string | `"Answer sheet"` | |
-| `style` | string | `"columns"` | `columns` or `grid` |
-| `header_style` | string | `"standard"` | `standard` or `boxes` (index + student data boxes) |
-| `identity_style` | string | `"bubbles"` | `bubbles` or `segments` (7-segment) |
-| `group_letters` | boolean | `false` | Print A–D group checkboxes in the boxed header |
+| `style` | string | `"grid"` | `grid` (unified A–D table) or `columns` (legacy columns) |
+| `header_style` | string | `"boxes"` | `boxes` (index + student data boxes) or `standard` |
+| `identity_style` | string | `"segments"` | `segments` (7-segment) or `bubbles` |
+| `group_letters` | boolean | `true` | Print A–D group checkboxes in the boxed header |
 | `show_legend` | boolean | `true` | Print the 0–9 7-segment legend |
 | `cancel_circles` | boolean | `true` | A filled box circled by hand cancels the answer |
 | `columns` | integer | `3` | 1 to 8 |
@@ -163,10 +164,17 @@ Allowed field names: `name`, `group`, `student_id`, `code`, `date`, `signature`.
 | `marker_size_mm` | number | `10.0` | 6 to 20 |
 | `show_name` | boolean | `true` | |
 | `show_code` | boolean | `true` | |
+| `student_id_digits` | integer | `6` | 0 to 10 |
+| `group_digits` | integer | `0` | 0 to 4; used by the standard header/bubble identity |
 
 `show_name` hides the student name in the answer-sheet header. `show_code`
 hides the copy code there; the QR code is always printed because scanning needs
-it. Group and index are printed when the copy has them.
+it. Group and index are printed when the copy has them. The unified built-in
+style uses the boxed header, 7-segment index field, A–D group checkboxes, the
+0–9 legend and the A–D answer table. The anonymous template keeps the standard
+header with index/group digit bubbles so anonymous sheets can be matched by
+index and numeric group; the `columns` layout style remains for older custom
+templates.
 
 `style: "grid"` prints one page with a question-number column and one column
 per answer letter (A–D), with a header row containing only the letters. Rows
@@ -226,29 +234,33 @@ millimetres:
 - A QR square of 18 mm at the top right, below the marker.
 - A grid between `left = margin_mm + marker_size_mm + 5`,
   `right = page_width - margin_mm - marker_size_mm - 5`, with similar top and
-  bottom insets and a 20 mm (or 4 mm) header.
-- `rows = ceil(question_count / columns)`. Questions fill one column
-  top-to-bottom before the next column starts.
-- Bubble centres sit on the row baseline, after a question-number column whose
-  width grows with the number of digits.
-- Rows are distributed over `bottom - top`; `row_gap_mm` is the minimum. Short
-  exams get wider spacing instead of a large blank area at the bottom.
-- `style: "grid"` uses absolute table coordinates: question numbers in the
-  left column, one column per option letter, and a header with the letters.
-- `identity_style: "segments"` returns seven segment rectangles per digit
-  instead of ten digit bubbles.
+  bottom insets. The boxed header takes the top 58 mm below the markers; the
+  standard header takes 20 mm (or 4 mm when empty).
+- `style: "grid"` (the default) prints one table for up to 20 questions or two
+  side-by-side tables for 21–40 questions. The left column holds the centred
+  question number, followed by one column per answer letter (A–D for a
+  four-option test) with a header row. Rows are distributed over the available
+  height, so short exams use larger spacing and 40 questions still fit on one
+  A4 page.
+- `style: "columns"` is the legacy column layout: `rows = ceil(question_count /
+  columns)` and questions fill one column top-to-bottom before the next starts.
+- Bubble centres sit on the row baseline, after the question-number column
+  whose width grows with the number of digits.
+- `identity_style: "segments"` returns seven-segment rectangles per digit
+  instead of ten digit bubbles. With `header_style: "boxes"`, the index field
+  sits in the left box with the 0–9 legend and group A–D checkboxes sit in the
+  right box.
 - `cancel_circles` enables the OMR ring check: a filled box surrounded by a
   hand-drawn circle is removed from the answer.
-- Option gaps expand to fill the column width (up to 18 mm) and shrink when the
-  requested gap would not fit.
-- Questions are printed with the number in its own column, so wrapped text
-  stays aligned with the question body.
+- In the legacy `columns` layout, option gaps expand to fill the column width
+  (up to 18 mm) and shrink when the requested gap would not fit.
 
-With the default A4 layout (sheet margin 12 mm, marker 10 mm), the grid spans
-x 27 to 183 mm and y 48 to 269 mm. Three columns of 6 mm squares fit four
-options comfortably; more options or columns shrink the horizontal gap. If the
-rows become tighter than 4 mm or an option span cannot fit, geometry raises
-`LayoutError` with the required and available millimetres.
+With the default A4 layout (sheet margin 12 mm, marker 10 mm), the sheet spans
+x 27 to 183 mm; the boxed header runs from y 28 to 86 mm and the unified answer
+table from y 98 to 269 mm. Four option columns fit comfortably; more options
+shrink the columns and boxes. If the rows become tighter than 4.2 mm, a box
+would be smaller than 2 mm, or more than 40 questions are requested, geometry
+raises `LayoutError` with the required and available millimetres.
 
 ## Valid example
 
@@ -297,7 +309,9 @@ This is accepted by `parse_layout` and contains the blocks `render_exam` expects
     {
       "type": "answer_sheet",
       "style": "grid",
+      "header_style": "boxes",
       "identity_style": "segments",
+      "group_letters": true,
       "cancel_circles": true,
       "columns": 3,
       "bubble_radius_mm": 3.0,
