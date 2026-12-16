@@ -257,11 +257,12 @@ millimetres:
 - Bubble centres sit on the row baseline, after the question-number column
   whose width grows with the number of digits. Question numbers are centred in
   that column.
-- `identity_style: "segments"` returns seven flush segment rectangles per
-  digit instead of ten digit bubbles. The bars meet edge-to-edge, so each digit
-  has one rectangular outer silhouette without tiny corner gaps. With
-  `header_style: "boxes"`, the index field sits on the left with the 0–9 legend
-  and group A–D checkboxes sit on the right.
+- `identity_style: "segments"` returns seven segment bars per digit plus six
+  small connector squares at the corners and middle gaps. The squares are
+  separate fillable shapes so a student can write a digit with a continuous
+  pen stroke; OMR decodes only the seven segment bars and ignores the
+  connectors. With `header_style: "boxes"`, the index field sits on the left
+  with the 0–9 legend and group A–D checkboxes sit on the right.
 - `cancel_circles` enables the OMR ring check: a filled box surrounded by a
   hand-drawn circle is removed from the answer.
 - In the legacy `columns` layout, option gaps expand to fill the column width

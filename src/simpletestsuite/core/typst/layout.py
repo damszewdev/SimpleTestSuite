@@ -270,29 +270,56 @@ def _bubble_identity(
     return identity, top
 
 
-def _segment_rectangles(
+def _segment_shapes(
     x: float, y: float, width: float, height: float, thickness: float
-) -> dict[str, tuple[float, float, float, float]]:
-    """Return seven flush rectangles tiling a 7-segment digit cell.
+) -> tuple[dict[str, tuple[float, float, float, float]], dict[str, tuple[float, float, float, float]]]:
+    """Return the seven segment bars and six small junction squares.
 
-    The top, middle and bottom bars span the full cell width and the vertical
-    bars touch them edge-to-edge, so the outer silhouette is one rectangle and
-    there are no tiny corner gaps for a student to fill by accident.
+    The bars use the classic slightly inset 7-segment look.  The squares between
+    them (the four outer corners and the two middle side gaps) are separate
+    fillable shapes, so a student can mark a digit with one continuous stroke
+    without leaving ambiguous gaps for OMR.
     """
 
-    middle_top = height / 2 - thickness / 2
-    upper_height = middle_top - thickness
-    lower_top = height / 2 + thickness / 2
-    lower_height = height - thickness - lower_top
-    return {
-        "a": (x, y, width, thickness),
-        "f": (x, y + thickness, thickness, upper_height),
-        "b": (x + width - thickness, y + thickness, thickness, upper_height),
-        "g": (x, y + middle_top, width, thickness),
-        "e": (x, y + lower_top, thickness, lower_height),
-        "c": (x + width - thickness, y + lower_top, thickness, lower_height),
-        "d": (x, y + height - thickness, width, thickness),
+    segments = {
+        "a": (x + thickness, y, width - 2 * thickness, thickness),
+        "b": (
+            x + width - thickness,
+            y + thickness,
+            thickness,
+            height / 2 - 1.5 * thickness,
+        ),
+        "c": (
+            x + width - thickness,
+            y + height / 2 + thickness / 2,
+            thickness,
+            height / 2 - 1.5 * thickness,
+        ),
+        "d": (x + thickness, y + height - thickness, width - 2 * thickness, thickness),
+        "e": (
+            x,
+            y + height / 2 + thickness / 2,
+            thickness,
+            height / 2 - 1.5 * thickness,
+        ),
+        "f": (
+            x,
+            y + thickness,
+            thickness,
+            height / 2 - 1.5 * thickness,
+        ),
+        "g": (x + thickness, y + height / 2 - thickness / 2, width - 2 * thickness, thickness),
     }
+    middle_y = y + height / 2 - thickness / 2
+    junctions = {
+        "tl": (x, y, thickness, thickness),
+        "tr": (x + width - thickness, y, thickness, thickness),
+        "ml": (x, middle_y, thickness, thickness),
+        "mr": (x + width - thickness, middle_y, thickness, thickness),
+        "bl": (x, y + height - thickness, thickness, thickness),
+        "br": (x + width - thickness, y + height - thickness, thickness, thickness),
+    }
+    return segments, junctions
 
 
 def _segment_identity(
@@ -306,15 +333,16 @@ def _segment_identity(
     width = 8.0
     height = 14.0
     gap = 2.0
-    thickness = 1.8
+    thickness = 1.6
     label_y = base_top
     digit_y = base_top + 6.0
 
-    def segments_for(x: float, y: float, field: str, position: int) -> list[dict]:
-        entries: list[dict] = []
-        shapes = _segment_rectangles(x, y, width, height, thickness)
-        for name, (sx, sy, sw, sh) in shapes.items():
-            entries.append(
+    def shapes_for(x: float, y: float, field: str, position: int) -> tuple[list[dict], list[dict]]:
+        segments: list[dict] = []
+        junctions: list[dict] = []
+        segment_shapes, junction_shapes = _segment_shapes(x, y, width, height, thickness)
+        for name, (sx, sy, sw, sh) in segment_shapes.items():
+            segments.append(
                 {
                     "field": field,
                     "position": position,
@@ -325,12 +353,29 @@ def _segment_identity(
                     "height_mm": _r(sh),
                 }
             )
-        return entries
+        for name, (sx, sy, sw, sh) in junction_shapes.items():
+            junctions.append(
+                {
+                    "field": field,
+                    "position": position,
+                    "junction": name,
+                    "x_mm": _r(sx + sw / 2),
+                    "y_mm": _r(sy + sh / 2),
+                    "width_mm": _r(sw),
+                    "height_mm": _r(sh),
+                }
+            )
+        return segments, junctions
 
     def field(name: str, label: str, x: float, digits: int) -> dict:
-        entries: list[dict] = []
+        segments: list[dict] = []
+        junctions: list[dict] = []
         for position in range(digits):
-            entries.extend(segments_for(x + position * (width + gap), digit_y, name, position))
+            digit_segments, digit_junctions = shapes_for(
+                x + position * (width + gap), digit_y, name, position
+            )
+            segments.extend(digit_segments)
+            junctions.extend(digit_junctions)
         return {
             "label": label,
             "digits": digits,
@@ -341,7 +386,8 @@ def _segment_identity(
             "digit_gap_mm": gap,
             "label_x_mm": _r(x),
             "label_y_mm": _r(label_y),
-            "segments": entries,
+            "segments": segments,
+            "junctions": junctions,
         }
 
     identity: dict[str, dict] = {}
@@ -524,7 +570,7 @@ def _legend_geometry(x: float, y: float) -> list[dict]:
         dx = x + index * (width + gap)
         on = inverse[digit]
         result: list[dict] = []
-        shapes = _segment_rectangles(dx, y, width, height, thickness)
+        shapes, _junctions = _segment_shapes(dx, y, width, height, thickness)
         for name, (sx, sy, sw, sh) in shapes.items():
             result.append(
                 {

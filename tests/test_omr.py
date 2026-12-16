@@ -142,6 +142,15 @@ def test_grid_sheet_segment_identity_and_cancelled_answer(tmp_path):
                 w = int(segment["width_mm"] * px)
                 h = int(segment["height_mm"] * px)
                 cv2.rectangle(image, (x - w // 2, y - h // 2), (x + w // 2, y + h // 2), (0, 0, 0), -1)
+            # Continuous pen strokes also pass through the small connector squares.
+            for junction in field.get("junctions", []):
+                if int(junction["position"]) != position:
+                    continue
+                x = int(junction["x_mm"] * px)
+                y = int(junction["y_mm"] * px)
+                w = int(junction["width_mm"] * px)
+                h = int(junction["height_mm"] * px)
+                cv2.rectangle(image, (x - w // 2, y - h // 2), (x + w // 2, y + h // 2), (0, 0, 0), -1)
 
     result = read_page(image, geometry, px_per_mm=px)
     assert result.status == "ok"

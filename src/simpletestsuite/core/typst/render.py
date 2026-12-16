@@ -346,7 +346,9 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
             f"#text(size: 7pt, weight: \"bold\")[{_markup(identity_field['label'])}]]"
         )
         if identity_field.get("segments"):
-            for segment in identity_field["segments"]:
+            for segment in list(identity_field["segments"]) + list(
+                identity_field.get("junctions") or []
+            ):
                 x = segment["x_mm"] - segment["width_mm"] / 2
                 y = segment["y_mm"] - segment["height_mm"] / 2
                 parts.append(

@@ -337,7 +337,7 @@ def test_grid_auto_columns_keep_tables_compact():
         assert len(geometry["labels"]) == question_count
 
 
-def test_segment_identity_rectangles_tile_digit_cell_without_corner_gaps():
+def test_segment_identity_has_seven_bars_and_six_fillable_junctions():
     geometry = answer_sheet_geometry(default_layout(), 10, 4)
     assert "line_y_mm" not in geometry["boxes"]
     field = geometry["identity"]["student_id"]
@@ -345,33 +345,46 @@ def test_segment_identity_rectangles_tile_digit_cell_without_corner_gaps():
     y0 = field["y_mm"]
     width = field["digit_width_mm"]
     height = field["digit_height_mm"]
-    segments = {}
-    for segment in field["segments"][:7]:
-        segments[segment["segment"]] = (
-            segment["x_mm"] - segment["width_mm"] / 2,
-            segment["y_mm"] - segment["height_mm"] / 2,
-            segment["x_mm"] + segment["width_mm"] / 2,
-            segment["y_mm"] + segment["height_mm"] / 2,
-        )
-    a = segments["a"]
-    g = segments["g"]
-    d = segments["d"]
-    assert a[0] == pytest.approx(x0) and a[2] == pytest.approx(x0 + width)
-    assert d[0] == pytest.approx(x0) and d[2] == pytest.approx(x0 + width)
-    assert a[1] == pytest.approx(y0)
-    assert d[3] == pytest.approx(y0 + height)
-    assert segments["f"][0] == pytest.approx(x0)
-    assert segments["f"][1] == pytest.approx(a[3])
-    assert segments["f"][3] == pytest.approx(g[1])
-    assert segments["b"][2] == pytest.approx(x0 + width)
-    assert segments["b"][1] == pytest.approx(a[3])
-    assert segments["b"][3] == pytest.approx(g[1])
-    assert segments["e"][0] == pytest.approx(x0)
-    assert segments["e"][1] == pytest.approx(g[3])
-    assert segments["e"][3] == pytest.approx(d[1])
-    assert segments["c"][2] == pytest.approx(x0 + width)
-    assert segments["c"][1] == pytest.approx(g[3])
-    assert segments["c"][3] == pytest.approx(d[1])
-    for left, top, right, bottom in segments.values():
+    segments = field["segments"][:7]
+    junctions = field["junctions"][:6]
+    assert {segment["segment"] for segment in segments} == set("abcdefg")
+    assert {junction["junction"] for junction in junctions} == {
+        "tl",
+        "tr",
+        "ml",
+        "mr",
+        "bl",
+        "br",
+    }
+    thickness = next(segment for segment in segments if segment["segment"] == "a")[
+        "height_mm"
+    ]
+    rects = []
+    for shape in segments + junctions:
+        left = shape["x_mm"] - shape["width_mm"] / 2
+        top = shape["y_mm"] - shape["height_mm"] / 2
+        right = shape["x_mm"] + shape["width_mm"] / 2
+        bottom = shape["y_mm"] + shape["height_mm"] / 2
         assert x0 - 1e-6 <= left < right <= x0 + width + 1e-6
         assert y0 - 1e-6 <= top < bottom <= y0 + height + 1e-6
+        rects.append((left, top, right, bottom))
+    expected_junctions = {
+        (x0, y0),
+        (x0 + width - thickness, y0),
+        (x0, y0 + height / 2 - thickness / 2),
+        (x0 + width - thickness, y0 + height / 2 - thickness / 2),
+        (x0, y0 + height - thickness),
+        (x0 + width - thickness, y0 + height - thickness),
+    }
+    actual_junctions = {
+        (round(junction["x_mm"] - junction["width_mm"] / 2, 3),
+         round(junction["y_mm"] - junction["height_mm"] / 2, 3))
+        for junction in junctions
+    }
+    assert actual_junctions == {(round(x, 3), round(y, 3)) for x, y in expected_junctions}
+    for index, first in enumerate(rects):
+        for second in rects[index + 1 :]:
+            overlap_x = min(first[2], second[2]) - max(first[0], second[0])
+            overlap_y = min(first[3], second[3]) - max(first[1], second[1])
+            assert overlap_x <= 1e-6 or overlap_y <= 1e-6
+

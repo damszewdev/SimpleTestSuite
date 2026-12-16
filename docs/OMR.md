@@ -19,8 +19,10 @@ Each answer sheet contains:
   larger than the sampled area, so a mark does not have to fill the outline.
 - Optionally a 7-segment index/group encoding and an automatically flowed grid
   with one column per answer letter (up to four compact answer tables). The
-  seven segments of each digit are flush rectangles that tile one rectangular
-  cell, without tiny gaps at the corners.
+  seven segment rectangles of each digit are accompanied by six small
+  connector squares in the corner and middle gaps. The connectors are fillable
+  for continuous pen strokes and are ignored by the digit decoder; only the
+  seven segments determine the digit.
 - A cancel ring: a filled box with a hand-drawn circle around it is removed
   from the answer. The ring is sampled outside the printed square, so a normal
   filled box is never mistaken for a cancellation.
