@@ -357,55 +357,76 @@ def _grid_answer_sheet(
     question_count: int,
     max_options: int,
 ) -> tuple[list[dict], list[dict], list[dict], dict]:
-    max_rows = 20
-    blocks = ceil(question_count / max_rows)
-    if blocks > 2:
-        raise LayoutError(
-            "answer sheet grid supports at most two question tables (40 questions)"
-        )
-    rows = ceil(question_count / blocks)
     header_height = 8.0
     rows_top = top + header_height
-    available = bottom - rows_top
-    row_height = min(20.0, available / max(rows, 1))
-    if row_height < 4.2:
+    available_height = bottom - rows_top
+    if available_height <= 0:
+        raise LayoutError("answer sheet margins leave no room for the answer table")
+
+    min_row_pitch = 6.0
+    max_row_pitch = 9.0
+    max_rows_limit = min(20, max(1, int(available_height // min_row_pitch)))
+    table_columns = max(1, ceil(question_count / max_rows_limit))
+    rows = ceil(question_count / table_columns)
+    row_pitch = min(max_row_pitch, available_height / rows)
+    if row_pitch < min_row_pitch:
         raise LayoutError(
             "answer sheet does not fit: "
-            f"{question_count} questions need {question_count * 4.2:.1f} mm "
-            f"but only {available:.1f} mm is available; reduce the number of questions"
+            f"{question_count} questions need {rows * min_row_pitch:.1f} mm "
+            f"but only {available_height:.1f} mm is available; "
+            "reduce the number of questions"
         )
-    table_gap = 4.0
-    table_width = (right - left - table_gap * (blocks - 1)) / blocks
-    number_width = max(10.0, 5.0 + len(str(question_count)) * 2.2)
-    option_width = (table_width - number_width) / max_options
-    box = min(6.0, row_height * 0.62, option_width * 0.42)
-    if box < 2.0:
+
+    table_gap = 6.0
+    page_span = right - left
+    slot_width = (page_span - table_gap * (table_columns - 1)) / table_columns
+    max_table_width = min(slot_width, page_span / 2.0)
+    number_width = max(8.5, 4.0 + len(str(question_count)) * 2.2)
+    if max_table_width <= number_width:
         raise LayoutError(
-            "answer sheet options do not fit in a column; "
-            "reduce the number of options or use a larger page"
+            "answer sheet is too crowded: "
+            f"{question_count} questions need {table_columns} answer columns"
         )
+    preferred_box = min(2 * sheet.bubble_radius_mm, 5.6)
+    max_option_width = (max_table_width - number_width) / max_options
+    option_width = min(max_option_width, preferred_box + 5.0)
+    table_width = number_width + max_options * option_width
+    if table_width > max_table_width + 1e-6:
+        table_width = max_table_width
+        option_width = (table_width - number_width) / max_options
+    box = min(preferred_box, row_pitch * 0.65, option_width * 0.55)
+    if box < 3.2:
+        raise LayoutError(
+            "answer sheet is too crowded: "
+            f"{question_count} questions need {table_columns} answer columns "
+            "with boxes smaller than 3.2 mm"
+        )
+    row_pitch = min(row_pitch, max(min_row_pitch, box + 4.2))
     radius = box / 2
+
+    group_width = table_columns * table_width + table_gap * (table_columns - 1)
+    group_left = left + max(0.0, (page_span - group_width) / 2.0)
     option_headers: list[dict] = []
     labels: list[dict] = []
     bubbles: list[dict] = []
     tables: list[dict] = []
-    for block in range(blocks):
-        table_left = left + block * (table_width + table_gap)
+    for column_index in range(table_columns):
+        table_left = group_left + column_index * (table_width + table_gap)
         table_right = table_left + table_width
-        count = min(rows, question_count - block * rows)
+        count = min(rows, question_count - column_index * rows)
         columns_x = [table_left, table_left + number_width]
         columns_x.extend(
             table_left + number_width + option * option_width
             for option in range(1, max_options)
         )
         columns_x.append(table_right)
-        row_y = [rows_top + index * row_height for index in range(count + 1)]
+        row_y = [rows_top + index * row_pitch for index in range(count + 1)]
         tables.append(
             {
                 "left_mm": _r(table_left),
                 "right_mm": _r(table_right),
                 "top_mm": _r(top),
-                "bottom_mm": _r(rows_top + count * row_height),
+                "bottom_mm": _r(rows_top + count * row_pitch),
                 "header_height_mm": header_height,
                 "rows": count,
                 "row_y_mm": [_r(value) for value in row_y],
@@ -429,8 +450,8 @@ def _grid_answer_sheet(
                 }
             )
         for row in range(count):
-            question = block * rows + row
-            center_y = rows_top + row * row_height + row_height / 2
+            question = column_index * rows + row
+            center_y = rows_top + row * row_pitch + row_pitch / 2
             labels.append(
                 {
                     "x_mm": _r(table_left),
@@ -458,19 +479,23 @@ def _grid_answer_sheet(
                 )
     grid = {
         "style": "grid",
-        "left_mm": _r(left),
-        "right_mm": _r(right),
+        "left_mm": _r(group_left),
+        "right_mm": _r(group_left + group_width),
         "top_mm": _r(rows_top),
-        "bottom_mm": _r(bottom),
+        "bottom_mm": _r(min(bottom, rows_top + rows * row_pitch)),
         "columns": max_options,
-        "rows": question_count,
-        "row_gap_mm": _r(row_height),
+        "table_columns": table_columns,
+        "rows": rows,
+        "row_gap_mm": _r(row_pitch),
+        "box_mm": _r(box),
+        "option_gap_mm": _r(option_width - box),
         "option_header_y_mm": _r(top),
         "option_header_height_mm": header_height,
         "number_width_mm": _r(number_width),
         "tables": tables,
     }
     return bubbles, labels, option_headers, grid
+
 
 def _legend_geometry(x: float, y: float) -> list[dict]:
     width = 5.2
@@ -567,13 +592,12 @@ def answer_sheet_geometry(
     legend: list[dict] = []
     if sheet.header_style == "boxes":
         box_top = m + s + 6.0
-        box_bottom = box_top + 58.0
-        split = left + (right - left) * 0.54
-        base_top = box_top + 9.0
+        base_top = box_top
+        split = left + (right - left) * 0.52
         if id_digits or group_digits:
             if sheet.identity_style == "segments":
                 identity, _ = _segment_identity(
-                    left=left + 4.0,
+                    left=left,
                     right=split - 4.0,
                     base_top=base_top,
                     id_digits=id_digits,
@@ -581,34 +605,36 @@ def answer_sheet_geometry(
                 )
             else:
                 identity, _ = _bubble_identity(
-                    left=left + 4.0,
+                    left=left,
                     right=split - 4.0,
                     base_top=base_top,
                     id_digits=id_digits,
                     group_digits=0,
                 )
+        legend_title_y = box_top + 22.5
         if sheet.identity_style == "segments" and sheet.show_legend:
-            legend = _legend_geometry(left + 4.0, box_top + 36.0)
+            legend = _legend_geometry(left, box_top + 26.5)
         if sheet.group_letters:
             group_bubbles = []
             for index, letter in enumerate("ABCD"):
-                x = split + 22.0 + index * 13.0
+                x = split + 18.0 + index * 13.0
                 group_bubbles.append(
                     {
                         "letter": letter,
                         "x_mm": _r(x),
-                        "y_mm": _r(box_top + 15.0),
+                        "y_mm": _r(box_top + 8.5),
                         "radius_mm": 2.2,
-                        "label_x_mm": _r(x - 4.2),
-                        "label_y_mm": _r(box_top + 10.0),
+                        "label_x_mm": _r(x - 1.5),
+                        "label_y_mm": _r(box_top + 0.5),
                     }
                 )
             identity["group_letters"] = {
                 "label": "GRUPA:",
-                "label_x_mm": _r(split + 4.0),
-                "label_y_mm": _r(box_top + 10.0),
+                "label_x_mm": _r(split + 2.0),
+                "label_y_mm": _r(box_top + 0.5),
                 "bubbles": group_bubbles,
             }
+        box_bottom = box_top + 46.0
         boxes = {
             "left_mm": _r(left),
             "right_mm": _r(right),
@@ -616,17 +642,11 @@ def answer_sheet_geometry(
             "bottom_mm": _r(box_bottom),
             "split_mm": _r(split),
             "line_y_mm": [
-                _r(box_top + 25.0),
-                _r(box_top + 37.0),
-                _r(box_top + 49.0),
+                _r(box_top + 20.0),
+                _r(box_top + 31.0),
+                _r(box_top + 42.0),
             ],
-            "left_title": (
-                "1. NUMER INDEKSU (ZAMALUJ SEGMENTY)"
-                if sheet.identity_style == "segments"
-                else "1. NUMER INDEKSU (ZAMALUJ POLA)"
-            ),
-            "right_title": "2. GRUPA TESTU I DANE STUDENTA",
-            "legend_title_y_mm": _r(box_top + 31.0),
+            "legend_title_y_mm": _r(legend_title_y),
         }
         top = box_bottom + 4.0
         qr_size = 18.0

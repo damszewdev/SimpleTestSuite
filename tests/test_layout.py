@@ -262,7 +262,7 @@ def test_too_many_questions_raises_layout_error():
     layout = default_layout()
     assert layout.page.size == "a4" and layout.page.orientation == "portrait"
     assert layout.answer_sheet.style == "grid"
-    with pytest.raises(LayoutError, match="at most two question tables"):
+    with pytest.raises(LayoutError, match="too crowded"):
         answer_sheet_geometry(layout, 200, 4)
 
     # The legacy column layout still reports its own overflow.
@@ -307,3 +307,30 @@ def test_grid_distribution_10_questions(geom):
 
 def test_source_file_not_mutated_by_tests():
     assert hashlib.sha256(LAYOUT_PY.read_bytes()).hexdigest() == LAYOUT_PY_SHA256
+
+
+def test_grid_auto_columns_keep_tables_compact():
+    layout = default_layout()
+    usable_width = 183.0 - 27.0
+    for question_count, expected_tables in (
+        (5, 1),
+        (20, 1),
+        (21, 2),
+        (40, 2),
+        (41, 3),
+        (60, 3),
+        (61, 4),
+        (80, 4),
+    ):
+        geometry = answer_sheet_geometry(layout, question_count, 4)
+        grid = geometry["grid"]
+        assert grid["table_columns"] == expected_tables
+        assert len(grid["tables"]) == expected_tables
+        assert grid["rows"] == -(-question_count // expected_tables)
+        assert grid["row_gap_mm"] <= 9.0
+        assert grid["box_mm"] >= 3.2
+        for table in grid["tables"]:
+            width = table["right_mm"] - table["left_mm"]
+            assert width <= usable_width / 2 + 1e-6
+        assert len(geometry["bubbles"]) == question_count * 4
+        assert len(geometry["labels"]) == question_count

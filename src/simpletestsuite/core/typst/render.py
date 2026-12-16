@@ -251,26 +251,7 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
     if boxes:
         left = boxes["left_mm"]
         right = boxes["right_mm"]
-        top = boxes["top_mm"]
-        bottom = boxes["bottom_mm"]
         split = boxes["split_mm"]
-        parts.append(
-            f"#place(dx: {left:.3f}mm, dy: {top:.3f}mm)["
-            f"#rect(width: {right - left:.3f}mm, height: {bottom - top:.3f}mm, "
-            f"stroke: 0.7pt + luma(90))]"
-        )
-        parts.append(
-            f"#place(dx: {split:.3f}mm, dy: {top:.3f}mm)["
-            f"#line(length: {bottom - top:.3f}mm, angle: 90deg, stroke: 0.7pt + luma(90))]"
-        )
-        for title, x in (
-            (boxes["left_title"], left + 3),
-            (boxes["right_title"], split + 3),
-        ):
-            parts.append(
-                f"#place(dx: {x:.3f}mm, dy: {top + 2:.3f}mm)["
-                f"#text(size: 8pt, weight: \"bold\")[{title}]]"
-            )
         group_letters = (geometry.get("identity") or {}).get("group_letters")
         if group_letters:
             parts.append(
@@ -312,7 +293,7 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
         legend = geometry.get("legend") or []
         if legend:
             parts.append(
-                f"#place(dx: {left + 4:.3f}mm, dy: {boxes['legend_title_y_mm']:.3f}mm)["
+                f"#place(dx: {left:.3f}mm, dy: {boxes['legend_title_y_mm']:.3f}mm)["
                 f"#text(size: 6.5pt, fill: luma(80))[Wzór zapisu cyfr 0–9]]"
             )
             for item in legend:
@@ -415,36 +396,6 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
             f"#text(size: 9pt, weight: \"bold\")[{header['letter']}]]"
         )
     grid_style = geometry.get("style") == "grid"
-    tables = (geometry.get("grid") or {}).get("tables") or []
-    if grid_style and tables:
-        for table in tables:
-            left = table["left_mm"]
-            right = table["right_mm"]
-            top = table["top_mm"]
-            bottom = table["bottom_mm"]
-            parts.append(
-                f"#place(dx: {left:.3f}mm, dy: {top:.3f}mm)["
-                f"#rect(width: {right - left:.3f}mm, height: {bottom - top:.3f}mm, "
-                f"stroke: 0.5pt + luma(120))]"
-            )
-            for x in table["column_x_mm"]:
-                parts.append(
-                    f"#place(dx: {x:.3f}mm, dy: {top:.3f}mm)["
-                    f"#line(length: {bottom - top:.3f}mm, angle: 90deg, "
-                    f"stroke: 0.35pt + luma(160))]"
-                )
-            for y in table["row_y_mm"]:
-                parts.append(
-                    f"#place(dx: {left:.3f}mm, dy: {y:.3f}mm)["
-                    f"#line(length: {right - left:.3f}mm, stroke: 0.35pt + luma(160))]"
-                )
-    elif grid_style and geometry.get("option_headers"):
-        top = geometry["grid"]["top_mm"]
-        parts.append(
-            f"#place(dx: {geometry['grid']['left_mm']:.3f}mm, dy: {top - 1.2:.3f}mm)["
-            f"#line(length: {geometry['grid']['right_mm'] - geometry['grid']['left_mm']:.3f}mm, "
-            f"stroke: 0.5pt + luma(165))]"
-        )
     for label in geometry["labels"]:
         width = label.get("width_mm")
         if width:

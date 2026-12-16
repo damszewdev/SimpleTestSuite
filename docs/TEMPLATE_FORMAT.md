@@ -176,14 +176,18 @@ header with index/group digit bubbles so anonymous sheets can be matched by
 index and numeric group; the `columns` layout style remains for older custom
 templates.
 
-`style: "grid"` prints one page with a question-number column and one column
-per answer letter (A–D), with a header row containing only the letters. Rows
-are spread over the available height; too many questions raise `LayoutError`
-instead of printing a second page.
+`style: "grid"` prints compact answer tables: a question-number column and one
+column per answer letter (A–D), with a header row containing only the letters.
+Each table is at most half the printable page width. Up to 20 questions use one
+table on the left of the block; 21–40 flow into two columns, 41–60 into three,
+and 61–80 into four. Rows use a compact 6–9 mm pitch capped at 20 rows per
+table, so short tests leave free space instead of stretching boxes apart, and
+too many questions raise `LayoutError` instead of printing a second page.
 
-`header_style: "boxes"` prints the reference layout: a boxed index field with
-the 0–9 legend, a boxed student data area with A–D group checkboxes, and the
-question tables below.
+`header_style: "boxes"` prints the borderless reference header: index segments
+with the 0–9 legend, group A–D checkboxes and student data lines. There is no
+outer frame or question-table grid; only the answer boxes, labels and fillable
+fields are printed to keep the sheet uncluttered.
 
 `identity_style: "segments"` replaces the index/group bubble grids with
 7-segment displays. The student fills the segments that form each digit; the
@@ -232,35 +236,39 @@ millimetres:
 - Four markers, `marker_size_mm` square, centred at inset
   `margin_mm + marker_size_mm / 2` from each page edge.
 - A QR square of 18 mm at the top right, below the marker.
-- A grid between `left = margin_mm + marker_size_mm + 5`,
+- A printable area between `left = margin_mm + marker_size_mm + 5`,
   `right = page_width - margin_mm - marker_size_mm - 5`, with similar top and
-  bottom insets. The boxed header takes the top 58 mm below the markers; the
-  standard header takes 20 mm (or 4 mm when empty).
-- `style: "grid"` (the default) prints one table for up to 20 questions or two
-  side-by-side tables for 21–40 questions. The left column holds the centred
-  question number, followed by one column per answer letter (A–D for a
-  four-option test) with a header row. Rows are distributed over the available
-  height, so short exams use larger spacing and 40 questions still fit on one
-  A4 page.
+  bottom insets. The borderless boxed header takes 46 mm below the markers;
+  the standard header takes 20 mm (or 4 mm when empty).
+- `style: "grid"` (the default) chooses the number of answer-table columns
+  automatically: `ceil(question_count / 20)`, so 1–20 questions use one table,
+  21–40 two, 41–60 three and 61–80 four. Each table is at most half the
+  printable width; the group of tables is centred horizontally. Questions flow
+  top-to-bottom in one table, then continue in the next column.
+- Rows use a 6–9 mm pitch. Short tests keep the 9 mm pitch and compact height
+  instead of stretching; long tests shrink towards 6 mm. Box size is derived
+  from the pitch and option width (3.2–5.6 mm) so the gaps between boxes stay
+  visually balanced without letting boxes merge.
 - `style: "columns"` is the legacy column layout: `rows = ceil(question_count /
   columns)` and questions fill one column top-to-bottom before the next starts.
 - Bubble centres sit on the row baseline, after the question-number column
-  whose width grows with the number of digits.
+  whose width grows with the number of digits. Question numbers are centred in
+  that column.
 - `identity_style: "segments"` returns seven-segment rectangles per digit
   instead of ten digit bubbles. With `header_style: "boxes"`, the index field
-  sits in the left box with the 0–9 legend and group A–D checkboxes sit in the
-  right box.
+  sits on the left with the 0–9 legend and group A–D checkboxes sit on the
+  right.
 - `cancel_circles` enables the OMR ring check: a filled box surrounded by a
   hand-drawn circle is removed from the answer.
 - In the legacy `columns` layout, option gaps expand to fill the column width
   (up to 18 mm) and shrink when the requested gap would not fit.
 
 With the default A4 layout (sheet margin 12 mm, marker 10 mm), the sheet spans
-x 27 to 183 mm; the boxed header runs from y 28 to 86 mm and the unified answer
-table from y 98 to 269 mm. Four option columns fit comfortably; more options
-shrink the columns and boxes. If the rows become tighter than 4.2 mm, a box
-would be smaller than 2 mm, or more than 40 questions are requested, geometry
-raises `LayoutError` with the required and available millimetres.
+x 27 to 183 mm; the header ends at y 74 mm and the answer tables start at
+y 86 mm. The table block is centred between x 27 and 183 mm, with no outer
+frame or cell grid lines. If boxes would fall below 3.2 mm, more than four
+answer columns would be needed, or the page cannot fit the requested options,
+geometry raises `LayoutError` with the reason.
 
 ## Valid example
 

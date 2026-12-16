@@ -17,8 +17,8 @@ Each answer sheet contains:
 - A grid of square answer boxes at absolute millimetre coordinates, with
   question-number labels and option letters A, B, C, … The printed boxes are
   larger than the sampled area, so a mark does not have to fill the outline.
-- Optionally a 7-segment index/group encoding and a grid layout with one column
-  per answer letter.
+- Optionally a 7-segment index/group encoding and an automatically flowed grid
+  with one column per answer letter (up to four compact answer tables).
 - A cancel ring: a filled box with a hand-drawn circle around it is removed
   from the answer. The ring is sampled outside the printed square, so a normal
   filled box is never mistaken for a cancellation.
