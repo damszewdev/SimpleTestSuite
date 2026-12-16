@@ -51,7 +51,8 @@ src/simpletestsuite/
   db.py              engine, session factory, SQLite PRAGMAs
   models.py          domain schema
   seed.py            deterministic demo data
-  cli.py             sts entry point
+  cli.py             headless sts entry point (no GUI imports)
+  backend.py         in-process backend + loopback HTTP client for desktop apps
   services/
     questions.py     question CRUD + validation
     students.py      roster CRUD, hierarchical group paths
@@ -68,6 +69,8 @@ src/simpletestsuite/
   typst/
     layout.py        Pydantic layout + answer-sheet geometry
     render.py        copy specs, Typst source, PDF, PNG preview
+  qt/                native PySide6 desktop (sts-qt)
+  kirigami/          experimental QML/Kirigami prototype
   web/
     app.py           application factory
     deps.py          DB session dependency

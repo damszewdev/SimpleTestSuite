@@ -28,7 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     embedded_backend = None
     if os.environ.get("STS_EMBED_BACKEND") == "1" or not base_url:
         from ..config import Settings
-        from ..qt.backend import Backend
+        from ..backend import Backend
 
         embedded_backend = Backend(Settings())
         base_url = embedded_backend.start().base

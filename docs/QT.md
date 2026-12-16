@@ -37,6 +37,13 @@ dist-qt/SimpleTestSuite-Qt-x86_64.AppImage.sha256
 ./dist-qt/SimpleTestSuite-Qt-x86_64.AppImage
 ```
 
+From a source checkout with the `qt` extra installed:
+
+```sh
+sts-qt
+sts-qt --data-dir /tmp/sts-data
+```
+
 The application uses the same data directory as the other desktop builds
 (`$STS_DATA_DIR` or `~/.local/share/simpletestsuite`), so the Qt and NSH
 frontends can open the same local database. `STS_DATA_DIR` is honored.

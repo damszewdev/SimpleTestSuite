@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from ..config import Settings
-from .backend import Api, Backend, BackendError
+from ..backend import Api, Backend, BackendError
 from .pages_core import DashboardPage, ExamsPage, QuestionsPage, StudentsPage
 from .pages_sessions import SessionsPage, SettingsPage, SyncPage, TemplatesPage
 from .workers import Tasks

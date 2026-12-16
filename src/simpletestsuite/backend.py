@@ -1,4 +1,8 @@
-"""In-process backend and its small HTTP client for the Qt frontend."""
+"""In-process local backend and its small loopback HTTP client.
+
+Shared by desktop frontends; importing it requires the ``requests`` and server
+dependencies. The CLI does not import this module.
+"""
 
 from __future__ import annotations
 
@@ -9,8 +13,8 @@ from typing import Any
 
 import requests
 
-from ..config import Settings, get_settings
-from ..web.app import create_app
+from .config import Settings, get_settings
+from .web.app import create_app
 
 
 class BackendError(RuntimeError):

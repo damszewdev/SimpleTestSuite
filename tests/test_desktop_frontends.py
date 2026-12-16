@@ -10,8 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_qt_frontend_assets():
     qt = ROOT / "src" / "simpletestsuite" / "qt"
-    for name in ("app.py", "backend.py", "pages_core.py", "pages_sessions.py", "widgets.py"):
+    for name in ("app.py", "pages_core.py", "pages_sessions.py", "widgets.py"):
         assert (qt / name).is_file(), name
+    assert (ROOT / "src" / "simpletestsuite" / "backend.py").is_file()
     script = ROOT / "scripts" / "build-qt-appimage.sh"
     smoke = ROOT / "scripts" / "smoke-test-qt-appimage.sh"
     assert script.is_file()
