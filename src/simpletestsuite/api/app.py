@@ -12,7 +12,7 @@ from .. import __version__
 from ..core.config import Settings, get_settings
 from ..core.db import Database, open_database
 from ..core.services.templates import ensure_builtin_templates
-from ..core.services.supabase import auto_sync_loop
+from ..core.services.supabase import auto_sync_worker, final_supabase_sync
 from .routes import exams, questions, sessions, students, supabase, sync, system, templates
 
 
@@ -28,12 +28,15 @@ def create_api_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        auto_enabled = os.environ.get("STS_DISABLE_AUTO_SYNC", "0") != "1"
+        wake = threading.Event()
         stop = threading.Event()
         worker = None
-        if os.environ.get("STS_DISABLE_AUTO_SYNC", "0") != "1":
+        if auto_enabled:
+            db.change_event = wake
             worker = threading.Thread(
-                target=auto_sync_loop,
-                args=(settings, db, stop),
+                target=auto_sync_worker,
+                args=(settings, db, wake, stop),
                 daemon=True,
                 name="sts-supabase-auto",
             )
@@ -42,8 +45,12 @@ def create_api_app(
             yield
         finally:
             stop.set()
+            wake.set()
             if worker is not None:
-                worker.join(timeout=2)
+                worker.join(timeout=10)
+            if auto_enabled:
+                final_supabase_sync(settings, db)
+            db.change_event = None
 
     app = FastAPI(
         title="SimpleTestSuite",

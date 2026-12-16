@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from sqlalchemy import event
@@ -41,13 +42,20 @@ class Database:
         self.engine: Engine = create_engine(url, **kwargs)
         event.listen(self.engine, "connect", _sqlite_pragmas)
         self.session_factory = sessionmaker(bind=self.engine, expire_on_commit=False)
+        self.change_event: threading.Event | None = None
 
     def create_all(self) -> None:
         Base.metadata.create_all(self.engine)
         _ensure_columns(self.engine)
 
     def session(self) -> Session:
-        return self.session_factory()
+        session = self.session_factory()
+        event.listen(session, "after_commit", self._notify_change)
+        return session
+
+    def _notify_change(self, _session: Session) -> None:
+        if self.change_event is not None:
+            self.change_event.set()
 
     def dispose(self) -> None:
         self.engine.dispose()

@@ -26,6 +26,12 @@ from .common import _fail
 router = APIRouter(prefix="/api/v1", tags=["v1"])
 
 
+def _wake_auto(request: Request) -> None:
+    wake = getattr(request.app.state.db, "change_event", None)
+    if wake is not None:
+        wake.set()
+
+
 @router.get("/supabase/status")
 def status(request: Request):
     return supabase_status(request.app.state.settings)
@@ -42,6 +48,7 @@ async def config(request: Request):
         )
     except SupabaseError as exc:
         return _fail(str(exc))
+    _wake_auto(request)
     return supabase_status(request.app.state.settings)
 
 
@@ -49,18 +56,21 @@ async def config(request: Request):
 async def login(request: Request):
     payload = await request.json()
     try:
-        return login_supabase(
+        result = login_supabase(
             request.app.state.settings,
             str(payload.get("email", "")),
             str(payload.get("password", "")),
         )
     except SupabaseError as exc:
         return _fail(str(exc))
+    _wake_auto(request)
+    return result
 
 
 @router.post("/supabase/logout")
 def logout(request: Request):
-    return logout_supabase(request.app.state.settings)
+    result = logout_supabase(request.app.state.settings)
+    return result
 
 
 @router.post("/supabase/test")
@@ -103,23 +113,30 @@ async def pull(request: Request, db: Session = Depends(get_db)):
 async def auto_config(request: Request):
     payload = await request.json()
     try:
-        return configure_auto_sync(
+        result = configure_auto_sync(
             request.app.state.settings,
             enabled=payload.get("enabled") if "enabled" in payload else None,
-            interval_seconds=(
-                payload.get("interval_seconds")
-                if "interval_seconds" in payload
-                else None
-            ),
         )
     except SupabaseError as exc:
         return _fail(str(exc))
+    _wake_auto(request)
+    return result
 
 
 @router.post("/supabase/sync")
-def sync_now(request: Request):
+async def sync_now(request: Request):
     try:
-        return auto_sync_once(request.app.state.settings, request.app.state.db, force=True)
+        payload = await request.json() if await request.body() else {}
+    except ValueError:
+        payload = {}
+    try:
+        return auto_sync_once(
+            request.app.state.settings,
+            request.app.state.db,
+            force=True,
+            passphrase=str(payload.get("passphrase", "")),
+            remember=bool(payload.get("remember", False)),
+        )
     except SupabaseError as exc:
         return _fail(str(exc))
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -18,7 +20,9 @@ from simpletestsuite.core.services.supabase import (
     SupabaseError,
     SupabaseHttpError,
     auto_sync_once,
+    auto_sync_worker,
     configure_auto_sync,
+    final_supabase_sync,
     forget_supabase_passphrase,
     load_session,
     load_state,
@@ -299,14 +303,10 @@ def test_supabase_api_web_and_status(tmp_path, fake_supabase):
         assert tested.status_code == 200
         assert tested.json()["table_ready"] is True
 
-        auto = client.put(
-            "/api/v1/supabase/auto",
-            json={"enabled": False, "interval_seconds": 30},
-        )
+        auto = client.put("/api/v1/supabase/auto", json={"enabled": False})
         assert auto.status_code == 200
         assert auto.json()["auto_sync"] is False
-        assert auto.json()["auto_interval_seconds"] == 30
-        client.put("/api/v1/supabase/auto", json={"enabled": True, "interval_seconds": 60})
+        client.put("/api/v1/supabase/auto", json={"enabled": True})
 
         client.post("/api/v1/demo")
         pushed = client.post(
@@ -328,14 +328,14 @@ def test_supabase_api_web_and_status(tmp_path, fake_supabase):
             "Supabase (chmura",
             "Zapisz konfigurację",
             "Zaloguj",
-            "Wyślij kopię do Supabase",
-            "Pobierz kopię z Supabase",
-            "Synchronizuj teraz",
-            "Automatyczna synchronizacja w tle",
+            "Synchronizuj",
+            "Automatyczna synchronizacja po zmianach",
             "Zapomnij hasło",
             "Test połączenia",
         ):
             assert label in page.text
+        assert "Wyślij kopię do Supabase" not in page.text
+        assert "Pobierz kopię z Supabase" not in page.text
         assert ANON_KEY not in page.text
 
         forgot = client.delete("/api/v1/supabase/passphrase")
@@ -406,8 +406,8 @@ def test_supabase_users_are_isolated_and_api_pull_restores(tmp_path, fake_supaba
         assert response.status_code == 303
         assert client.get("/api/v1/supabase/status").json()["connected"] is True
         response = client.post(
-            "/settings/supabase/push",
-            data={"passphrase": "hasło A"},
+            "/settings/supabase/sync",
+            data={"passphrase": "hasło A", "remember": "on"},
             follow_redirects=False,
         )
         assert response.status_code == 303
@@ -469,8 +469,8 @@ def test_supabase_auto_sync_pushes_pulls_and_reports_conflicts(tmp_path, fake_su
         login_supabase(settings, EMAIL, PASSWORD)
     remember_supabase_passphrase(settings_a, "hasło auto")
     remember_supabase_passphrase(settings_b, "hasło auto")
-    configure_auto_sync(settings_a, enabled=True, interval_seconds=30)
-    configure_auto_sync(settings_b, enabled=True, interval_seconds=30)
+    configure_auto_sync(settings_a, enabled=True)
+    configure_auto_sync(settings_b, enabled=True)
 
     initial = auto_sync_once(settings_a, db_a, force=True)
     assert initial["action"] == "pushed"
@@ -534,3 +534,69 @@ def test_supabase_auto_sync_pushes_pulls_and_reports_conflicts(tmp_path, fake_su
     # Disabled auto-sync is skipped by the background loop path.
     configure_auto_sync(settings_b, enabled=False)
     assert auto_sync_once(settings_b, db_b, force=False)["reason"] == "disabled"
+
+
+def test_database_commit_wakes_auto_sync_event(tmp_path):
+    settings = Settings(data_dir=tmp_path)
+    database = open_database(settings.db_path)
+    try:
+        wake = threading.Event()
+        database.change_event = wake
+        with database.session() as session:
+            session.add(Student(first_name="Event", last_name="Test", external_id="EV-1"))
+            session.commit()
+        assert wake.is_set()
+    finally:
+        database.dispose()
+
+
+def test_event_driven_worker_and_sync_on_exit(tmp_path, fake_supabase):
+    settings = Settings(data_dir=tmp_path)
+    database = _seed_db(settings)
+    save_config(settings, "https://demo.supabase.co", ANON_KEY)
+    login_supabase(settings, EMAIL, PASSWORD)
+    remember_supabase_passphrase(settings, "hasło event")
+    configure_auto_sync(settings, enabled=True)
+
+    wake = threading.Event()
+    stop = threading.Event()
+    worker = threading.Thread(
+        target=auto_sync_worker,
+        args=(settings, database, wake, stop),
+        kwargs={"debounce_seconds": 0.01},
+        daemon=True,
+    )
+    worker.start()
+    try:
+        deadline = time.time() + 3
+        while time.time() < deadline and not fake_supabase["tables"]["sts_snapshots"]:
+            time.sleep(0.02)
+        assert fake_supabase["tables"]["sts_snapshots"]
+        first_sha = fake_supabase["tables"]["sts_snapshots"][USER_ID]["sha256"]
+
+        # A committed database change wakes the worker and triggers a push.
+        with database.session() as session:
+            session.add(Student(first_name="Nowy", last_name="Event", external_id="EV-2"))
+            session.commit()
+        wake.set()
+        deadline = time.time() + 3
+        while time.time() < deadline:
+            current = fake_supabase["tables"]["sts_snapshots"][USER_ID]["sha256"]
+            if current != first_sha:
+                break
+            time.sleep(0.02)
+        assert fake_supabase["tables"]["sts_snapshots"][USER_ID]["sha256"] != first_sha
+    finally:
+        stop.set()
+        wake.set()
+        worker.join(timeout=3)
+        assert not worker.is_alive()
+
+    # Changes made after the worker stopped are flushed on application exit.
+    before_exit = fake_supabase["tables"]["sts_snapshots"][USER_ID]["sha256"]
+    with database.session() as session:
+        session.add(Student(first_name="Exit", last_name="Flush", external_id="EV-3"))
+        session.commit()
+    flushed = final_supabase_sync(settings, database)
+    assert flushed["action"] == "pushed"
+    assert fake_supabase["tables"]["sts_snapshots"][USER_ID]["sha256"] != before_exit

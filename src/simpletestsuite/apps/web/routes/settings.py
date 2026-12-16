@@ -22,8 +22,6 @@ from ....core.services.supabase import (
     forget_supabase_passphrase,
     login_supabase,
     logout_supabase,
-    pull_supabase_snapshot,
-    push_supabase_snapshot,
     save_config,
     supabase_status,
     test_supabase_connection,
@@ -33,6 +31,12 @@ from ....core.errors import friendly_error
 from ..templating import flash_redirect, render
 
 router = APIRouter(prefix="/settings", tags=["settings"])
+
+
+def _wake_auto(request: Request) -> None:
+    wake = getattr(request.app.state.db, "change_event", None)
+    if wake is not None:
+        wake.set()
 
 
 @router.get("")
@@ -141,6 +145,7 @@ async def supabase_config(request: Request):
         )
     except SupabaseError as exc:
         return flash_redirect("/settings", str(exc), "bad")
+    _wake_auto(request)
     return flash_redirect("/settings", "Konfiguracja Supabase zapisana.")
 
 
@@ -155,6 +160,7 @@ async def supabase_login(request: Request):
         )
     except SupabaseError as exc:
         return flash_redirect("/settings", str(exc), "bad")
+    _wake_auto(request)
     return flash_redirect("/settings", "Zalogowano do Supabase.")
 
 
@@ -176,42 +182,6 @@ def supabase_test(request: Request):
     return flash_redirect("/settings", message, "ok" if result.get("table_ready") else "bad")
 
 
-@router.post("/supabase/push")
-async def supabase_push(request: Request):
-    form = await request.form()
-    try:
-        result = push_supabase_snapshot(
-            request.app.state.settings,
-            str(form.get("passphrase", "")),
-            remember=form.get("remember") == "on",
-        )
-    except SupabaseError as exc:
-        return flash_redirect("/settings", f"Nie udało się wysłać kopii: {exc}", "bad")
-    return flash_redirect(
-        "/settings",
-        f"Kopia wysłana do Supabase ({result['uploaded_bytes']} B).",
-    )
-
-
-@router.post("/supabase/pull")
-async def supabase_pull(request: Request, db: Session = Depends(get_db)):
-    form = await request.form()
-    db.close()
-    try:
-        result = pull_supabase_snapshot(
-            request.app.state.settings,
-            str(form.get("passphrase", "")),
-            request.app.state.db,
-            remember=form.get("remember") == "on",
-        )
-    except SupabaseError as exc:
-        return flash_redirect("/settings", f"Nie udało się pobrać kopii: {exc}", "bad")
-    return flash_redirect(
-        "/settings",
-        f"Kopia z Supabase wczytana ({result['size_bytes']} B). Poprzednia baza: {result['safety_backup']}",
-    )
-
-
 @router.post("/supabase/auto")
 async def supabase_auto(request: Request):
     form = await request.form()
@@ -219,25 +189,32 @@ async def supabase_auto(request: Request):
         configure_auto_sync(
             request.app.state.settings,
             enabled=form.get("enabled") == "on",
-            interval_seconds=int(form.get("interval_seconds", 60) or 60),
         )
-    except (SupabaseError, ValueError) as exc:
+    except SupabaseError as exc:
         return flash_redirect("/settings", f"Nie udało się zapisać automatu: {exc}", "bad")
+    _wake_auto(request)
     return flash_redirect("/settings", "Ustawienia automatycznej synchronizacji zapisane.")
 
 
 @router.post("/supabase/sync")
-def supabase_sync(request: Request):
+async def supabase_sync(request: Request):
+    form = await request.form()
     try:
-        result = auto_sync_once(request.app.state.settings, request.app.state.db, force=True)
+        result = auto_sync_once(
+            request.app.state.settings,
+            request.app.state.db,
+            force=True,
+            passphrase=str(form.get("passphrase", "")),
+            remember=form.get("remember") == "on",
+        )
     except SupabaseError as exc:
         return flash_redirect("/settings", f"Nie udało się zsynchronizować: {exc}", "bad")
     action = result.get("action")
     messages = {
-        "pushed": "Wysłano zmianę do Supabase.",
-        "pulled": "Pobrano zmianę z Supabase.",
+        "pushed": "Zsynchronizowano: wysłano lokalne zmiany.",
+        "pulled": "Zsynchronizowano: pobrano zmiany z chmury.",
         "conflict": result.get("message") or "Konflikt synchronizacji.",
-        "noop": result.get("message") or "Brak zmian.",
+        "noop": result.get("message") or "Baza jest aktualna.",
     }
     return flash_redirect(
         "/settings",

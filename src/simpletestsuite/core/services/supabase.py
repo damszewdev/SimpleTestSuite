@@ -49,9 +49,6 @@ SNAPSHOT_TABLE = "sts_snapshots"
 KEYRING_SERVICE = "simpletestsuite-supabase"
 KEYRING_LABEL = "SimpleTestSuite Supabase passphrase"
 DEFAULT_TIMEOUT = 30
-DEFAULT_AUTO_INTERVAL = 60
-MIN_AUTO_INTERVAL = 15
-MAX_AUTO_INTERVAL = 86400
 
 _SYNC_LOCK = threading.RLock()
 
@@ -61,11 +58,11 @@ _STATE_DEFAULTS: dict[str, Any] = {
     "last_error": None,
     "passphrase_saved": False,
     "auto_sync": True,
-    "auto_interval_seconds": DEFAULT_AUTO_INTERVAL,
     "last_auto_sync_at": None,
     "last_auto_result": None,
     "last_remote_sha": None,
     "last_local_fingerprint": None,
+    "sync_user_id": None,
 }
 
 
@@ -158,6 +155,7 @@ def save_config(settings: Settings, url: str, anon_key: str) -> dict:
             state[field] = None
         state["last_error"] = None
         state["passphrase_saved"] = False
+        state["sync_user_id"] = None
         save_state(settings, state)
     return config
 
@@ -186,9 +184,6 @@ def load_state(settings: Settings) -> dict:
         if key not in data:
             data[key] = value
             changed = True
-    if not isinstance(data.get("auto_interval_seconds"), int):
-        data["auto_interval_seconds"] = DEFAULT_AUTO_INTERVAL
-        changed = True
     if changed:
         save_state(settings, data)
     return data
@@ -202,6 +197,15 @@ def supabase_status(settings: Settings) -> dict:
     config = load_config(settings)
     session = load_session(settings)
     state = load_state(settings)
+    stamps = [
+        value
+        for value in (
+            state.get("last_upload_at"),
+            state.get("last_download_at"),
+            state.get("last_auto_sync_at"),
+        )
+        if value
+    ]
     return {
         "configured": bool(config),
         "url": config.get("url") or "",
@@ -210,13 +214,11 @@ def supabase_status(settings: Settings) -> dict:
         "user_id": session.get("user_id"),
         "last_upload_at": state.get("last_upload_at"),
         "last_download_at": state.get("last_download_at"),
+        "last_sync_at": max(stamps) if stamps else None,
         "device_id": state.get("device_id"),
         "last_error": state.get("last_error"),
         "passphrase_saved": bool(state.get("passphrase_saved")),
         "auto_sync": bool(state.get("auto_sync", True)),
-        "auto_interval_seconds": int(
-            state.get("auto_interval_seconds") or DEFAULT_AUTO_INTERVAL
-        ),
         "last_auto_sync_at": state.get("last_auto_sync_at"),
         "last_auto_result": state.get("last_auto_result"),
     }
@@ -561,7 +563,26 @@ class SupabaseClient:
 
 def login_supabase(settings: Settings, email: str, password: str) -> dict:
     client = SupabaseClient(settings)
-    client.sign_in(email, password)
+    session = client.sign_in(email, password)
+    user_id = str(session.get("user_id") or "")
+    state = load_state(settings)
+    previous_user = state.get("sync_user_id")
+    if previous_user and user_id and previous_user != user_id:
+        for field in (
+            "last_upload_at",
+            "last_download_at",
+            "last_auto_sync_at",
+            "last_auto_result",
+            "last_remote_sha",
+            "last_local_fingerprint",
+        ):
+            state[field] = None
+        state["last_error"] = None
+        state["passphrase_saved"] = False
+        _forget_passphrase_storage(settings)
+    if user_id:
+        state["sync_user_id"] = user_id
+    save_state(settings, state)
     return supabase_status(settings)
 
 
@@ -569,15 +590,6 @@ def logout_supabase(settings: Settings) -> dict:
     clear_session(settings)
     _forget_passphrase_storage(settings)
     state = load_state(settings)
-    for field in (
-        "last_upload_at",
-        "last_download_at",
-        "last_auto_sync_at",
-        "last_auto_result",
-        "last_remote_sha",
-        "last_local_fingerprint",
-    ):
-        state[field] = None
     state["last_error"] = None
     state["passphrase_saved"] = False
     save_state(settings, state)
@@ -643,25 +655,10 @@ def _record_error(settings: Settings, message: str) -> None:
     save_state(settings, state)
 
 
-def configure_auto_sync(
-    settings: Settings,
-    *,
-    enabled: bool | None = None,
-    interval_seconds: int | None = None,
-) -> dict:
+def configure_auto_sync(settings: Settings, *, enabled: bool | None = None) -> dict:
     state = load_state(settings)
     if enabled is not None:
         state["auto_sync"] = bool(enabled)
-    if interval_seconds is not None:
-        try:
-            interval = int(interval_seconds)
-        except (TypeError, ValueError) as exc:
-            raise SupabaseError("interwał automatycznej synchronizacji musi być liczbą") from exc
-        if interval < MIN_AUTO_INTERVAL or interval > MAX_AUTO_INTERVAL:
-            raise SupabaseError(
-                f"interwał musi mieścić się w zakresie {MIN_AUTO_INTERVAL}–{MAX_AUTO_INTERVAL} s"
-            )
-        state["auto_interval_seconds"] = interval
     save_state(settings, state)
     return supabase_status(settings)
 
@@ -748,6 +745,7 @@ def push_supabase_snapshot(
             state["last_error"] = None
             state["last_remote_sha"] = digest
             state["last_local_fingerprint"] = local_fingerprint
+            state["sync_user_id"] = user_id
             save_state(settings, state)
         except SupabaseError as exc:
             _record_error(settings, str(exc))
@@ -851,6 +849,7 @@ def pull_supabase_snapshot(
             state["last_error"] = None
             state["last_remote_sha"] = actual
             state["last_local_fingerprint"] = _local_fingerprint(settings)
+            state["sync_user_id"] = user_id
             save_state(settings, state)
         except SupabaseError as exc:
             _record_error(settings, str(exc))
@@ -871,11 +870,18 @@ def pull_supabase_snapshot(
     }
 
 
-def auto_sync_once(settings: Settings, database, *, force: bool = False) -> dict:
-    """Conflict-safe background sync: push local changes or pull remote ones.
+def auto_sync_once(
+    settings: Settings,
+    database,
+    *,
+    force: bool = False,
+    passphrase: str = "",
+    remember: bool = False,
+) -> dict:
+    """Conflict-safe sync: push local changes or pull remote ones.
 
     If both sides changed since the last successful sync, nothing is overwritten;
-    the conflict is reported and the user chooses manually.
+    the conflict is reported and the user resolves it manually through the API.
     """
 
     with _SYNC_LOCK:
@@ -884,7 +890,10 @@ def auto_sync_once(settings: Settings, database, *, force: bool = False) -> dict
             return {"skipped": True, "action": "skipped", "reason": "not_connected"}
         if not force and not state.get("auto_sync", True):
             return {"skipped": True, "action": "skipped", "reason": "disabled"}
-        phrase = load_remembered_passphrase(settings)
+        if passphrase:
+            phrase = _resolve_passphrase(settings, passphrase, remember=remember)
+        else:
+            phrase = load_remembered_passphrase(settings)
         if not phrase:
             message = "Brak zapamiętanego hasła szyfrowania kopii."
             state = load_state(settings)
@@ -995,31 +1004,53 @@ def auto_sync_once(settings: Settings, database, *, force: bool = False) -> dict
             raise
 
 
-def auto_sync_loop(settings: Settings, database, stop_event: threading.Event) -> None:
-    """Daemon loop used by the server lifespan; waits before each attempt."""
+def auto_sync_worker(
+    settings: Settings,
+    database,
+    wake_event: threading.Event,
+    stop_event: threading.Event,
+    *,
+    debounce_seconds: float = 2.0,
+) -> None:
+    """Event-driven daemon: sync after DB changes/startup, coalescing bursts."""
 
-    first = True
+    # Startup is an event: attempt an automatic pull/push once the app is up.
+    wake_event.set()
     while not stop_event.is_set():
-        state = load_state(settings)
-        interval = int(state.get("auto_interval_seconds") or DEFAULT_AUTO_INTERVAL)
-        interval = max(MIN_AUTO_INTERVAL, min(MAX_AUTO_INTERVAL, interval))
-        delay = min(5, interval) if first else interval
-        first = False
-        if stop_event.wait(delay):
-            break
-        try:
-            state = load_state(settings)
-            if not state.get("auto_sync", True):
-                continue
-            auto_sync_once(settings, database, force=False)
-        except SupabaseError:
+        if not wake_event.wait(0.5):
             continue
-        except Exception as exc:  # noqa: BLE001 - never kill the daemon thread
+        if wake_event.is_set():
+            # Debounce bursts of writes into one snapshot upload.
+            if stop_event.wait(debounce_seconds):
+                break
+            wake_event.clear()
             try:
                 state = load_state(settings)
-                state["last_auto_sync_at"] = _now_iso()
-                state["last_auto_result"] = str(exc)
-                state["last_error"] = str(exc)
-                save_state(settings, state)
-            except Exception:
-                pass
+                if not state.get("auto_sync", True):
+                    continue
+                auto_sync_once(settings, database, force=False)
+            except SupabaseError:
+                continue
+            except Exception as exc:  # noqa: BLE001 - never kill the daemon
+                try:
+                    state = load_state(settings)
+                    state["last_auto_sync_at"] = _now_iso()
+                    state["last_auto_result"] = str(exc)
+                    state["last_error"] = str(exc)
+                    save_state(settings, state)
+                except Exception:
+                    pass
+
+
+def final_supabase_sync(settings: Settings, database) -> dict:
+    """Run one last automatic sync when the app/server is closing."""
+
+    state = load_state(settings)
+    if not state.get("auto_sync", True):
+        return {"skipped": True, "action": "skipped", "reason": "disabled"}
+    if not load_config(settings) or not load_session(settings):
+        return {"skipped": True, "action": "skipped", "reason": "not_connected"}
+    try:
+        return auto_sync_once(settings, database, force=False)
+    except SupabaseError as exc:
+        return {"skipped": False, "action": "error", "message": str(exc)}

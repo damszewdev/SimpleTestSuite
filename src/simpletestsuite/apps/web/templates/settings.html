@@ -50,10 +50,9 @@
   <dl class="details">
     <dt>Projekt</dt><dd><code>{{ supabase.url }}</code></dd>
     <dt>Konto</dt><dd>{{ supabase.email or 'niezalogowano' }}</dd>
-    <dt>Ostatnie wysłanie</dt><dd>{{ supabase.last_upload_at or '—' }}</dd>
-    <dt>Ostatnie pobranie</dt><dd>{{ supabase.last_download_at or '—' }}</dd>
+    <dt>Ostatnia synchronizacja</dt><dd>{{ supabase.last_sync_at or '—' }}</dd>
     <dt>Hasło zapamiętane</dt><dd>{{ 'tak' if supabase.passphrase_saved else 'nie' }}</dd>
-    <dt>Automatyczny sync</dt><dd>{{ 'co ' ~ supabase.auto_interval_seconds ~ ' s' if supabase.auto_sync else 'wyłączony' }}</dd>
+    <dt>Automatyczny sync</dt><dd>{{ 'po zmianach i przy wyjściu' if supabase.auto_sync else 'wyłączony' }}</dd>
     <dt>Ostatni automat</dt><dd>{{ supabase.last_auto_sync_at or '—' }}{% if supabase.last_auto_result %} · {{ supabase.last_auto_result }}{% endif %}</dd>
     <dt>Urządzenie</dt><dd><code>{{ supabase.device_id }}</code></dd>
     {% if supabase.last_error %}<dt>Ostatni błąd</dt><dd>{{ supabase.last_error }}</dd>{% endif %}
@@ -71,28 +70,19 @@
       <button class="btn" type="submit">Zaloguj</button>
     </form>
   </div>
-  <div class="grid two">
-    <form method="post" action="/settings/supabase/push" class="form">
-      <div class="field"><label for="supabase_push_pass">Hasło szyfrowania kopii</label><input id="supabase_push_pass" name="passphrase" type="password" placeholder="{{ 'Zostaw puste — użyję zapamiętanego hasła' if supabase.passphrase_saved else 'Wpisz hasło szyfrowania' }}"></div>
-      <label class="check"><input type="checkbox" name="remember" checked> Zapamiętaj hasło na tym komputerze (systemowy sejf / plik 0600)</label>
-      <button class="btn primary" type="submit">Wyślij kopię do Supabase</button>
-    </form>
-    <form method="post" action="/settings/supabase/pull" class="form" data-confirm="Zastąpić lokalną bazę kopią z Supabase?">
-      <div class="field"><label for="supabase_pull_pass">Hasło szyfrowania kopii</label><input id="supabase_pull_pass" name="passphrase" type="password" placeholder="{{ 'Zostaw puste — użyję zapamiętanego hasła' if supabase.passphrase_saved else 'Wpisz hasło szyfrowania' }}"></div>
-      <label class="check"><input type="checkbox" name="remember" checked> Zapamiętaj hasło na tym komputerze</label>
-      <button class="btn" type="submit">Pobierz kopię z Supabase</button>
-    </form>
-  </div>
-  <form method="post" action="/settings/supabase/auto" class="form">
-    <div class="grid two">
-      <label class="check tall"><input type="checkbox" name="enabled" {{ 'checked' if supabase.auto_sync else '' }}> Automatyczna synchronizacja w tle</label>
-      <div class="field"><label for="supabase_interval">Co ile sekund (15–86400)</label><input id="supabase_interval" name="interval_seconds" type="number" min="15" max="86400" value="{{ supabase.auto_interval_seconds }}"></div>
+  <form method="post" action="/settings/supabase/sync" class="form">
+    <div class="field">
+      <label for="supabase_sync_pass">Hasło szyfrowania kopii (opcjonalne, jeśli zapamiętane)</label>
+      <input id="supabase_sync_pass" name="passphrase" type="password" placeholder="{{ 'Zostaw puste — użyję zapamiętanego hasła' if supabase.passphrase_saved else 'Wpisz hasło szyfrowania' }}">
     </div>
-    <p class="hint">Automat najpierw wysyła lokalne zmiany, a gdy lokalna baza się nie zmieniła, pobiera zmiany z chmury. Gdy zmieniły się obie strony, nic nie nadpisuje — zgłosi konflikt do ręcznego wyboru.</p>
+    <label class="check"><input type="checkbox" name="remember" checked> Zapamiętaj hasło na tym komputerze (systemowy sejf / plik 0600)</label>
+    <button class="btn primary" type="submit">Synchronizuj</button>
+  </form>
+  <form method="post" action="/settings/supabase/auto" class="form">
+    <label class="check tall"><input type="checkbox" name="enabled" {{ 'checked' if supabase.auto_sync else '' }}> Automatyczna synchronizacja po zmianach danych i przy wyjściu z aplikacji</label>
     <button class="btn" type="submit">Zapisz automatyczną synchronizację</button>
   </form>
   <div class="actions">
-    <form method="post" action="/settings/supabase/sync"><button class="btn primary" type="submit">Synchronizuj teraz</button></form>
     <form method="post" action="/settings/supabase/test"><button class="btn small" type="submit">Test połączenia</button></form>
     <form method="post" action="/settings/supabase/passphrase/forget"><button class="btn small" type="submit">Zapomnij hasło</button></form>
     <form method="post" action="/settings/supabase/logout"><button class="btn small" type="submit">Wyloguj</button></form>

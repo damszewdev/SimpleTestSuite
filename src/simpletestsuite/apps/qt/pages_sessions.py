@@ -1193,12 +1193,10 @@ class SettingsPage(Page):
         self.supabase_passphrase.setPlaceholderText("Hasło szyfrowania kopii w chmurze")
         self.supabase_remember = QCheckBox("Zapamiętaj hasło szyfrowania")
         self.supabase_remember.setChecked(True)
-        self.supabase_auto = QCheckBox("Automatyczna synchronizacja w tle")
+        self.supabase_auto = QCheckBox(
+            "Automatyczna synchronizacja po zmianach danych i przy wyjściu"
+        )
         self.supabase_auto.setChecked(True)
-        self.supabase_interval = QSpinBox()
-        self.supabase_interval.setRange(15, 86400)
-        self.supabase_interval.setValue(60)
-        self.supabase_interval.setSuffix(" s")
         self._supabase_passphrase_saved = False
         for label, widget in (
             ("URL projektu", self.supabase_url),
@@ -1210,28 +1208,17 @@ class SettingsPage(Page):
             cloud.body.addWidget(QLabel(label))
             cloud.body.addWidget(widget)
         cloud.body.addWidget(self.supabase_remember)
-        auto_row = QHBoxLayout()
-        auto_row.addWidget(self.supabase_auto)
-        auto_row.addWidget(QLabel("Co"))
-        auto_row.addWidget(self.supabase_interval)
-        auto_row.addStretch(1)
-        auto_widget = QWidget()
-        auto_widget.setLayout(auto_row)
-        cloud.body.addWidget(auto_widget)
+        cloud.body.addWidget(self.supabase_auto)
         cloud_buttons = FlowLayout(spacing=6)
+        sync_supabase = QPushButton("Synchronizuj")
+        sync_supabase.setProperty("primary", True)
+        sync_supabase.clicked.connect(self.sync_supabase)
         save_supabase = QPushButton("Zapisz konfigurację")
         save_supabase.clicked.connect(self.save_supabase)
         login_supabase = QPushButton("Zaloguj")
         login_supabase.clicked.connect(self.login_supabase)
         test_supabase = QPushButton("Test połączenia")
         test_supabase.clicked.connect(self.test_supabase)
-        push_supabase = QPushButton("Wyślij kopię")
-        push_supabase.setProperty("primary", True)
-        push_supabase.clicked.connect(self.push_supabase)
-        pull_supabase = QPushButton("Pobierz kopię")
-        pull_supabase.clicked.connect(self.pull_supabase)
-        sync_supabase = QPushButton("Synchronizuj teraz")
-        sync_supabase.clicked.connect(self.sync_now_supabase)
         save_auto = QPushButton("Zapisz automat")
         save_auto.clicked.connect(self.save_auto_supabase)
         forget_pass = QPushButton("Zapomnij hasło")
@@ -1239,12 +1226,10 @@ class SettingsPage(Page):
         logout_supabase = QPushButton("Wyloguj")
         logout_supabase.clicked.connect(self.logout_supabase)
         for button in (
+            sync_supabase,
             save_supabase,
             login_supabase,
             test_supabase,
-            push_supabase,
-            pull_supabase,
-            sync_supabase,
             save_auto,
             forget_pass,
             logout_supabase,
@@ -1355,7 +1340,6 @@ class SettingsPage(Page):
         self._supabase_passphrase_saved = bool(data.get("passphrase_saved"))
         self.supabase_remember.setChecked(True)
         self.supabase_auto.setChecked(bool(data.get("auto_sync", True)))
-        self.supabase_interval.setValue(int(data.get("auto_interval_seconds") or 60))
         if self._supabase_passphrase_saved:
             self.supabase_passphrase.setPlaceholderText(
                 "Hasło zapamiętane — zostaw puste"
@@ -1368,9 +1352,8 @@ class SettingsPage(Page):
             "połączono" if data.get("connected") else "lokalnie",
             data.get("email") or "niezalogowano",
             f"hasło: {'zapamiętane' if self._supabase_passphrase_saved else 'brak'}",
-            f"automat: {'co ' + str(data.get('auto_interval_seconds') or 60) + ' s' if data.get('auto_sync', True) else 'wyłączony'}",
-            f"ostatnie wysłanie: {data.get('last_upload_at') or '—'}",
-            f"ostatnie pobranie: {data.get('last_download_at') or '—'}",
+            f"automat: {'po zmianach i wyjściu' if data.get('auto_sync', True) else 'wyłączony'}",
+            f"ostatnia synchronizacja: {data.get('last_sync_at') or data.get('last_upload_at') or data.get('last_download_at') or '—'}",
         ]
         if data.get("last_auto_result"):
             parts.append(f"automat: {data.get('last_auto_result')}")
@@ -1419,7 +1402,7 @@ class SettingsPage(Page):
             lambda message: error(self, message),
         )
 
-    def push_supabase(self) -> None:
+    def sync_supabase(self) -> None:
         passphrase = self.supabase_passphrase.text()
         if not passphrase and not self._supabase_passphrase_saved:
             error(self, "Podaj hasło szyfrowania kopii.")
@@ -1429,52 +1412,33 @@ class SettingsPage(Page):
             "remember": self.supabase_remember.isChecked(),
         }
         self.main.run(
-            lambda: self.main.api.post("/api/v1/supabase/push", payload, timeout=600),
-            lambda result: (self.supabase_passphrase.clear(), self.main.notify(f"Kopia wysłana do Supabase ({result.get('uploaded_bytes', 0)} B)."), self.refresh()),
+            lambda: self.main.api.post("/api/v1/supabase/sync", payload, timeout=600),
+            self._synced_supabase,
             lambda message: error(self, message),
-            busy="Wysyłanie kopii do Supabase…",
+            busy="Synchronizacja z Supabase…",
         )
 
-    def pull_supabase(self) -> None:
-        passphrase = self.supabase_passphrase.text()
-        if not passphrase and not self._supabase_passphrase_saved:
-            error(self, "Podaj hasło szyfrowania kopii.")
-            return
-        if QMessageBox.question(
-            self, "Pobrać kopię z Supabase?", "Lokalna baza zostanie zastąpiona kopią z chmury."
-        ) != QMessageBox.StandardButton.Yes:
-            return
-        payload = {
-            "passphrase": passphrase,
-            "remember": self.supabase_remember.isChecked(),
-        }
-        self.main.run(
-            lambda: self.main.api.post("/api/v1/supabase/pull", payload, timeout=600),
-            lambda result: (self.supabase_passphrase.clear(), self.main.notify(f"Kopia z Supabase wczytana ({result.get('size_bytes', 0)} B)."), self.main.reload_all()),
-            lambda message: error(self, message),
-            busy="Pobieranie kopii z Supabase…",
-        )
+    def _synced_supabase(self, result: dict) -> None:
+        action = result.get("action")
+        message = {
+            "pushed": "Zsynchronizowano: wysłano lokalne zmiany.",
+            "pulled": "Zsynchronizowano: pobrano zmiany z chmury.",
+            "conflict": result.get("message") or "Konflikt synchronizacji.",
+            "noop": result.get("message") or "Baza jest aktualna.",
+        }.get(action, result.get("message") or "Synchronizacja zakończona.")
+        self.supabase_passphrase.clear()
+        self.main.notify(message)
+        if action == "pulled":
+            self.main.reload_all()
+        else:
+            self.refresh()
 
     def save_auto_supabase(self) -> None:
-        payload = {
-            "enabled": self.supabase_auto.isChecked(),
-            "interval_seconds": self.supabase_interval.value(),
-        }
+        payload = {"enabled": self.supabase_auto.isChecked()}
         self.main.run(
             lambda: self.main.api.put("/api/v1/supabase/auto", payload),
             lambda data: (self._apply_supabase_status(data), self.main.notify("Automatyczna synchronizacja zapisana.")),
             lambda message: error(self, message),
-        )
-
-    def sync_now_supabase(self) -> None:
-        self.main.run(
-            lambda: self.main.api.post("/api/v1/supabase/sync", {}, timeout=600),
-            lambda result: (
-                self.main.notify(str(result.get("message") or result.get("action") or "Synchronizacja zakończona.")),
-                self.refresh(),
-            ),
-            lambda message: error(self, message),
-            busy="Synchronizacja z Supabase…",
         )
 
     def forget_supabase_password(self) -> None:
