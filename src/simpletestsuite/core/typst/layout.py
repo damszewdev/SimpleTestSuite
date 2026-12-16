@@ -270,6 +270,31 @@ def _bubble_identity(
     return identity, top
 
 
+def _segment_rectangles(
+    x: float, y: float, width: float, height: float, thickness: float
+) -> dict[str, tuple[float, float, float, float]]:
+    """Return seven flush rectangles tiling a 7-segment digit cell.
+
+    The top, middle and bottom bars span the full cell width and the vertical
+    bars touch them edge-to-edge, so the outer silhouette is one rectangle and
+    there are no tiny corner gaps for a student to fill by accident.
+    """
+
+    middle_top = height / 2 - thickness / 2
+    upper_height = middle_top - thickness
+    lower_top = height / 2 + thickness / 2
+    lower_height = height - thickness - lower_top
+    return {
+        "a": (x, y, width, thickness),
+        "f": (x, y + thickness, thickness, upper_height),
+        "b": (x + width - thickness, y + thickness, thickness, upper_height),
+        "g": (x, y + middle_top, width, thickness),
+        "e": (x, y + lower_top, thickness, lower_height),
+        "c": (x + width - thickness, y + lower_top, thickness, lower_height),
+        "d": (x, y + height - thickness, width, thickness),
+    }
+
+
 def _segment_identity(
     *,
     left: float,
@@ -281,14 +306,14 @@ def _segment_identity(
     width = 8.0
     height = 14.0
     gap = 2.0
-    thickness = 1.4
+    thickness = 1.8
     label_y = base_top
     digit_y = base_top + 6.0
 
     def segments_for(x: float, y: float, field: str, position: int) -> list[dict]:
         entries: list[dict] = []
-
-        def add(name: str, sx: float, sy: float, sw: float, sh: float) -> None:
+        shapes = _segment_rectangles(x, y, width, height, thickness)
+        for name, (sx, sy, sw, sh) in shapes.items():
             entries.append(
                 {
                     "field": field,
@@ -300,16 +325,6 @@ def _segment_identity(
                     "height_mm": _r(sh),
                 }
             )
-
-        # 7-segment display: a top, b upper-right, c lower-right, d bottom,
-        # e lower-left, f upper-left, g middle.
-        add("a", x + thickness, y, width - 2 * thickness, thickness)
-        add("b", x + width - thickness, y + thickness, thickness, height / 2 - 1.5 * thickness)
-        add("c", x + width - thickness, y + height / 2 + thickness / 2, thickness, height / 2 - 1.5 * thickness)
-        add("d", x + thickness, y + height - thickness, width - 2 * thickness, thickness)
-        add("e", x, y + height / 2 + thickness / 2, thickness, height / 2 - 1.5 * thickness)
-        add("f", x, y + thickness, thickness, height / 2 - 1.5 * thickness)
-        add("g", x + thickness, y + height / 2 - thickness / 2, width - 2 * thickness, thickness)
         return entries
 
     def field(name: str, label: str, x: float, digits: int) -> dict:
@@ -405,7 +420,7 @@ def _grid_answer_sheet(
     radius = box / 2
 
     group_width = table_columns * table_width + table_gap * (table_columns - 1)
-    group_left = left + max(0.0, (page_span - group_width) / 2.0)
+    group_left = left
     option_headers: list[dict] = []
     labels: list[dict] = []
     bubbles: list[dict] = []
@@ -500,16 +515,17 @@ def _grid_answer_sheet(
 def _legend_geometry(x: float, y: float) -> list[dict]:
     width = 5.2
     height = 8.6
-    thickness = 0.8
+    thickness = 0.9
     gap = 1.2
     inverse = {digit: segments for segments, digit in SEGMENT_DIGITS.items()}
     entries: list[dict] = []
 
-    def segments_for(dx: float, digit: str) -> list[dict]:
+    for index, digit in enumerate("0123456789"):
+        dx = x + index * (width + gap)
         on = inverse[digit]
         result: list[dict] = []
-
-        def add(name: str, sx: float, sy: float, sw: float, sh: float) -> None:
+        shapes = _segment_rectangles(dx, y, width, height, thickness)
+        for name, (sx, sy, sw, sh) in shapes.items():
             result.append(
                 {
                     "segment": name,
@@ -520,18 +536,6 @@ def _legend_geometry(x: float, y: float) -> list[dict]:
                     "on": name in on,
                 }
             )
-
-        add("a", dx + thickness, y, width - 2 * thickness, thickness)
-        add("b", dx + width - thickness, y + thickness, thickness, height / 2 - 1.5 * thickness)
-        add("c", dx + width - thickness, y + height / 2 + thickness / 2, thickness, height / 2 - 1.5 * thickness)
-        add("d", dx + thickness, y + height - thickness, width - 2 * thickness, thickness)
-        add("e", dx, y + height / 2 + thickness / 2, thickness, height / 2 - 1.5 * thickness)
-        add("f", dx, y + thickness, thickness, height / 2 - 1.5 * thickness)
-        add("g", dx + thickness, y + height / 2 - thickness / 2, width - 2 * thickness, thickness)
-        return result
-
-    for index, digit in enumerate("0123456789"):
-        dx = x + index * (width + gap)
         entries.append(
             {
                 "digit": digit,
@@ -539,7 +543,7 @@ def _legend_geometry(x: float, y: float) -> list[dict]:
                 "y_mm": _r(y),
                 "width_mm": width,
                 "height_mm": height,
-                "segments": segments_for(dx, digit),
+                "segments": result,
             }
         )
     return entries
@@ -634,18 +638,13 @@ def answer_sheet_geometry(
                 "label_y_mm": _r(box_top + 0.5),
                 "bubbles": group_bubbles,
             }
-        box_bottom = box_top + 46.0
+        box_bottom = box_top + 40.0
         boxes = {
             "left_mm": _r(left),
             "right_mm": _r(right),
             "top_mm": _r(box_top),
             "bottom_mm": _r(box_bottom),
             "split_mm": _r(split),
-            "line_y_mm": [
-                _r(box_top + 20.0),
-                _r(box_top + 31.0),
-                _r(box_top + 42.0),
-            ],
             "legend_title_y_mm": _r(legend_title_y),
         }
         top = box_bottom + 4.0

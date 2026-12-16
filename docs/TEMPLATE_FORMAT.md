@@ -185,9 +185,11 @@ table, so short tests leave free space instead of stretching boxes apart, and
 too many questions raise `LayoutError` instead of printing a second page.
 
 `header_style: "boxes"` prints the borderless reference header: index segments
-with the 0–9 legend, group A–D checkboxes and student data lines. There is no
-outer frame or question-table grid; only the answer boxes, labels and fillable
-fields are printed to keep the sheet uncluttered.
+with the 0–9 legend and group A–D checkboxes. Student name, field of study and
+signature lines are intentionally omitted because the student is matched by
+the index number. There is no outer frame or question-table grid; only the
+answer boxes, labels and fillable fields are printed to keep the sheet
+uncluttered.
 
 `identity_style: "segments"` replaces the index/group bubble grids with
 7-segment displays. The student fills the segments that form each digit; the
@@ -238,13 +240,14 @@ millimetres:
 - A QR square of 18 mm at the top right, below the marker.
 - A printable area between `left = margin_mm + marker_size_mm + 5`,
   `right = page_width - margin_mm - marker_size_mm - 5`, with similar top and
-  bottom insets. The borderless boxed header takes 46 mm below the markers;
+  bottom insets. The borderless boxed header takes 40 mm below the markers;
   the standard header takes 20 mm (or 4 mm when empty).
 - `style: "grid"` (the default) chooses the number of answer-table columns
   automatically: `ceil(question_count / 20)`, so 1–20 questions use one table,
   21–40 two, 41–60 three and 61–80 four. Each table is at most half the
-  printable width; the group of tables is centred horizontally. Questions flow
-  top-to-bottom in one table, then continue in the next column.
+  printable width; the table block is aligned to the left edge of the printable
+  area. Questions flow top-to-bottom in one table, then continue in the next
+  column.
 - Rows use a 6–9 mm pitch. Short tests keep the 9 mm pitch and compact height
   instead of stretching; long tests shrink towards 6 mm. Box size is derived
   from the pitch and option width (3.2–5.6 mm) so the gaps between boxes stay
@@ -254,21 +257,22 @@ millimetres:
 - Bubble centres sit on the row baseline, after the question-number column
   whose width grows with the number of digits. Question numbers are centred in
   that column.
-- `identity_style: "segments"` returns seven-segment rectangles per digit
-  instead of ten digit bubbles. With `header_style: "boxes"`, the index field
-  sits on the left with the 0–9 legend and group A–D checkboxes sit on the
-  right.
+- `identity_style: "segments"` returns seven flush segment rectangles per
+  digit instead of ten digit bubbles. The bars meet edge-to-edge, so each digit
+  has one rectangular outer silhouette without tiny corner gaps. With
+  `header_style: "boxes"`, the index field sits on the left with the 0–9 legend
+  and group A–D checkboxes sit on the right.
 - `cancel_circles` enables the OMR ring check: a filled box surrounded by a
   hand-drawn circle is removed from the answer.
 - In the legacy `columns` layout, option gaps expand to fill the column width
   (up to 18 mm) and shrink when the requested gap would not fit.
 
 With the default A4 layout (sheet margin 12 mm, marker 10 mm), the sheet spans
-x 27 to 183 mm; the header ends at y 74 mm and the answer tables start at
-y 86 mm. The table block is centred between x 27 and 183 mm, with no outer
-frame or cell grid lines. If boxes would fall below 3.2 mm, more than four
-answer columns would be needed, or the page cannot fit the requested options,
-geometry raises `LayoutError` with the reason.
+x 27 to 183 mm; the header ends at y 68 mm, the option letters sit at y 72 mm
+and the answer rows start at y 80 mm. The table block starts at x 27 mm, with
+no outer frame or cell grid lines. If boxes would fall below 3.2 mm, more than
+four answer columns would be needed, or the page cannot fit the requested
+options, geometry raises `LayoutError` with the reason.
 
 ## Valid example
 

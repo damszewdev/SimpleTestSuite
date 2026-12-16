@@ -250,8 +250,6 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
     boxes = geometry.get("boxes")
     if boxes:
         left = boxes["left_mm"]
-        right = boxes["right_mm"]
-        split = boxes["split_mm"]
         group_letters = (geometry.get("identity") or {}).get("group_letters")
         if group_letters:
             parts.append(
@@ -272,23 +270,6 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
                     f"#place(dx: {x - r:.3f}mm, dy: {y - r:.3f}mm)["
                     f"#rect(width: {2 * r:.3f}mm, height: {2 * r:.3f}mm, "
                     f"stroke: 0.7pt + rgb({_lit(accent)}))]"
-                )
-        lines = boxes.get("line_y_mm") or []
-        line_labels = ("Imię i nazwisko:", "Kierunek / Rok:", "Podpis studenta:")
-        line_values = ("#c.student_name", "#c.group_short", "")
-        for y, label, value in zip(lines, line_labels, line_values):
-            parts.append(
-                f"#place(dx: {split + 4:.3f}mm, dy: {y - 4.2:.3f}mm)["
-                f"#text(size: 7.5pt)[{label}]]"
-            )
-            parts.append(
-                f"#place(dx: {split + 38:.3f}mm, dy: {y:.3f}mm)["
-                f"#line(length: {right - split - 42:.3f}mm, stroke: 0.45pt + luma(150))]"
-            )
-            if value:
-                parts.append(
-                    f"#place(dx: {split + 39:.3f}mm, dy: {y - 4.2:.3f}mm)["
-                    f"#text(size: 7.5pt)[{value}]]"
                 )
         legend = geometry.get("legend") or []
         if legend:

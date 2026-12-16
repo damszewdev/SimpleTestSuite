@@ -324,6 +324,7 @@ def test_grid_auto_columns_keep_tables_compact():
     ):
         geometry = answer_sheet_geometry(layout, question_count, 4)
         grid = geometry["grid"]
+        assert grid["left_mm"] == pytest.approx(27.0)
         assert grid["table_columns"] == expected_tables
         assert len(grid["tables"]) == expected_tables
         assert grid["rows"] == -(-question_count // expected_tables)
@@ -334,3 +335,43 @@ def test_grid_auto_columns_keep_tables_compact():
             assert width <= usable_width / 2 + 1e-6
         assert len(geometry["bubbles"]) == question_count * 4
         assert len(geometry["labels"]) == question_count
+
+
+def test_segment_identity_rectangles_tile_digit_cell_without_corner_gaps():
+    geometry = answer_sheet_geometry(default_layout(), 10, 4)
+    assert "line_y_mm" not in geometry["boxes"]
+    field = geometry["identity"]["student_id"]
+    x0 = field["x_mm"]
+    y0 = field["y_mm"]
+    width = field["digit_width_mm"]
+    height = field["digit_height_mm"]
+    segments = {}
+    for segment in field["segments"][:7]:
+        segments[segment["segment"]] = (
+            segment["x_mm"] - segment["width_mm"] / 2,
+            segment["y_mm"] - segment["height_mm"] / 2,
+            segment["x_mm"] + segment["width_mm"] / 2,
+            segment["y_mm"] + segment["height_mm"] / 2,
+        )
+    a = segments["a"]
+    g = segments["g"]
+    d = segments["d"]
+    assert a[0] == pytest.approx(x0) and a[2] == pytest.approx(x0 + width)
+    assert d[0] == pytest.approx(x0) and d[2] == pytest.approx(x0 + width)
+    assert a[1] == pytest.approx(y0)
+    assert d[3] == pytest.approx(y0 + height)
+    assert segments["f"][0] == pytest.approx(x0)
+    assert segments["f"][1] == pytest.approx(a[3])
+    assert segments["f"][3] == pytest.approx(g[1])
+    assert segments["b"][2] == pytest.approx(x0 + width)
+    assert segments["b"][1] == pytest.approx(a[3])
+    assert segments["b"][3] == pytest.approx(g[1])
+    assert segments["e"][0] == pytest.approx(x0)
+    assert segments["e"][1] == pytest.approx(g[3])
+    assert segments["e"][3] == pytest.approx(d[1])
+    assert segments["c"][2] == pytest.approx(x0 + width)
+    assert segments["c"][1] == pytest.approx(g[3])
+    assert segments["c"][3] == pytest.approx(d[1])
+    for left, top, right, bottom in segments.values():
+        assert x0 - 1e-6 <= left < right <= x0 + width + 1e-6
+        assert y0 - 1e-6 <= top < bottom <= y0 + height + 1e-6

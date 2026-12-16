@@ -94,6 +94,8 @@ def test_render_uses_weak_breaks_and_no_blank_pages(db_session, tmp_path):
     assert "#pagebreak()" not in source
     assert "#rect(width:" in source
     assert "#circle(" not in source
+    assert "Kierunek / Rok" not in source
+    assert "Podpis studenta" not in source
 
     document = pdfium.PdfDocument(str(result.pdf_path))
     # Three short questions fit one page; every copy has one question page and
