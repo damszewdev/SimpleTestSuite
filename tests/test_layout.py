@@ -294,6 +294,19 @@ def test_grid_distribution_10_questions(geom):
     assert [int(label["text"]) for label in geom["labels"]] == list(range(1, 11))
     assert all(label["align"] == "center" for label in geom["labels"])
     assert all(label["width_mm"] == geom["grid"]["number_width_mm"] for label in geom["labels"])
+    bubble_y = sorted({bubble["y_mm"] for bubble in geom["bubbles"]})
+    label_y = sorted(
+        {round(label["y_mm"] + label["height_mm"] / 2, 3) for label in geom["labels"]}
+    )
+    assert label_y == bubble_y
+    headers = {header["letter"]: header for header in geom["option_headers"]}
+    for option, letter in enumerate("ABCD"):
+        xs = {
+            round(bubble["x_mm"], 3)
+            for bubble in geom["bubbles"]
+            if bubble["option"] == option
+        }
+        assert len(xs) == 1 and headers[letter]["x_mm"] == pytest.approx(next(iter(xs)))
 
     by_option = {option: [] for option in range(4)}
     for bubble in geom["bubbles"]:

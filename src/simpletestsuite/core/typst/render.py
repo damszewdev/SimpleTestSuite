@@ -374,14 +374,32 @@ def _answer_sheet_page(block: AnswerSheetBlock, geometry: dict[str, Any], layout
                 )
             )
     for header in geometry.get("option_headers") or []:
-        parts.append(
-            f"#place(dx: {header['x_mm'] - 1.8:.3f}mm, dy: {header['y_mm']:.3f}mm)["
-            f"#text(size: 9pt, weight: \"bold\")[{header['letter']}]]"
-        )
+        width = header.get("width_mm")
+        height = header.get("height_mm")
+        if width and height:
+            x = header["x_mm"] - width / 2
+            y = header["y_mm"] - height / 2
+            parts.append(
+                f"#place(dx: {x:.3f}mm, dy: {y:.3f}mm)["
+                f"#box(width: {width:.3f}mm, height: {height:.3f}mm)["
+                f"#align(center + horizon)[#text(size: 9pt, weight: \"bold\")[{header['letter']}]]]]"
+            )
+        else:
+            parts.append(
+                f"#place(dx: {header['x_mm'] - 1.8:.3f}mm, dy: {header['y_mm']:.3f}mm)["
+                f"#text(size: 9pt, weight: \"bold\")[{header['letter']}]]"
+            )
     grid_style = geometry.get("style") == "grid"
     for label in geometry["labels"]:
         width = label.get("width_mm")
-        if width:
+        height = label.get("height_mm")
+        if width and height:
+            parts.append(
+                f"#place(dx: {label['x_mm']:.3f}mm, dy: {label['y_mm']:.3f}mm)["
+                f"#box(width: {width:.3f}mm, height: {height:.3f}mm)["
+                f"#align(center + horizon)[#text(size: 8pt, weight: \"bold\")[{label['text']}]]]]"
+            )
+        elif width:
             parts.append(
                 f"#place(dx: {label['x_mm']:.3f}mm, dy: {label['y_mm']:.3f}mm)["
                 f"#box(width: {width:.3f}mm)["

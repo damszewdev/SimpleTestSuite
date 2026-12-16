@@ -498,7 +498,9 @@ def _grid_answer_sheet(
             {
                 "letter": "Nr",
                 "x_mm": _r(table_left + number_width / 2),
-                "y_mm": _r(top + 1.5),
+                "y_mm": _r(top + header_height / 2),
+                "width_mm": _r(number_width),
+                "height_mm": _r(header_height),
             }
         )
         for option in range(max_options):
@@ -507,7 +509,9 @@ def _grid_answer_sheet(
                 {
                     "letter": letter,
                     "x_mm": _r(table_left + number_width + (option + 0.5) * option_width),
-                    "y_mm": _r(top + 1.5),
+                    "y_mm": _r(top + header_height / 2),
+                    "width_mm": _r(option_width),
+                    "height_mm": _r(header_height),
                 }
             )
         for row in range(count):
@@ -516,8 +520,9 @@ def _grid_answer_sheet(
             labels.append(
                 {
                     "x_mm": _r(table_left),
-                    "y_mm": _r(center_y - 2.2),
+                    "y_mm": _r(rows_top + row * row_pitch),
                     "width_mm": _r(number_width),
+                    "height_mm": _r(row_pitch),
                     "align": "center",
                     "text": str(question + 1),
                     "kind": "question",
